@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import DOMPurify from 'dompurify';
 import type { Diagram, KnowledgeDocument, Locale } from '../harness/wiki/types.ts';
+import { alignFlowchart } from './reader-flowchart.ts';
 import { translate } from './reader-common.ts';
 
 /** Steps open their diagram in the zoom dialog, so reading position never moves and nothing covers the prose. */
@@ -53,9 +54,10 @@ export async function drawMermaid(
         htmlLabels: false,
         flowchart: {
           htmlLabels: false,
-          curve: 'basis',
-          nodeSpacing: 44,
-          rankSpacing: 56,
+          curve: 'step',
+          subGraphTitleMargin: { top: 12, bottom: 8 },
+          nodeSpacing: 62,
+          rankSpacing: 68,
           padding: 16,
           diagramPadding: 12,
         },
@@ -95,6 +97,7 @@ export async function drawMermaid(
     element?.setAttribute('aria-label', diagram.title);
     element?.setAttribute('role', 'img');
     if (element) {
+      alignFlowchart(element, diagram.code);
       const box = element.viewBox.baseVal;
       if (box.width && box.height) {
         element.setAttribute('width', String(Math.ceil(box.width)));

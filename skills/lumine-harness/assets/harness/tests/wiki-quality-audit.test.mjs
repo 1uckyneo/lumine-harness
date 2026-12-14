@@ -180,7 +180,7 @@ items:
     {"id":"orphan","repoId":"root","path":"src/unused.ts","symbol":"NonExistentSymbol"}
   ],
   "sections": [{"id":"wall","sources":["big"]}],
-  "diagrams": [{"id":"arch-flow","title":"流程","caption":"主流程","sources":["big"]}]
+  "diagrams": [{"id":"arch-flow","title":"流程","sources":["big"]}]
 }
 -->
 `);
@@ -188,6 +188,7 @@ items:
 		assert.equal(checked.status, "failed");
 		assert.ok(checked.issues.some((i) => i.code === "SOURCE_SYMBOL_MISSING" && i.severity === "error"));
 		assert.ok(checked.issues.some((i) => i.code === "DIAGRAM_NODES_UNMATCHED" && i.severity === "error"));
+		assert.ok(!checked.issues.some((i) => i.code === "DIAGRAM_CAPTION_MISSING"));
 		const audited = auditKnowledge(root);
 		const codes = new Set(audited.issues.map((i) => i.code));
 		assert.ok(codes.has("WALL_OF_TEXT"));
@@ -244,6 +245,9 @@ test("wiki audit emits non-blocking DIAGRAM_DENSE_UNLAYERED warning for dense un
 			"# 混乱图测试",
 			"",
 			"```mermaid",
+			"%% id: crowded",
+			"%% caption: 箭头 A --> B 表示直接依赖。",
+			"",
 			"flowchart TB",
 			"  A[这是一个明显超过四十二个字符限制用来测试构图审计告警的超级冗长节点标签文本内容示例并且附带大量冗余参数说明] --> B[节点B]",
 			"  A --> C[节点C]",
@@ -276,6 +280,7 @@ test("wiki audit emits non-blocking DIAGRAM_DENSE_UNLAYERED warning for dense un
 		assert.equal(warnings.length, 1);
 		assert.equal(warnings[0].severity, "warning");
 		assert.match(warnings[0].message, /11 edges without subgraph layering/);
+		assert.match(warnings[0].message, /only in simplified overviews/);
 		assert.match(warnings[0].message, /> 42 chars/);
 	} finally {
 		rmSync(root, {

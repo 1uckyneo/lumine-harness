@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { analyzeWikiBlueprint } from './blueprint.ts';
-import { parseSourceSpecifier } from './documents.ts';
+import { mermaidStatements, parseSourceSpecifier } from './documents.ts';
 import { locateSourceSymbol, sourcePath, wikiConfig, type SourceIgnoreCache } from './files.ts';
 import { htmlFences, parseViewBlock, viewFences, type ViewBlock } from './view-blocks.ts';
 import type { CheckIssue, KnowledgeDocument, SourceRef, WikiAuditResult, WikiBlueprint, WikiConfig } from './types.ts';
@@ -402,7 +402,7 @@ export function buildWikiAuditReport(
     }
 
     for (const diagram of doc.diagrams) {
-      const trimmedCode = diagram.code.trim();
+      const trimmedCode = mermaidStatements(diagram.code);
       if (/^(?:flowchart|graph)\b/i.test(trimmedCode)) {
         const edgeCount = trimmedCode.match(/-->|==>|-.->|--\)|--x|--o|<-->/g)?.length ?? 0;
         const hasSubgraph = /^\s*subgraph\b/m.test(trimmedCode);
@@ -423,7 +423,7 @@ export function buildWikiAuditReport(
             code: 'DIAGRAM_DENSE_UNLAYERED',
             severity: 'warning',
             document: doc.id,
-            message: `Diagram "${diagram.title}" (${diagram.id}) may read cluttered (${reasons.join('; ')}). Layer nodes with subgraph, prune transitive edges, and keep labels concise.`
+            message: `Diagram "${diagram.title}" (${diagram.id}) may read cluttered (${reasons.join('; ')}). Group nodes with subgraph and keep labels concise. Omit redundant transitive edges only in simplified overviews.`
           });
         }
       }

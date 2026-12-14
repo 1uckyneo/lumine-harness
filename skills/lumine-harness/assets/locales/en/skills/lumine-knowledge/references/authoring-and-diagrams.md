@@ -20,16 +20,15 @@ This standard governs both initial RepoWiki creation and incremental updates. Th
 3. **Source-Anchored Writing**: Keep minimal Frontmatter (`id`, `title`, `summary`, `question`, `pillars`, optional `relations`/`watch`) with zero trailing machine JSON blocks. Link code directly with `[symbolName](source://path/to/file.ts#symbolName)`; always use `symbol` or exact line ranges for files over 300 lines.
 4. **Quality Audit & Cold-Start Review**: Run `./.lumine/cli wiki sync --all` and `./.lumine/cli wiki audit` to clear blocking errors (`SOURCE_SYMBOL_MISSING`, `DIAGRAM_NODES_UNMATCHED`) and high-priority warnings (`PILLAR_MISSING`, `WALL_OF_TEXT`, `DIAGRAM_DENSE_UNLAYERED`, `ARCHITECTURE_MISSING_CODEMAP`, `DOC_TOO_BROAD`).
 
-## 3. Five Mermaid Diagram Iron Rules (Offline Mermaid dagre Layout)
+## 3. Mermaid diagrams and short labels
 
-**Lumine Reader** bundles offline **Mermaid** with hierarchical `dagre` layout, smooth curves, and a warm light theme so diagrams stay legible without network access. Pair it with these five authoring rules so complex architecture diagrams stay crisp:
+Lumine Reader renders Mermaid offline and sets the default flowchart paths and spacing around group titles. When creating or updating a diagram, trace each arrow from source to target.
 
-1. **Layer nodes with `subgraph`**: Group frontend, API/services, domain core, and infrastructure layers instead of placing 8+ nodes flat at top level.
-2. **Prune transitive edges**: Do not draw `A -> C` when `A -> B -> C` already explains the path, unless `A` has a genuine bypass direct to `C`.
-3. **Cap each diagram at ≤ 12 nodes**: Split larger systems into a high-level context map plus focused subsystem diagrams.
-4. **Keep node labels concise (≤ 2 lines, ≤ 42 chars)**: Put the identifier (package, module, or command) on the first line and one short role phrase on the second (e.g. `apps/api<br/>HTTP + SSE service`); the reader renders the first line as a bold title and later lines as muted description. Avoid dumping ports or field lists into boxes (labels > 42 chars trigger `DIAGRAM_DENSE_UNLAYERED`).
-5. **Distinguish line styles**: Solid `-->` for primary control/data flow; dashed `-.->` for async events, optional hooks, or type contracts. Prefer `flowchart TB` for layered architecture and `flowchart LR` for sequential flows.
-6. **Avoid mid-dot (` · `) label concatenation**: In `codemap` `layer` badges and metadata tags, use parentheses or separate tags (for example `Contracts (contracts)`) rather than joining with ` · `.
+1. **Choose the scope.** Show key dependencies in the overview, state its scope, and link to the details. If lines crowd the diagram, show app-to-package and package-to-package dependencies separately. Group only consumers with identical direct dependencies and name each member. For complex graphs, list all direct dependencies in one table on the detail page, one row per consumer. Distinguish user entry points, runtime calls, source imports (including type-only imports) and manifest declarations. Check each against its own evidence. Readers must be able to verify relationships without a caption.
+2. **Group by responsibility.** Prefer `flowchart TB` for layers and `flowchart LR` for sequences. Use `subgraph` for eight or more nodes. Split diagrams over 12 nodes into an overview and focused diagrams.
+3. **Name the node, then its role.** Use up to two lines, 24 characters per line and 42 in total. Leave ports, stack details, and implementation status in the prose. Use parentheses or separate tags in `codemap` and `metrics` labels instead of joining phrases with a middle dot.
+4. **Show relationships directly.** Point solid arrows from consumers to their dependencies. Label conditions and actions on the line, as in `A -->|valid| B`. Label dashed lines too. For optional background, write `%% caption: One sentence` on its own line inside the RepoWiki Mermaid block. Captions do not control layout.
+5. **Adjust the layout first.** Prefer horizontal or vertical lines with as few right-angle turns as possible. Enter each target perpendicular to its border. If lines overlap or cross text, adjust the direction, node order, or grouping. When a curve makes a branch or loop easier to trace, use `linkStyle 0 interpolate basis` after the edges to curve just the first edge. Indices start at zero. Recheck them after changing edge order or count. Keep diagram and node IDs used by walkthroughs.
 
 ## 4. Anti-Wall-of-Text & 5-Color GFM Alerts
 

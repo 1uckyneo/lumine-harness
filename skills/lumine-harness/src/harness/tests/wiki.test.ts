@@ -17,7 +17,7 @@ function fixture() {
   writeFileSync(path.join(root, '.lumine/root.json'), JSON.stringify({ schemaVersion: 2, kind: 'lumine-root' }));
   writeFileSync(path.join(root, '.lumine/project.json'), JSON.stringify({ schemaVersion: 2, workflowVersion: 2, locale: 'zh-CN', repositories: [{id:'root',path:'.'}], wiki: {root:'docs/repo-wiki',watchScopes:[{repoId:'root',path:'src'}],maxCards:6,maxContextChars:12000} }));
   writeFileSync(path.join(root, 'src/login.ts'), 'export const login = () => "signed-in";\n');
-  const markdown = `---\nid: login-flow\ntitle: 登录与会话\nsummary: 登录后的会话建立和退出边界。\ntype: architecture\nstatus: current\nlocale: zh-CN\naliases: [authentication, login, session]\nsources:\n  - id: login-source\n    repoId: root\n    path: src/login.ts\ndiagrams:\n  - id: login-sequence\n    title: 登录流程\n    caption: 用户提交后建立会话。\n    sources: [login-source]\n---\n\n# 登录与会话\n\n登录创建会话。\n\n\`\`\`mermaid\nsequenceDiagram\n  用户->>服务: 登录\n  服务-->>用户: 会话\n\`\`\`\n\n## 限制\n\n源码尚不证明部署行为。\n`;
+  const markdown = `---\nid: login-flow\ntitle: 登录与会话\nsummary: 登录后的会话建立和退出边界。\ntype: architecture\nstatus: current\nlocale: zh-CN\naliases: [authentication, login, session]\nsources:\n  - id: login-source\n    repoId: root\n    path: src/login.ts\ndiagrams:\n  - id: login-sequence\n    title: 登录流程\n    sources: [login-source]\n---\n\n# 登录与会话\n\n登录创建会话。\n\n\`\`\`mermaid\n%% caption: 用户提交后建立会话。\nsequenceDiagram\n  用户->>服务: 登录\n  服务-->>用户: 会话\n\`\`\`\n\n## 限制\n\n源码尚不证明部署行为。\n`;
   const file = path.join(root, 'docs/repo-wiki/登录与会话.md'); writeFileSync(file, markdown);
   return { root, file, markdown, close: () => rmSync(root, {recursive:true,force:true}) };
 }
@@ -64,6 +64,23 @@ test('source registration, exclusions, traversal and symlink boundaries are enfo
     assert.throws(()=>sourcePath(data.root,config,'root','.env.local'),/EXCLUDED/);
     assert.throws(()=>sourcePath(data.root,config,'root','.lumine/wiki-state/private.json'),/EXCLUDED/);
   }finally{data.close();rmSync(outside,{recursive:true,force:true});}
+});
+
+test('Mermaid captions are optional, single-line and independent of document metadata', () => {
+  const data = fixture();
+  try {
+    const read = (comment: string, markdown = data.markdown) =>
+      parseDocument(markdown.replace('%% caption: 用户提交后建立会话。', comment), '登录与会话.md').diagrams[0];
+    assert.equal(read('').caption, '');
+    assert.equal(read('%% caption:   ').caption, '');
+    const stale = data.markdown.replace('title: 登录流程', 'title: 登录流程\n    caption: 旧版图注');
+    assert.equal(read('', stale).caption, '');
+    const diagram = read('%% caption:   会话建立后返回凭据。  ', stale);
+    assert.equal(diagram.caption, '会话建立后返回凭据。');
+    assert.equal(diagram.id, 'login-sequence');
+    assert.equal(diagram.title, '登录流程');
+    assert.deepEqual(diagram.sources, ['login-source']);
+  } finally { data.close(); }
 });
 
 test('diagram validation is text-only and does not equate structure checks with semantic acceptance',()=>{
@@ -131,9 +148,11 @@ test('explicit per-topic watch scopes avoid invalidating unrelated knowledge',()
 
 test('diagram captions, relations and Mermaid labels participate in text retrieval',()=>{
   const data=fixture();try{
-    const markdown=data.markdown.replace('caption: 用户提交后建立会话。','caption: 稀有词量子绿洲只出现于读图说明。').replace('aliases: [authentication, login, session]','aliases: [authentication, login, session]\nrelations: [{target: related-unique-reference, kind: related}]');
+    const markdown=data.markdown.replace('%% caption: 用户提交后建立会话。','%% caption: 稀有词量子绿洲只出现于读图说明。').replace('aliases: [authentication, login, session]','aliases: [authentication, login, session]\nrelations: [{target: related-unique-reference, kind: related}]');
     writeFileSync(data.file,markdown);
-    assert.equal(queryKnowledge(data.root,'量子绿洲').cards[0].id,'login-flow');
+    const card = queryKnowledge(data.root, '量子绿洲').cards[0];
+    assert.equal(card.id, 'login-flow');
+    assert.deepEqual(card.diagramTypes, ['sequenceDiagram']);
     assert.equal(queryKnowledge(data.root,'related-unique-reference').cards[0].id,'login-flow');
     assert.throws(()=>queryKnowledge(data.root,'login',{limit:NaN}),/QUERY_BUDGET_INVALID/);
     assert.throws(()=>queryKnowledge(data.root,'login',{maxChars:-1}),/QUERY_BUDGET_INVALID/);

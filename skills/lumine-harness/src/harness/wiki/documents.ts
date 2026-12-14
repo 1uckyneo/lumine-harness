@@ -294,6 +294,10 @@ function deriveWikiIdFromPath(relative: string): string {
   return cleaned || `doc-${hash(relative).slice(0, 10)}`;
 }
 
+export function mermaidStatements(code: string): string {
+  return code.replace(/^[ \t]*%%.*$/gm, '').trim();
+}
+
 export function parseDocument(markdown: string, relative: string, collection: Collection = 'wiki', defaultRepoId = 'project'): KnowledgeDocument {
   if (markdown.length > 2_000_000) throw new Error('DOCUMENT_TOO_LARGE');
   const { value, body, structured } = documentParts(markdown, collection);
@@ -497,7 +501,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
     const entry = rawDiagrams[index] as Record<string, unknown> | undefined;
     const idComment = /^%%\s*id\s*:\s*([a-zA-Z0-9_.:-]+)\s*$/m.exec(entryMatch.code)?.[1];
     const titleComment = /^%%\s*title\s*:\s*(.+?)\s*$/m.exec(entryMatch.code)?.[1];
-    const captionComment = /^%%\s*caption\s*:\s*(.+?)\s*$/m.exec(entryMatch.code)?.[1];
+    const caption = /^[ \t]*%%[ \t]*caption[ \t]*:(.*)$/m.exec(entryMatch.code)?.[1].trim() ?? '';
     const enclosing = sectionAtLine(entryMatch.line);
     const diagramId = text(entry?.id, idComment ?? `diagram-${index + 1}`);
     if (hasExplicitDiagrams && !entry?.id) issues.push(`DIAGRAM_ID_MISSING:${index + 1}`);
@@ -509,7 +513,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
     return {
       id: diagramId,
       title: text(entry?.title, titleComment ?? enclosing?.title ?? `${title} (${index + 1})`),
-      caption: text(entry?.caption, captionComment ?? enclosing?.title ?? title),
+      caption,
       sources: derivedSources,
       code: entryMatch.code
     };
@@ -518,7 +522,6 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   if (new Set(diagrams.map((diagram) => diagram.id)).size !== diagrams.length) throw new Error('DIAGRAM_ID_DUPLICATE');
   if (hasExplicitDiagrams && rawDiagrams.length !== diagrams.length) issues.push('DIAGRAM_METADATA_COUNT_MISMATCH');
   for (const diagram of diagrams) {
-    if (hasExplicitDiagrams && !diagram.caption) issues.push(`DIAGRAM_CAPTION_MISSING:${diagram.id}`);
     if (hasExplicitDiagrams && !diagram.sources.length) issues.push(`DIAGRAM_SOURCES_MISSING:${diagram.id}`);
     for (const source of diagram.sources) if (!meta.sources.some((entry) => entry.id === source)) issues.push(`DIAGRAM_SOURCE_UNKNOWN:${diagram.id}:${source}`);
     if (diagram.code.length > 50000 || (diagram.code.match(/-->|--\)|==>|->>|-->>/g)?.length ?? 0) > 300) issues.push(`DIAGRAM_TOO_LARGE:${diagram.id}`);

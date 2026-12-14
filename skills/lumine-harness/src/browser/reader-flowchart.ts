@@ -1,0 +1,180 @@
+// Dagre owns ranks, nodes and long-edge corridors. D3's step interpolation can
+// otherwise make tiny stairs at every rank and send arrows along a box edge.
+type Point = { x: number; y: number };
+type Box = { left: number; right: number; top: number; bottom: number; center: number };
+
+function bounds(element: SVGGraphicsElement, root: SVGGraphicsElement): Box {
+  const box = element.getBBox();
+  const matrix = root.getCTM()!.inverse().multiply(element.getCTM()!);
+  const { x: left, y: top } = new DOMPoint(box.x, box.y).matrixTransform(matrix);
+  const { x: right, y: bottom } = new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(matrix);
+  return { left, top, right, bottom, center: (left + right) / 2 };
+}
+
+function waypoints(edge: SVGPathElement): Point[] {
+  try {
+    const points = JSON.parse(atob(edge.dataset.points ?? ''));
+    if (Array.isArray(points) && points.every(p => Number.isFinite(p?.x) && Number.isFinite(p?.y))) return points;
+  } catch { /* Keep Mermaid's own path if the layout data changes. */ }
+  return [];
+}
+
+// Find a clear gap near the original title, leaving space on both sides.
+function clearTitles(root: SVGGElement, paths: SVGPathElement[]) {
+  for (const label of root.querySelectorAll<SVGGElement>(':scope > .clusters > .cluster > .cluster-label')) {
+    const frame = label.parentElement?.querySelector('rect');
+    if (!frame) continue;
+    const box = bounds(frame, root);
+    const title = bounds(label, root);
+    const radius = (title.right - title.left) / 2 + 10;
+    const spans = [[box.right, box.right]];
+    for (const path of paths) {
+      const points = path.getAttribute('d')?.match(/-?[\d.]+,-?[\d.]+/g) ?? [];
+      let last: Point | undefined;
+      for (const pair of points) {
+        const [x, y] = pair.split(',').map(Number);
+        if (last && Math.min(last.y, y) < title.bottom + 4 && Math.max(last.y, y) > title.top - 4
+          && Math.max(x, last.x) > box.left && Math.min(x, last.x) < box.right) {
+          spans.push([Math.min(x, last.x), Math.max(x, last.x)]);
+        }
+        last = { x, y };
+      }
+    }
+    let shift = Infinity, left = box.left;
+    for (const [start, end] of spans.sort((a, b) => a[0] - b[0])) {
+      const min = left + radius, max = Math.min(start, box.right) - radius;
+      left = Math.max(left, end);
+      const offset = Math.max(min, Math.min(title.center, max)) - title.center;
+      if (min <= max && Math.abs(offset) < Math.abs(shift)) shift = offset;
+    }
+    if (Number.isFinite(shift) && shift) label.setAttribute('transform', 'translate(' + shift + ' 0) ' + (label.getAttribute('transform') ?? ''));
+  }
+}
+
+export function alignFlowchart(svg: SVGSVGElement, code: string) {
+  const direction = /^\s*(?:graph|flowchart)\s+(TB|TD|LR)\b/im.exec(code)?.[1].toUpperCase();
+  if (!direction) return;
+  if (/\blinkStyle\b.*\binterpolate\b|\bcurve\s*:|^\s*direction\s+(?:BT|RL)\b/im.test(code)) return;
+  for (const root of svg.querySelectorAll<SVGGElement>('g.root')) {
+    if (!root.getCTM()?.a) continue;
+    const paths = [...root.querySelectorAll<SVGPathElement>(':scope > .edgePaths > path.flowchart-link')];
+    if (!paths.length) continue;
+    // Keep labelled paths on their labels and respect non-rectangular obstacles.
+    const nodes = root.querySelectorAll(':scope > .nodes > g');
+    const rects = root.querySelectorAll<SVGRectElement>(':scope > .nodes > g.node > rect.label-container');
+    const boxes = [...rects].map(r => bounds(r, root));
+    const edges = paths.map(path => ({ path, points: waypoints(path) }));
+    for (const { path, points } of edges) {
+      const end = points.at(-1);
+      correctEnds(path, boxes, points[0], end);
+    }
+    if (nodes.length === rects.length && !root.querySelector(':scope > .edgeLabels')?.textContent?.trim()) {
+      route(edges, boxes, direction === 'LR');
+    }
+    clearTitles(root, paths);
+  }
+}
+
+function containing(boxes: Box[], p: Point) {
+  return boxes.find(b => p.x >= b.left - 1 && p.x <= b.right + 1 && p.y >= b.top - 1 && p.y <= b.bottom + 1);
+}
+
+function writePath(path: SVGPathElement, points: Point[]) {
+  const pairs = points.map(p => Number(p.x.toFixed(3)) + ',' + Number(p.y.toFixed(3)));
+  // A zero-length final segment makes SVG point its marker to the right.
+  path.setAttribute('d', 'M' + pairs.filter((p, i) => p !== pairs[i - 1]).join('L'));
+}
+
+// For labelled and mixed-shape graphs keep Dagre's route. Move the last
+// bend away from the border and keep the arrow clear of rounded corners.
+function correctEnds(path: SVGPathElement, boxes: Box[], start?: Point, end?: Point) {
+  const d = path.getAttribute('d') ?? '';
+  if (!/^M-?[\d.]+,-?[\d.]+(?:L-?[\d.]+,-?[\d.]+)+$/.test(d)) return;
+  const points = d.slice(1).split('L').map(pair => {
+    const [x, y] = pair.split(',').map(Number);
+    return { x, y };
+  });
+  const from = start && containing(boxes, start), box = end && containing(boxes, end);
+  const [first, turn, next] = points;
+  if (from && next && first.y === turn.y && turn.x === next.x && Math.abs(first.y - from.bottom) < 1
+    && next.y > first.y + 12 && first.x !== turn.x) {
+    turn.y = (first.y + next.y) / 2;
+    points.splice(1, 0, { x: first.x, y: turn.y });
+  }
+  const a = points.at(-3), b = points.at(-2)!, tip = points.at(-1)!;
+  if (a && box && end && path.hasAttribute('marker-end') && a.x === b.x && b.y === tip.y) {
+    if (Math.abs(end.y - box.top) < 1 && a.y < box.top - 16) {
+      b.y = (a.y + box.top) / 2;
+      tip.y = box.top - 4;
+      tip.x = Math.max(box.left + 12, Math.min(box.right - 12, end.x));
+      points.splice(-1, 0, { x: tip.x, y: b.y });
+    } else if ((b.x < box.left - 8 || b.x > box.right + 8) && a.y !== b.y) {
+      b.y = tip.y = Math.max(box.top + 12, Math.min(box.bottom - 12, end.y));
+      tip.x = b.x < box.left ? box.left - 4 : box.right + 4;
+    }
+  }
+  writePath(path, points);
+}
+
+// A nested graph can have its own direction. Prefer the axis along which
+// consecutive ranks align, falling back to the chart direction on a tie.
+function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box[], horizontal: boolean) {
+  let rows = 0, columns = 0;
+  for (const { points } of edges) {
+    if (!points.length) continue;
+    const from = containing(original, points[0]), to = containing(original, points.at(-1)!);
+    if (!from || !to) continue;
+    if (from.right + 30 < to.left && from.bottom + 30 >= to.top) columns++;
+    if (from.bottom + 30 < to.top && from.right + 30 >= to.left) rows++;
+  }
+  if (rows !== columns) horizontal = columns > rows;
+  const project = (p: Point) => horizontal ? { x: p.y, y: p.x } : p;
+  const boxes = original.map(b => horizontal
+    ? { left: b.top, right: b.bottom, top: b.left, bottom: b.right, center: (b.top + b.bottom) / 2 } : b);
+  const links = edges.flatMap(({ path, points: input }) => {
+    if (!/^[ML\d., -]+$/.test(path.getAttribute('d') ?? '') || path.hasAttribute('marker-start')) return [];
+    const points = input.map(project);
+    if (points.length < 3) return [];
+    const from = containing(boxes, points[0]), to = containing(boxes, points.at(-1)!);
+    if (!from || !to || from.bottom + 30 > to.top) return [];
+    // Preserve the track chosen by Dagre where a connection skips a rank.
+    const via = points.slice(1, -1).filter(p => boxes.some(b => p.y > b.top && p.y < b.bottom));
+    if (via.length > 1 && via.some(p => Math.abs(p.x - via[0].x) > 1)) return [];
+    return [{ path, from, to, via: via.at(0) }];
+  });
+  for (const link of links) {
+    const { path, from, to, via } = link;
+    const incoming = links.filter(l => l.to === to).sort((a, b) =>
+      (a.via?.x ?? a.from.center) - (b.via?.x ?? b.from.center));
+    const index = incoming.indexOf(link);
+    const step = (to.right - to.left) / (incoming.length + 1);
+    const port = to.left + step * (index + 1);
+    const track = via?.x ?? from.center;
+    const straight = Math.abs(track - port) < step * 0.4;
+    const end = straight ? track : port;
+    // Branches from one box share a horizontal lane. Neighbouring sources
+    // get separate lanes so crossings remain traceable.
+    const row = boxes.filter(b => Math.abs(b.bottom - from.bottom) < 1).sort((a, b) => a.center - b.center);
+    const space = Math.min(...boxes.filter(b => b.top > from.bottom + 1).map(b => b.top)) - from.bottom;
+    if (space < 24) continue;
+    // Reserve the first half of the gap for splits, the second for returning long edges.
+    const split = from.bottom + space * (0.25 + 0.3 * (row.indexOf(from) + 1) / (row.length + 1));
+    const points = [{ x: from.center, y: from.bottom }, { x: from.center, y: split }];
+    let y = split;
+    if (via && track !== end) {
+      const previous = Math.max(...boxes.filter(b => b.bottom < to.top).map(b => b.bottom));
+      const gap = to.top - previous;
+      if (gap < 24) continue;
+      y = previous + gap * (0.48 + 0.12 * (index + 1) / (incoming.length + 1));
+      points.push({ x: track, y: split }, { x: track, y });
+    }
+    points.push({ x: end, y }, { x: end, y: to.top - (path.hasAttribute('marker-end') ? 4 : 0) });
+    // A staggered rank or an unusual node can obstruct a new shortcut.
+    if (points.some((p, i) => i > 0 && boxes.some(b => {
+      const prev = points[i - 1];
+      return b !== from && b !== to && Math.max(prev.x, p.x) > b.left - 3 && Math.min(prev.x, p.x) < b.right + 3
+        && Math.max(prev.y, p.y) > b.top - 3 && Math.min(prev.y, p.y) < b.bottom + 3;
+    }))) continue;
+    writePath(path, points.map(project));
+  }
+}

@@ -50,7 +50,7 @@ flowchart LR
   subgraph pre["开工前把关（docs/plans/<方案名称>/）"]
     U["自然对话输入\n零散规则 / 一句话 / 初稿"] --> P["lumine-plan\nspecs/ 规格与 AC"]
     P -->|涉及界面取舍| D["lumine-design\ndesign/ 原型与工程"]
-    D -.回写 ../design 链接.-> P
+    D -.->|回写设计链接| P
     P --> T["lumine-plan\ntasks/ 文件级蓝图"]
   end
   subgraph exec["实施与长期沉淀"]

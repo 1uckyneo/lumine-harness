@@ -414,6 +414,8 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  /* Mermaid measures transforms synchronously, even a brief transition clips the viewBox. */
+  .diagram-canvas svg *, .diagram-zoom-content svg * { transition: none !important; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
 .focus-reading .focus-toggle { display: inline-flex; }
@@ -460,7 +462,7 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .doc-pillar-chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #efe9dc; color: #473f35; }
 .doc-quick-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .doc-quick-label { font-size: 12px; color: var(--muted); }
-.doc-jump-chip { padding: 3px 9px; min-height: 26px; border: 1px solid #d9d0c0; border-radius: 6px; background: #fff; color: var(--accent); font-size: 12px; cursor: pointer; }
+.doc-jump-chip { max-width: 100%; overflow-wrap: anywhere; padding: 3px 9px; min-height: 26px; border: 1px solid #d9d0c0; border-radius: 6px; background: #fff; color: var(--accent); font-size: 12px; cursor: pointer; }
 .doc-jump-chip:hover { background: #fbf2ed; border-color: var(--accent); }
 .doc-jump-chip code { font-family: var(--mono); font-size: 12px; background: transparent; padding: 0; border: 0; color: inherit; }
 

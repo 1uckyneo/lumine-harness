@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.7.1 - 2026-12-14
+
+- Prefer straight connectors and right-angle branches in reader flowcharts. Keep arrowheads perpendicular to rectangular targets, fix clipping with reduced motion, give group headings room and keep explicit Mermaid curves for paths that benefit from them.
+- Use an optional inline `%% caption:` for a diagram's description. Move captions from document metadata into the Mermaid block to keep displaying them. Omitted captions no longer repeat the section title.
+- Recognize diagrams with leading comments in search and layout checks. Distinguish runtime calls, source imports and declared dependencies. Use a table for dense dependency lists.
+
 ## 3.7.0 - 2026-12-14
 
 - Ask the agent to export Lumine Reader or RepoWiki Reader for offline use, or download a ZIP from the live reader. Keep the extracted folder intact and double-click `index.html` to browse and search without a server.
