@@ -586,7 +586,7 @@ export function createProposal(
     schemaVersion: 2,
     kind: "lumine-root",
     projectId: oldMarker.projectId ?? randomUUID(),
-    distributionVersion: "3.7.1",
+    distributionVersion: "3.7.2",
     instructions: "AGENTS.md",
     skills: options.sourceSelfUse
       ? "skills/lumine-harness/assets/skills"

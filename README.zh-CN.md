@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v3.7.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v3.7.2** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。无论你使用 Codex、Antigravity、Trae、Qoder、OpenCode 还是 DeepSeek Harness，它都会把 100% 纯 Markdown 的 RepoWiki 项目现状、开工前方案与原型、分阶段任务蓝图和客观验证门禁留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（内置项目知识、方案与计划、代码变更透视三视图，本地也称 Lumine 阅读器）。
 

@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.7.2 - 2026-12-14
+
+- Correct upward branch arrowheads that ran along a box border. Test all four directions in live and offline diagrams and SVG downloads.
+- Restore space between vertically adjacent flowchart groups in the live reader, offline exports and downloaded SVGs while keeping headings and nodes in place. Keep lines from showing through edge labels.
+- Guide architecture readers from real system behavior to source locations. Use concrete diagram endpoints and dependency matrices to distinguish manifest declarations from value and type imports.
+
 ## 3.7.1 - 2026-12-14
 
 - Prefer straight connectors and right-angle branches in reader flowcharts. Keep arrowheads perpendicular to rectangular targets, fix clipping with reduced motion, give group headings room and keep explicit Mermaid curves for paths that benefit from them.

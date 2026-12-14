@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -83,8 +83,66 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     '  X[入口] --> Y[分支一]', '  X --> Z[分支二]', '  linkStyle 0 interpolate basis', '```', '',
     '```mermaid', 'flowchart LR', '%% id: groups',
     '  subgraph sources["应用"]', '    direction TB', '    A[服务] --> B[共享包]', '    C[后台] --> B', '  end',
-    '  subgraph packages["工具"]', '    direction TB', '    D[导入] --> E[解析]', '    D --> F[校验]', '  end', '```'
+    '  subgraph packages["工具"]', '    direction TB', '    D[导入] --> E[解析]', '    D --> F[校验]', '  end', '```', '',
+    '```mermaid', 'flowchart RL', '%% id: reverse',
+    '  A[输入] --> B[处理]', '  A --> C[存储]', '```', '',
+    '```mermaid', 'flowchart BT', '%% id: upward',
+    '  A[汇总] --> B[报告]', '  A --> C[通知]', '```', '',
+    '```mermaid', 'flowchart LR', '%% id: build',
+    '  subgraph dev["开发与类型检查"]', '    S[源码] --> T[类型检查]', '  end',
+    '  subgraph prod["生产构建"]', '    P[编译配置] --> B[共享包] -->|构建| W[应用]', '  end',
+    '  A[依赖版本] --> S', '  A --> P', '```'
   ].join('\n'));
+
+  const downloadSvg = async (figure: Locator) => {
+    await figure.locator('header button').click();
+    await page.locator('.diagram-viewport[data-ready=true]').waitFor();
+    await page.locator('.diagram-export summary').click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: /SVG/i }).click();
+    const svgPath = await (await download).path();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.diagram-viewport')).toHaveCount(0);
+    return readFileSync(svgPath, 'utf8');
+  };
+
+  // The last segment sets the SVG marker direction, including after download.
+  const checkTips = async (svg: Locator, count: number, direction: 'down' | 'up' | 'left' | 'right') => {
+    const edges = svg.locator('path.flowchart-link[marker-end]');
+    await expect(edges).toHaveCount(count);
+    const wrong = await edges.evaluateAll((paths: SVGPathElement[], direction) =>
+      paths.filter(path => {
+        const length = path.getTotalLength();
+        const tip = path.getPointAtLength(length), before = path.getPointAtLength(length - 6);
+        const delta = direction === 'down' ? tip.y - before.y : direction === 'up' ? before.y - tip.y
+          : direction === 'left' ? before.x - tip.x : tip.x - before.x;
+        const segments = path.getAttribute('d')!.split('L');
+        return delta < 5.9 || segments.at(-1) === segments.at(-2);
+      }).map(path => path.id), direction);
+    expect(wrong).toEqual([]);
+  };
+
+  const checkBuild = async (svg: Locator) => {
+    await expect(svg.locator('g.node')).toHaveCount(6);
+    await checkTips(svg, 5, 'right');
+    await expect(svg.locator('.edgeLabel rect.background').first()).toHaveCSS('opacity', '1');
+    await expect(svg.locator('g.cluster')).toHaveCount(2);
+    const { top, gap, fits } = await svg.evaluate((svg: SVGSVGElement) => {
+      const scale = svg.getScreenCTM()!.d;
+      const groups = [...svg.querySelectorAll('g.cluster')].map(group => {
+        const frame = group.querySelector('rect')!.getBoundingClientRect();
+        const label = group.querySelector('.cluster-label')!.getBoundingClientRect();
+        return { frame, padding: (label.top - frame.top) / scale };
+      }).sort((a, b) => a.frame.top - b.frame.top);
+      const view = svg.viewBox.baseVal, content = svg.getBBox();
+      const fits = view.x <= content.x && view.y <= content.y && view.x + view.width >= content.x + content.width
+        && view.y + view.height >= content.y + content.height;
+      return { top: Math.min(...groups.map(g => g.padding)), gap: (groups[1].frame.top - groups[0].frame.bottom) / scale, fits };
+    });
+    expect(fits).toBe(true);
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect.soft(Number(gap.toFixed(2))).toBeGreaterThanOrEqual(16);
+  };
 
   const checkDiagrams = async () => {
     const split = page.locator('figure#split');
@@ -111,15 +169,13 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     await expect(custom.locator('path.flowchart-link[d*="C"]')).toHaveCount(1);
     const groups = page.locator('figure#groups');
     await groups.scrollIntoViewIfNeeded();
-    await expect(groups.locator('path.flowchart-link')).toHaveCount(4);
-    const vertical = await groups.locator('path.flowchart-link').evaluateAll((paths: SVGPathElement[]) =>
-      paths.every(path => {
-        const length = path.getTotalLength();
-        const tip = path.getPointAtLength(length), before = path.getPointAtLength(length - 6);
-        const segments = path.getAttribute('d')!.split('L');
-        return tip.y - before.y > 5.9 && segments.at(-1) !== segments.at(-2);
-      }));
-    expect(vertical).toBe(true);
+    await checkTips(groups, 4, 'down');
+    const reverse = page.locator('figure#reverse');
+    await reverse.scrollIntoViewIfNeeded();
+    await checkTips(reverse, 2, 'left');
+    const upward = page.locator('figure#upward');
+    await upward.scrollIntoViewIfNeeded();
+    await checkTips(upward, 2, 'up');
     for (const svg of await page.locator('figure.diagram svg[role="img"]').all()) {
       expect(await svg.evaluate((svg: SVGSVGElement) => {
         const view = svg.viewBox.baseVal, content = svg.getBBox();
@@ -127,14 +183,20 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
           && view.y + view.height >= content.y + content.height;
       })).toBe(true);
     }
-    await custom.locator('header button').click();
-    await page.locator('.diagram-viewport[data-ready=true]').waitFor();
-    await page.locator('.diagram-export summary').click();
-    const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: /SVG/i }).click();
-    const svgPath = await (await download).path();
-    expect(readFileSync(svgPath, 'utf8')).toMatch(/<path[^>]+d="M[^"]*C[^"]*"[^>]*class="[^"]*flowchart-link/);
-    await page.keyboard.press('Escape');
+    expect(await downloadSvg(custom)).toMatch(/<path[^>]+d="M[^"]*C[^"]*"[^>]*class="[^"]*flowchart-link/);
+    const build = page.locator('figure#build');
+    await build.scrollIntoViewIfNeeded();
+    await checkBuild(build.locator('svg[role="img"]'));
+    const preview = await context.newPage();
+    await preview.setContent(await downloadSvg(build));
+    await checkBuild(preview.locator('svg'));
+    await preview.setContent(await downloadSvg(groups));
+    await checkTips(preview.locator('svg'), 4, 'down');
+    await preview.setContent(await downloadSvg(reverse));
+    await checkTips(preview.locator('svg'), 2, 'left');
+    await preview.setContent(await downloadSvg(upward));
+    await checkTips(preview.locator('svg'), 2, 'up');
+    await preview.close();
   };
   const reader = await serveWiki(root, { port: 0, assetsRoot });
   try {

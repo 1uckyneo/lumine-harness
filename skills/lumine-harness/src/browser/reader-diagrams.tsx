@@ -51,6 +51,7 @@ export async function drawMermaid(
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
+        themeCSS: '.edgeLabel rect.background { opacity: 1; }',
         htmlLabels: false,
         flowchart: {
           htmlLabels: false,

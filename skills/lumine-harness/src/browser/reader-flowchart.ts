@@ -51,12 +51,37 @@ function clearTitles(root: SVGGElement, paths: SVGPathElement[]) {
   }
 }
 
+// Mermaid adds title margins after layout, which can consume the gap
+// between stacked groups. Reclaim only unused padding below their contents.
+function separateGroups(root: SVGGElement) {
+  const rects = root.querySelectorAll<SVGRectElement>(':scope > .clusters > .cluster > rect');
+  if (rects.length < 2) return;
+  const gap = 22;
+  const frames = [...rects].map(rect => ({ rect, box: bounds(rect, root) }));
+  const items = root.querySelectorAll<SVGGraphicsElement>(
+    ':scope > .nodes > g, :scope > .edgeLabels > g, :scope > .clusters > .cluster > .cluster-label'
+  );
+  const contents = [...items].map(item => bounds(item, root)).concat(frames.map(f => f.box));
+  for (const { rect, box } of frames) {
+    const overlaps = (b: Box) => b.right > box.left && b.left < box.right;
+    const below = frames.filter(f => overlaps(f.box) && f.box.top >= box.bottom - 0.01);
+    const next = Math.min(...below.map(f => f.box.top));
+    if (next - box.bottom >= gap) continue;
+    const inside = contents.filter(b => b !== box && overlaps(b) && b.top >= box.top && b.top < box.bottom - 0.01);
+    const bottom = Math.max(next - gap, ...inside.map(b => b.bottom + 12));
+    if (bottom < box.bottom) rect.setAttribute('height', String(rect.height.baseVal.value - (box.bottom - bottom)));
+  }
+}
+
 export function alignFlowchart(svg: SVGSVGElement, code: string) {
-  const direction = /^\s*(?:graph|flowchart)\s+(TB|TD|LR)\b/im.exec(code)?.[1].toUpperCase();
+  const direction = /^\s*(?:graph|flowchart)\s+(TB|TD|LR|BT|RL)\b/im.exec(code)?.[1].toUpperCase();
   if (!direction) return;
-  if (/\blinkStyle\b.*\binterpolate\b|\bcurve\s*:|^\s*direction\s+(?:BT|RL)\b/im.test(code)) return;
+  const custom = /\blinkStyle\b.*\binterpolate\b|\bcurve\s*:/i.test(code);
+  const reverse = direction === 'BT' || direction === 'RL' || /^\s*direction\s+(?:BT|RL)\b/im.test(code);
   for (const root of svg.querySelectorAll<SVGGElement>('g.root')) {
     if (!root.getCTM()?.a) continue;
+    separateGroups(root);
+    if (custom) continue;
     const paths = [...root.querySelectorAll<SVGPathElement>(':scope > .edgePaths > path.flowchart-link')];
     if (!paths.length) continue;
     // Keep labelled paths on their labels and respect non-rectangular obstacles.
@@ -65,10 +90,9 @@ export function alignFlowchart(svg: SVGSVGElement, code: string) {
     const boxes = [...rects].map(r => bounds(r, root));
     const edges = paths.map(path => ({ path, points: waypoints(path) }));
     for (const { path, points } of edges) {
-      const end = points.at(-1);
-      correctEnds(path, boxes, points[0], end);
+      correctEnds(path, boxes, points[0], points.at(-1));
     }
-    if (nodes.length === rects.length && !root.querySelector(':scope > .edgeLabels')?.textContent?.trim()) {
+    if (!reverse && nodes.length === rects.length && !root.querySelector(':scope > .edgeLabels')?.textContent?.trim()) {
       route(edges, boxes, direction === 'LR');
     }
     clearTitles(root, paths);
@@ -96,16 +120,19 @@ function correctEnds(path: SVGPathElement, boxes: Box[], start?: Point, end?: Po
   });
   const from = start && containing(boxes, start), box = end && containing(boxes, end);
   const [first, turn, next] = points;
-  if (from && next && first.y === turn.y && turn.x === next.x && Math.abs(first.y - from.bottom) < 1
-    && next.y > first.y + 12 && first.x !== turn.x) {
+  // Use the local segment direction: subgraphs can reverse the diagram's flow.
+  if (from && next && first.y === turn.y && turn.x === next.x && first.x !== turn.x
+    && Math.abs(first.y - (next.y < first.y ? from.top : from.bottom)) < 1 && Math.abs(next.y - first.y) > 12) {
     turn.y = (first.y + next.y) / 2;
     points.splice(1, 0, { x: first.x, y: turn.y });
   }
   const a = points.at(-3), b = points.at(-2)!, tip = points.at(-1)!;
   if (a && box && end && path.hasAttribute('marker-end') && a.x === b.x && b.y === tip.y) {
-    if (Math.abs(end.y - box.top) < 1 && a.y < box.top - 16) {
-      b.y = (a.y + box.top) / 2;
-      tip.y = box.top - 4;
+    const sign = a.y > box.bottom ? -1 : 1;
+    const side = sign < 0 ? box.bottom : box.top;
+    if (Math.abs(end.y - side) < 1 && (side - a.y) * sign > 16) {
+      b.y = (a.y + side) / 2;
+      tip.y = side - 4 * sign;
       tip.x = Math.max(box.left + 12, Math.min(box.right - 12, end.x));
       points.splice(-1, 0, { x: tip.x, y: b.y });
     } else if ((b.x < box.left - 8 || b.x > box.right + 8) && a.y !== b.y) {

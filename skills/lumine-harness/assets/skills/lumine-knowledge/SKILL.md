@@ -25,7 +25,7 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 ## 高表现力写作与离线 Mermaid 图解
 
 1. **极简 Frontmatter + 行内符号锚点**：每篇 `.md` 只保留 `id`、`title`、`summary`、`question`、`pillars` 等极简头信息，**严禁文末机器元数据块**；行内用 `[handleLogin](source://src/auth/login.ts#handleLogin)` 直达真实代码符号。
-2. **离线 Mermaid 图解**按[建库与构图规范](references/建库与构图规范.md)编写。节点写清职责，分支在线旁标明条件。总览突出主要关系，详情页用图或表列全直接依赖。流程图优先直连或直角转弯，曲线更易追踪时可局部使用。
+2. **架构图与依赖表**按[建库与构图规范](references/建库与构图规范.md)编写。围绕读者的问题选择图或表。保留真实对象，区分声明、导入与实际调用。依赖密集时可只画一个模块的关系，链接到完整矩阵或表格。Mermaid 流程图优先直连或直角转弯，曲线更易追踪时可局部使用。
 3. **默认展开的交互式画布（```` ```lumine-html ````）与 `lumine-view`**：无需注册表，自动注入离线 `LUMINE_CANVAS_UI_CSS` 样式 Token 与原子组件类，支持图步联动（弹窗高亮步骤）、`codemap`、`decision`、`tabs`、`metrics`、`comparison`、`callout`（细则见 [阅读表达](references/阅读表达.md)）。
 4. **纯 Markdown 5 色语义提示块**：使用 `> [!NOTE]` / `> [!TIP]` / `> [!IMPORTANT]` / `> [!WARNING]` / `> [!CAUTION]`，严禁手写内联 `<div style="...">`。
 
