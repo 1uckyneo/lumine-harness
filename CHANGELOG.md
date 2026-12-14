@@ -9,6 +9,11 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.7.0 - 2026-12-14
+
+- Ask the agent to export Lumine Reader or RepoWiki Reader for offline use, or download a ZIP from the live reader. Keep the extracted folder intact and double-click `index.html` to browse and search without a server.
+- Use `wiki export --offline --out <new-dir>` to save the same snapshot directly. Existing `wiki export --out <dir>` output remains suitable for static HTTP hosting.
+
 ## 0.1.0 - 2026-06-01
 
 - Initial public package for `lumine-harness`.

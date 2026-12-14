@@ -22,6 +22,8 @@ async function runWikiCommand(argv: string[]): Promise<void> {
   const rootArg = option('--root'), limit = option('--limit'), maxChars = option('--max-chars'), reference = option('--reference'), repoId = option('--repo'), type = option('--type'), freshness = option('--freshness'), collection = option('--collection'), port = option('--port'), direction = option('--direction'), outDir = option('--out'), rangeArg = option('--range');
   const flag = (name: string): boolean => { const index = args.indexOf(name); if (index < 0) return false; args.splice(index, 1); return true; };
   const outline = flag('--outline'), full = flag('--full'), markdown = flag('--markdown'), includeHistory = flag('--include-history'), noSources = flag('--no-sources'), dryRun = flag('--dry-run'), syncAll = flag('--all'), compact = flag('--compact');
+  const offline = flag('--offline');
+  if (offline && args[0] !== 'export') throw new Error('UNKNOWN_COMMAND');
   if (outline && full) throw new Error('SHOW_MODE_CONFLICT');
   const jsonIndex = args.indexOf('--json'); if (jsonIndex >= 0) args.splice(jsonIndex, 1);
   if (markdown && (args[0] !== 'map' || jsonIndex >= 0)) throw new Error('MARKDOWN_MODE_CONFLICT');
@@ -135,8 +137,9 @@ async function runWikiCommand(argv: string[]): Promise<void> {
     case 'audit': { const result = auditKnowledge(root); output(result); if (result.status === 'failed') process.exitCode = 1; break; }
     case 'export': {
       if (!outDir) throw new Error('EXPORT_OUT_REQUIRED');
-      const result = await exportWikiSite(root, outDir, { includeSources: !noSources, includeHistory });
+      const result = await exportWikiSite(root, outDir, { includeSources: !noSources, includeHistory, offline });
       if (jsonIndex >= 0) output(result);
+      else if (offline) process.stdout.write(config.locale === 'zh-CN' ? `已导出离线版，请双击打开 ${result.outDir}/index.html\n` : `Offline reader exported. Open ${result.outDir}/index.html\n`);
       else process.stdout.write(`${config.locale === 'zh-CN' ? 'Lumine 静态阅读器已导出' : 'Static Lumine Reader exported'}: ${result.outDir}\n${config.locale === 'zh-CN' ? `文档 ${result.documents} 篇 · 源码片段 ${result.sources} 条 · 交互画布 ${result.explainers} 个 · ${(result.totalBytes / 1024 / 1024).toFixed(2)} MB` : `${result.documents} docs · ${result.sources} sources · ${result.explainers} explainers · ${(result.totalBytes / 1024 / 1024).toFixed(2)} MB`}\n`);
       break;
     }
@@ -186,7 +189,7 @@ async function runWikiCommand(argv: string[]): Promise<void> {
           'wiki scan',
           'wiki reader <start|stop|restart|status> [--port 4318] [--json]',
           'wiki serve [--port 4318]',
-          'wiki export --out <dir> [--no-sources] [--include-history]'
+          'wiki export [--offline] --out <dir> [--no-sources] [--include-history]'
         ],
         options: ['--root <harness-root>', '--json']
       });

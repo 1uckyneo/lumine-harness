@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v3.6.3** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v3.7.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than humans can inspect line by line, it solves three core bottlenecks: **aligning specs and architecture before coding, reviewing change impact quickly after edits, and keeping living project knowledge in sync with the codebase**. Across Codex, Antigravity, Trae, Qoder, OpenCode, and DeepSeek Harness, it keeps 100% pure-Markdown RepoWiki docs, pre-code specs and prototypes, phased task blueprints, and objective verification gates inside your repository—paired with a zero-dependency offline **RepoWiki Reader** (combining RepoWiki, Plans & Tasks, and Change Lens in one local view, also called Lumine Reader).
 
@@ -68,12 +68,16 @@ docs/
 | Discussing requirements & tasks | `lumine-plan` | Synthesize rough chat rules, one-line requests, or draft files; Grill interviews; Domain Modeling; `specs/` & phased `tasks/` |
 | UI & interaction previews | `lumine-design` | Offline multi-HTML prototypes, [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders, or in-place UI in `design/`, written back to `specs/` |
 | Coding, fixes & verification | `lumine-run` | Execute approved plans or small fixes/read-only diagnosis, run `./.lumine/cli verify`, record layered acceptance in `validation/` |
-| Living docs & Reader | `lumine-knowledge` | Maintain `docs/repowiki/`, promote delivered features to `features/`, run Change Lens & **Lumine Reader** |
+| Living docs & Reader | `lumine-knowledge` | Maintain `docs/repowiki/`, promote delivered features to `features/`, run Change Lens, manage and export **Lumine Reader** |
 | Local Services (opt-in) | `dev-servers` | Tailored per-project dev-server lifecycle Skill offered during adoption when local services are detected |
 
 ## Lumine Reader
 
-When you want a visual review of living docs, plans, prototypes, or diff impact, tell your agent “**Start Lumine Reader**” (or run `./.lumine/cli wiki reader start` directly; supports `status | restart | stop`, foreground `wiki serve`, and static `wiki export --out dist`):
+To review docs, plans, prototypes, or the impact of a change, tell your agent “**Start Lumine Reader**” or run `./.lumine/cli wiki reader start`. You can also use `status | restart | stop` or run `wiki serve` in the foreground.
+
+To read offline, say “**Export an offline copy of Lumine Reader**” or “**Export an offline copy of RepoWiki Reader**” to save a new folder in Downloads. You can also select **Export offline reader** at the top right of the live reader to download a ZIP, then extract it fully. Keep the folder intact and double-click `index.html` to read and search without installing Node.js or starting a server.
+
+From the command line, use `./.lumine/cli wiki export --offline --out reader-offline` to choose a new folder. By default, the export includes available source code referenced by the docs. Add `--no-sources` to omit that code. For static HTTP hosting, keep using `./.lumine/cli wiki export --out dist`.
 
 > [!TIP]
 > Reader commands are the one place to use the explicit brand name **Lumine Reader** (or **RepoWiki Reader**), so generic business domain phrases like “knowledge base” are never hijacked. Every other development task works with plain natural language.

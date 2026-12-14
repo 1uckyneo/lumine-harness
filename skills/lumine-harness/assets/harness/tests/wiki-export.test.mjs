@@ -21,6 +21,7 @@ test("wiki export builds a standalone static HTML site with pre-highlighted symb
 		writeFileSync(path.join(assets, "index.html"), "<!doctype html><html lang=\"en\"><head><link rel=\"stylesheet\" href=\"/styles.css\"><script type=\"module\" src=\"/reader.js\"><\/script></head><body><div id=\"app\"></div></body></html>");
 		writeFileSync(path.join(assets, "styles.css"), "body{color:#222}\n");
 		writeFileSync(path.join(assets, "reader.js"), "console.log(\"reader\");\n");
+		writeFileSync(path.join(assets, "reader-offline.js"), "/* classic bundle */");
 		writeFileSync(path.join(assets, "brand.svg"), "<svg></svg>");
 		writeFileSync(path.join(root, ".lumine/root.json"), JSON.stringify({
 			schemaVersion: 2,
@@ -131,6 +132,30 @@ text: Fallback text.
 		const allExportedText = readFileSync(path.join(out, "data/bootstrap.json"), "utf8") + readFileSync(path.join(out, "data/search-index.json"), "utf8");
 		assert.doesNotMatch(allExportedText, /super-secret-value/);
 		assert.equal(existsSync(path.join(out, ".env")), false);
+		assert.equal(existsSync(path.join(out, "reader-offline.js")), false);
+		const folder = path.join(root, "离线版 with spaces");
+		const offline = await exportWikiSite(root, folder, {
+			assetsRoot: assets,
+			offline: true
+		});
+		assert.equal(offline.sources, exported.sources);
+		assert.equal(offline.explainers, exported.explainers);
+		const index = readFileSync(path.join(folder, "index.html"), "utf8");
+		assert.match(index, /assets\/content\.js[\s\S]*assets\/reader-offline\.js/);
+		assert.doesNotMatch(index, /type="module"|(?:href|src)="\//);
+		assert.equal(existsSync(path.join(folder, "assets/reader.js")), false);
+		const script = readFileSync(path.join(folder, "assets/content.js"), "utf8");
+		assert.doesNotMatch(script, /super-secret-value|</);
+		const files = JSON.parse(JSON.parse(script.slice("window.__LUMINE_OFFLINE__ = JSON.parse(".length, -3)));
+		assert.deepEqual(files["data/search-index.json"], searchIndex);
+		assert.equal(files[symSourcePath].text, srcPayload.text);
+		assert.match(files[bootstrap.explainerFiles["service-arch:demo-exp"]], /Content-Security-Policy.*Demo/s);
+		assert.ok(files["data/plans.json"] && files["data/lens.json"]);
+		await assert.rejects(exportWikiSite(root, folder, {
+			offline: true,
+			assetsRoot: assets
+		}), /EXPORT_OUT_EXISTS/);
+		assert.equal(readFileSync(path.join(folder, "assets/content.js"), "utf8"), script);
 		const outNoSources = path.join(root, "exported-no-sources");
 		const noSrc = await exportWikiSite(root, outNoSources, {
 			assetsRoot: assets,

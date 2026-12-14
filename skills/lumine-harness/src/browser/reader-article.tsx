@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Locale } from '../harness/wiki/types.ts';
 import { parseViewBlock, type ViewBlock } from '../harness/wiki/view-blocks.ts';
-import { explainerUrl, translate, type HighlightResult } from './reader-common.ts';
+import { explainerUrl, isOffline, offlineText, translate, type HighlightResult } from './reader-common.ts';
 import { CodeReadingContext, CodeTokens, useCodeHighlight } from './reader-code.tsx';
 import { DIAGRAM_OPEN_EVENT, type DiagramWalkthrough } from './reader-diagrams.tsx';
 import styles from './article.module.css';
@@ -51,6 +51,11 @@ function HtmlCanvasFrame({ id, title, asset, documentId, initialHeight = 420, in
       if (controller.signal.aborted) return;
       if (!resolved) { setFailed(true); return; }
       setUrl(resolved);
+      if (isOffline()) {
+        if (offlineText(resolved)) setAvailable(true);
+        else setFailed(true);
+        return;
+      }
       return fetch(resolved, { method: 'HEAD', signal: controller.signal }).then((response) => {
         if (controller.signal.aborted) return;
         if (response.ok && (response.headers.get('content-type')?.includes('text/html') ?? true)) setAvailable(true);
@@ -98,7 +103,8 @@ function HtmlCanvasFrame({ id, title, asset, documentId, initialHeight = 420, in
         title={title}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
-        src={url}
+        src={isOffline() ? undefined : url}
+        srcDoc={offlineText(url)}
         style={{ height: fullscreen ? 'calc(100dvh - 78px)' : height, width: '100%' }}
         onLoad={() => {
           setLoaded(true);
@@ -295,7 +301,7 @@ export function ArticleView({ value, documentId, locale, prose, onSource }: {
   catch { return <aside className={styles.invalid} role="note"><p>{locale === 'zh-CN' ? '这段展示内容暂时无法排版，原文已保留。' : 'This content could not be formatted. Its original text is preserved.'}</p><details><summary>{locale === 'zh-CN' ? '查看原文' : 'View original'}</summary><pre>{value}</pre></details></aside>; }
   const zh = locale === 'zh-CN';
   switch (block.type) {
-    case 'steps': return <Steps block={block} locale={locale} prose={prose} onSource={(id) => onSource(id)} />;
+    case 'steps': return <Steps block={block} locale={locale} prose={prose} onSource={onSource} />;
     case 'comparison': return <section id={block.id} tabIndex={-1} className={styles.comparison}>{block.title && <h3>{block.title}</h3>}<div className="table-scroll" tabIndex={0}><table><thead><tr><th scope="col">{zh ? '比较项' : 'Aspect'}</th>{block.columns.map((column) => <th key={column.id} scope="col">{column.title}</th>)}</tr></thead><tbody>{block.rows.map((row, index) => <tr key={index}><th scope="row">{row.label}</th>{row.values.map((value, column) => <td key={column}>{prose(value)}</td>)}</tr>)}</tbody></table></div></section>;
     case 'term': return <details id={block.id} className={styles.term}><summary>{block.term}</summary>{prose(block.meaning)}</details>;
     case 'details': return <details id={block.id} className={styles.detail}><summary>{block.title}</summary>{prose(block.body)}</details>;

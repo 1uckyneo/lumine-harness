@@ -34,6 +34,10 @@ Lumine Runtime 原生提供受控后台生命周期命令（状态记录在 `.lu
 - 仅修改 Markdown 正文后刷新浏览器页面即可；Runtime 或静态资源更新后执行 `wiki reader restart`。
 - 启动完成后向用户汇报实际 URL、PID 以及“复用已有实例 / 新启动 / 已避让端口冲突”的真实状态；仅完成 HTTP 探活只报告服务可达，不冒充浏览器视觉验收。
 
+### 3. 离线导出
+
+`wiki export --offline --out "<新目录>"` 直接生成文件夹。本机运行的阅读器还可从右上角下载 ZIP，完整解压后双击 `index.html`。两种方式都保留导出时的内容和文档引用的可读源码，更新后需重新导出。用户明确要求排除源码时才加 `--no-sources`，文档正文仍按原样保留。
+
 ## 三、日常维护与增量同步命令
 
 ```bash
@@ -46,7 +50,7 @@ Lumine Runtime 原生提供受控后台生命周期命令（状态记录在 `.lu
 ./.lumine/cli wiki check                   # 检查链接、符号锚点、导航与锁文件一致性
 ./.lumine/cli wiki audit                   # 深度审计 9 类文档主题、符号锚点、过宽文档、图解清晰度与文字墙
 ./.lumine/cli wiki migrate                 # 将旧版尾注格式无损迁移为极简 Markdown + wiki.lock.json
-./.lumine/cli wiki export --out <dir>      # 导出零服务端离线静态 HTML 阅读器
+./.lumine/cli wiki export --out <dir>      # 导出供 HTTP 托管的静态站点
 ```
 
 ## 四、按影响范围维护与结构演进（不僵化、不盲目重建全库）

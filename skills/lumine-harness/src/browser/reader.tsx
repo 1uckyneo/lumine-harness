@@ -2,12 +2,12 @@ import './fonts.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components';
-import { BookOpen, Copy, Focus, GitCompareArrows, Layers, List, Menu, PanelLeftOpen, RefreshCw, Search, X } from 'lucide-react';
+import { BookOpen, Copy, Download, LoaderCircle, Focus, GitCompareArrows, Layers, List, Menu, PanelLeftOpen, RefreshCw, Search, X } from 'lucide-react';
 import type { ChangeLensReport, CoverageMap, Diagram, EditorialNavigation, KnowledgeDocument, KnowledgeMap, Locale, WikiAuditSummary } from '../harness/wiki/types.ts';
 import type { LatestVerifySummary, PlanPackage } from '../harness/core/plans-manager.ts';
 import { coverageSummary, shouldResetProject, splitReference } from '../harness/wiki/reader-model.ts';
 import {
-  api, copyText, decode, documentHref, documentMetaParts, download, evidenceHref, fetchDocumentData, fetchLensData, fetchPlansData, fetchRelatedData, homeHref, isStaticMode, loadStaticBootstrap, parseEvidence, pillarLabel, withoutEvidence, sourceTitle, formatDate, safeRead, safeWrite, translate, type BlueprintPayload, type Catalog,
+  api, copyText, decode, documentHref, documentMetaParts, download, evidenceHref, fetchDocumentData, fetchLensData, fetchPlansData, fetchRelatedData, homeHref, isOffline, isStaticMode, readerHref, readerUrl, loadStaticBootstrap, parseEvidence, pillarLabel, withoutEvidence, sourceTitle, formatDate, safeRead, safeWrite, translate, type BlueprintPayload, type Catalog,
   type CatalogDocument, type ReaderBlueprint, type ReaderConfig, type RelatedResult, type EvidencePanel,
 } from './reader-common.ts';
 import { MarkdownBody } from './reader-markdown.tsx';
@@ -34,12 +34,13 @@ type Bootstrap = {
 type DocumentResponse = KnowledgeDocument & { canonicalReference?: string };
 
 function parseRoute(): Route {
-  const params = new URL(location.href).searchParams;
+  const url = readerUrl(location.href);
+  const params = url.searchParams;
   const view = params.get('view');
   if (view === 'plans' || view === 'specs') return { kind: 'plans', slug: params.get('plan') ?? params.get('spec') ?? undefined };
   if (view === 'lens') return { kind: 'lens' };
   const id = params.get('doc');
-  if (id) return { kind: 'doc', id, fragment: decode(location.hash.slice(1)) };
+  if (id) return { kind: 'doc', id, fragment: decode(url.hash.slice(1)) };
   const section = params.get('section');
   if (section) return { kind: 'section', id: section };
   const topic = params.get('topic');
@@ -75,7 +76,7 @@ function statusMessage(doc: KnowledgeDocument, locale: Locale): string | null {
 
 type EditorialSection = EditorialNavigation['groups'][number]['sections'][number];
 
-function sectionHref(id: string) { return `?section=${encodeURIComponent(id)}`; }
+function sectionHref(id: string) { return readerHref(`?section=${encodeURIComponent(id)}`); }
 
 function documentsFor(section: EditorialSection, catalog: CatalogDocument[]) {
   const byId = new Map(catalog.map((doc) => [doc.id, doc]));
@@ -213,7 +214,7 @@ function TopicView({ data, id, locale, onDocument, onTopic, onCopy }: {
   const docs = topic.documentRefs.map(splitReference).map(({ id, fragment }) => ({ doc: data.catalog.find((entry) => entry.id === id), fragment })).filter((entry): entry is { doc: CatalogDocument; fragment: string } => !!entry.doc);
   return <div className="topic-page"><header className="page-heading"><div className="meta-tags eyebrow"><span>{t('topics')}</span><span>{t(topic.status)}</span></div><h1>{topic.title}</h1>{topic.reason && <p>{topic.reason}</p>}</header>
     {!!topic.questions.length && <section className="topic-questions"><h2>{locale === 'zh-CN' ? '本主题回答' : 'Questions this topic answers'}</h2><ul>{topic.questions.map((question) => <li key={question}>{question}</li>)}</ul></section>}
-    {!!children.length && <section className="topic-children"><h2>{t('topics')}</h2><div className="topic-grid">{children.map((child) => <a key={child.id} href={`?topic=${encodeURIComponent(child.id)}`} onClick={(event) => { event.preventDefault(); onTopic(child.id); }}><strong>{child.title}</strong><span>{t(child.status)}</span></a>)}</div></section>}
+    {!!children.length && <section className="topic-children"><h2>{t('topics')}</h2><div className="topic-grid">{children.map((child) => <a key={child.id} href={readerHref(`?topic=${encodeURIComponent(child.id)}`)} onClick={(event) => { event.preventDefault(); onTopic(child.id); }}><strong>{child.title}</strong><span>{t(child.status)}</span></a>)}</div></section>}
     <section className="topic-documents"><h2>{t('knowledge')}</h2>{docs.length ? <div className="reading-list">{docs.map(({ doc, fragment }) => <a key={`${doc.id}#${fragment}`} href={documentHref(doc.id, fragment)} onClick={(event) => { event.preventDefault(); onDocument(doc.id, fragment); }}><strong>{doc.title}</strong><span>{doc.summary}</span></a>)}</div> : <p className="status-panel">{t('noTopicDocs')}</p>}</section>
     {topic.status !== 'covered' && <button onClick={() => onCopy(locale === 'zh-CN' ? `请从知识主题 ${topic.id} 继续整理；先核对现有正文、来源和缺口，保留人工修改。` : `Continue topic ${topic.id}. Check existing text, sources and gaps, and preserve human edits.`)}>{t('copyResume')}</button>}
   </div>;
@@ -245,7 +246,7 @@ function Related({ id, data, locale, onDocument, onTopic }: {
     {!error && !result && <p role="status">{t('loading')}</p>}
     {result && (result.relations.length ? <div className="related-list">{result.relations.map((relation, index) => <div key={`${relation.target}-${index}`}>
       <div className="meta-tags"><small>{t(relation.direction === 'in' ? 'incoming' : 'outgoing')}</small><small>{t(relation.kind)}</small></div>
-      {data.map.topics.some((item) => item.id === relation.target) ? <a href={`?topic=${encodeURIComponent(relation.target)}`} onClick={(event) => { event.preventDefault(); onTopic(relation.target); }}>{relation.title ?? relation.target}</a>
+      {data.map.topics.some((item) => item.id === relation.target) ? <a href={readerHref(`?topic=${encodeURIComponent(relation.target)}`)} onClick={(event) => { event.preventDefault(); onTopic(relation.target); }}>{relation.title ?? relation.target}</a>
         : <a href={documentHref(relation.target)} onClick={(event) => { event.preventDefault(); onDocument(relation.target); }}>{relation.title ?? data.catalog.find((item) => item.id === relation.target)?.title ?? relation.target}</a>}
       {relation.note && <p>{relation.note}</p>}
     </div>)}</div> : <p className="subtle-note">{t('noRelated')}</p>)}
@@ -289,7 +290,7 @@ function DocumentView({ doc, data, locale, projectId, fragment, onDocument, onTo
       'Verify key conclusions against the linked sources.'
     ].join('\n');
   };
-  const contents = <nav aria-label={t('contents')}>{sections.length ? sections.map((entry) => <a key={entry.id} className={`toc-level-${Math.min(entry.level, 4)}`} href={`#${encodeURIComponent(entry.id)}`} aria-current={currentSection === entry.id ? 'location' : undefined} onClick={(event) => { event.preventDefault(); onFragment(entry.id); }}>{entry.title}</a>) : <p>{t('noToc')}</p>}</nav>;
+  const contents = <nav aria-label={t('contents')}>{sections.length ? sections.map((entry) => <a key={entry.id} className={`toc-level-${Math.min(entry.level, 4)}`} href={isOffline() ? documentHref(doc.id, entry.id) : `#${encodeURIComponent(entry.id)}`} aria-current={currentSection === entry.id ? 'location' : undefined} onClick={(event) => { event.preventDefault(); onFragment(entry.id); }}>{entry.title}</a>) : <p>{t('noToc')}</p>}</nav>;
   return <div className="document-layout"><article className="document">
     <header className="doc-header"><div className="meta-tags eyebrow">{documentMetaParts(locale, doc).map((part) => <span key={part}>{part}</span>)}</div>
       <h1 id={titleId} tabIndex={titleId ? -1 : undefined}>{doc.title}</h1>{doc.summary && <p className="doc-summary">{doc.summary}</p>}{doc.normativeScope && <p className="normative-scope">{doc.normativeScope}</p>}
@@ -355,6 +356,7 @@ function ReaderApp() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [locale, setLocale] = useState<Locale>('en');
   const [bootstrapError, setBootstrapError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [projectNotice, setProjectNotice] = useState('');
   const [chunkStale, setChunkStale] = useState(false);
@@ -372,11 +374,34 @@ function ReaderApp() {
   const t = (key: string) => translate(locale, key);
   const projectId = data?.config.projectId ?? null;
 
-  const notify = useCallback((message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3500); }, []);
+  const toastTimer = useRef<number | undefined>(undefined);
+  const notify = useCallback((message: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = window.setTimeout(() => setToast(''), 4500);
+  }, []);
+  const exportOffline = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const response = await fetch('/api/export/offline', { headers: { 'X-Lumine-Export': '1' }, mode: 'same-origin', cache: 'no-store' });
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('application/zip')) {
+        notify(t(response.status === 409 ? 'offlineBusy' : response.status === 503 ? 'offlineMissing' : 'offlineFailed'));
+        return;
+      }
+      const filename = response.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      download(filename ? decodeURIComponent(filename) : 'lumine-offline.zip', await response.blob());
+      notify(t('offlineStarted'));
+    } catch {
+      notify(t('offlineFailed'));
+    } finally {
+      setExporting(false);
+    }
+  };
   const onFragmentMissing = useCallback(() => notify(translate(locale, 'fragmentMissing')), [locale, notify]);
   const focusWorkspace = useCallback(() => requestAnimationFrame(() => document.getElementById('workspace')?.focus({ preventScroll: true })), []);
   const navigate = useCallback((url: string) => {
-    history.pushState({}, '', url);
+    history.pushState({}, '', readerHref(url));
     const next = parseRoute();
     setRoute(next);
     setPanel(null);
@@ -628,25 +653,31 @@ function ReaderApp() {
   const inWikiArea = route.kind !== 'plans' && route.kind !== 'lens';
   const showWikiRail = inWikiArea;
   return <CodeReadingContext.Provider value={readCode}>
-    <a className="skip-link" href="#workspace">{t('skip')}</a>
+    <a className="skip-link" href="#workspace" onClick={(event) => { if (isOffline()) { event.preventDefault(); focusWorkspace(); } }}>{t('skip')}</a>
     <div className={`app-shell ${menuOpen ? 'menu-open' : ''} ${focusReading && route.kind === 'doc' ? 'focus-reading' : ''}`}>
       <header className="topbar">
         <div className="topbar-left">
           <button ref={menuButton} className="mobile-menu icon-button" aria-label={t('menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu size={20} /></button>
           <a className="brand" href={homeHref()} onClick={(event) => { event.preventDefault(); onHome(); }}>
-            <img className="brand-mark" src={isStaticMode() ? './brand.svg' : '/brand.svg'} width="32" height="32" alt="" />
+            <img className="brand-mark" src={isOffline() ? './assets/brand.svg' : isStaticMode() ? './brand.svg' : '/brand.svg'} width="32" height="32" alt="" />
             <span className="brand-text"><strong>{projectName}</strong><small>{t('projectLibrary')}</small></span>
           </a>
         </div>
         <nav className="workbench-tabs" aria-label={t('projectLibrary')}>
           <a href={homeHref()} aria-current={inWikiArea ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onHome(); }}><BookOpen size={15} aria-hidden="true" />{t('tabWiki')}</a>
-          <a href="?view=plans" aria-current={route.kind === 'plans' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onPlans(); }}><Layers size={15} aria-hidden="true" />{t('tabPlans')}{activePlanCount > 0 && <span className="nav-badge">{activePlanCount}</span>}</a>
-          <a href="?view=lens" aria-current={route.kind === 'lens' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onLens(); }}><GitCompareArrows size={15} aria-hidden="true" />{t('tabLens')}{lensPendingCount > 0 && <span className="nav-badge warn">{lensPendingCount}</span>}</a>
+          <a href={readerHref('?view=plans')} aria-current={route.kind === 'plans' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onPlans(); }}><Layers size={15} aria-hidden="true" />{t('tabPlans')}{activePlanCount > 0 && <span className="nav-badge">{activePlanCount}</span>}</a>
+          <a href={readerHref('?view=lens')} aria-current={route.kind === 'lens' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onLens(); }}><GitCompareArrows size={15} aria-hidden="true" />{t('tabLens')}{lensPendingCount > 0 && <span className="nav-badge warn">{lensPendingCount}</span>}</a>
         </nav>
         <div className="top-actions">
           <button className="top-search" onClick={onSearch}><Search size={15} aria-hidden="true" />{t('search')} <kbd aria-hidden="true">/</kbd></button>
           {route.kind === 'doc' && <button className="icon-button focus-toggle" aria-pressed={focusReading} aria-label={locale === 'zh-CN' ? focusReading ? '退出专注阅读' : '专注阅读' : focusReading ? 'Leave focus reading' : 'Focus reading'} title={locale === 'zh-CN' ? '专注阅读' : 'Focus reading'} onClick={() => setFocusReading((value) => !value)}>{focusReading ? <PanelLeftOpen size={18} /> : <Focus size={18} />}</button>}
           <button className="icon-button" aria-label={refreshing ? t('loading') : t('refresh')} title={t('refresh')} onClick={() => void loadBootstrap(true)} disabled={refreshing}><RefreshCw size={16} className={refreshing ? 'is-refreshing' : ''} /></button>
+          {data.config.offlineExport && !isStaticMode() && (
+            <button className="icon-button" aria-label={t('exportOffline')} title={t(exporting ? 'packingOffline' : 'exportOffline')}
+              aria-busy={exporting} disabled={exporting} onClick={exportOffline}>
+              {exporting ? <LoaderCircle size={16} className="is-refreshing" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+            </button>
+          )}
           <button onClick={() => { const next = locale === 'en' ? 'zh-CN' : 'en'; setLocale(next); const key = projectKey(projectId, 'ui-locale'); if (key) safeWrite(key, next); }} aria-label={locale === 'en' ? 'Switch interface language: 中文' : '切换界面语言：English'}>{locale === 'en' ? '中文' : 'English'}</button>
         </div>
       </header>
@@ -656,9 +687,9 @@ function ReaderApp() {
           <button className="mobile-close icon-button" aria-label={t('closeMenu')} onClick={closeMenu}><X size={20} /></button>
           <nav className="mobile-primary-nav" aria-label={t('projectLibrary')}>
             <a href={homeHref()} aria-current={inWikiArea ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onHome(); }}><BookOpen size={16} aria-hidden="true" />{t('tabWiki')}</a>
-            <a href="?view=plans" aria-current={route.kind === 'plans' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onPlans(); }}><Layers size={16} aria-hidden="true" />{t('tabPlans')}{activePlanCount > 0 && <span className="nav-badge">{activePlanCount}</span>}</a>
-            <a href="?view=lens" aria-current={route.kind === 'lens' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onLens(); }}><GitCompareArrows size={16} aria-hidden="true" />{t('tabLens')}{lensPendingCount > 0 && <span className="nav-badge warn">{lensPendingCount}</span>}</a>
-            <a href="?search=1" aria-current={route.kind === 'search' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onSearch(); }}><Search size={16} aria-hidden="true" />{t('search')}</a>
+            <a href={readerHref('?view=plans')} aria-current={route.kind === 'plans' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onPlans(); }}><Layers size={16} aria-hidden="true" />{t('tabPlans')}{activePlanCount > 0 && <span className="nav-badge">{activePlanCount}</span>}</a>
+            <a href={readerHref('?view=lens')} aria-current={route.kind === 'lens' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onLens(); }}><GitCompareArrows size={16} aria-hidden="true" />{t('tabLens')}{lensPendingCount > 0 && <span className="nav-badge warn">{lensPendingCount}</span>}</a>
+            <a href={readerHref('?search=1')} aria-current={route.kind === 'search' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onSearch(); }}><Search size={16} aria-hidden="true" />{t('search')}</a>
           </nav>
           <EditorialSidebar data={data} route={route} locale={locale} onSection={onSection} onDocument={onDocument} />
           <details className="secondary-nav"><summary>{t('maintenance')}</summary><p>{t('coverageNote')}</p><p>{t('coverage')} {coverageSummary(data.map, new Set(data.catalog.map((item) => item.id))).covered} / {data.map.topics.length}</p>{!!data.issues.length && <p className="warning">{t('missing')} ({data.issues.length})</p>}<button onClick={() => onCopy(locale === 'zh-CN' ? '请核对当前项目知识目录、已有正文、来源及待处理缺口，保留人工修改和冲突，继续受影响主题。' : 'Check the current knowledge tree, text, sources and open gaps; preserve human edits and conflicts, then continue affected topics.')}>{t('copyResume')}</button></details>
@@ -690,7 +721,7 @@ function ReaderApp() {
         </div>
       </div>
     </div>
-    <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast}</div>
+    <div className={`toast ${exporting || toast ? 'visible' : ''}`} role="status" aria-live="polite">{exporting ? t('packingOffline') : toast}</div>
     {panel && <EvidenceDialog panel={panel} catalog={data.catalog} locale={locale} onClose={closeEvidence} onDocument={resolveDocument} onSource={onSource} onReference={onReference} />}
     {!panel && diagram && activeDoc && <DiagramDialog diagram={diagram.diagram} walkthrough={diagram.walkthrough} document={activeDoc} locale={locale} onClose={() => setDiagram(null)} onCopy={onCopy} onText={(title, text) => { setDiagram(null); onText(title, text); }} />}
   </CodeReadingContext.Provider>;

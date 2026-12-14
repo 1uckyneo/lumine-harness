@@ -2,8 +2,8 @@
 // Source: skills/lumine-harness/src/harness/tests/wiki-change-lens.test.ts
 import { syncWiki } from "../wiki/engine.mjs";
 import { analyzeChangeLens, extractFileSymbols } from "../wiki/change-lens.mjs";
-import { serveWiki } from "../wiki/server.mjs";
 import { exportWikiSite } from "../wiki/export.mjs";
+import { serveWiki } from "../wiki/server.mjs";
 import path from "node:path";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";

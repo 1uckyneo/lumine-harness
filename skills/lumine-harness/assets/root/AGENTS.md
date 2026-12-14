@@ -19,14 +19,14 @@
 - [README](README.md)：项目启动与使用。
 - [项目知识（RepoWiki）](<{{wiki_entry}}>)：100% 纯 Markdown 项目现状真源，包含系统全景、已交付功能（`features/`）、系统架构（`architecture/`）、长期决定（`decisions/`）与指南（`guides/`）。
 - [项目资料导航](docs/index.md)：`docs/repowiki/` 承载现状真源，`docs/plans/` 承载开工前四目录方案包（`specs/`、`design/`、`tasks/`、`validation/`）。
-- **Lumine 阅读器**：运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve` / 静态导出 `wiki export`）浏览 `项目知识 | 方案与计划 | 变更透视`。
+- **Lumine 阅读器**：运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve` / 离线导出 `wiki export --offline --out <新目录>`）浏览 `项目知识 | 方案与计划 | 变更透视`。
 
 用户通常直接用自然语言聊需求、给出项目内外初稿路径或推进开发，不必手动提及 Skill 名称、内部目录名或 CLI 命令。Agent 应根据当前对话意图和任务阶段**自主判断并完整读取**适用 Skill 文件（不以名称命中代替读取），在同一对话内平滑衔接：
 
 - 需求讨论、初稿消化、Grill 澄清、领域建模、规格（`specs/`）与分阶段任务蓝图（`tasks/`）：[lumine-plan](.agents/skills/lumine-plan/SKILL.md)。
 - 视觉与交互设计（离线多板 HTML 原型 / Open Artifacts 设计工程 / 原位前端页面）：[lumine-design](.agents/skills/lumine-design/SKILL.md)。
 - 实施、修复、诊断与分层验收：[lumine-run](.agents/skills/lumine-run/SKILL.md)。
-- RepoWiki 建库、功能升格、变更透视与 **Lumine 阅读器**启停：[lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md)（严禁因业务泛词“知识库/知识库阅读器”误触发）。
+- RepoWiki 建库、功能升格、变更透视与 **Lumine 阅读器**启停与离线导出：[lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md)（严禁因业务泛词“知识库/知识库阅读器”误触发）。
 
 ## 阶段把关与收尾验收
 

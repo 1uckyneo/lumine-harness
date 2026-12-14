@@ -47,6 +47,8 @@ test("phase-router requires brand-namespaced terms for Lumine Reader and ignores
 		"停止 Lumine 项目阅读器",
 		"打开 Lumine 项目知识阅读器",
 		"查看 RepoWiki 阅读器状态",
+		"导出离线版 lumine 阅读器",
+		"导出离线版 RepoWiki 阅读器",
 		"start Lumine Reader",
 		"用 wiki lens 同步 docs/repowiki"
 	]) {

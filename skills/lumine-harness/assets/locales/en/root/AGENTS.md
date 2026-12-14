@@ -19,14 +19,14 @@ Before editing code, tests, or engineering rules, read the declared standards en
 - [README](README.md): project setup and usage.
 - [Project RepoWiki](<{{wiki_entry}}>): pure-Markdown living truth covering delivered features (`features/`), architecture (`architecture/`), decisions (`decisions/`), and guides (`guides/`).
 - [Project Docs Index](docs/index.md): `docs/repowiki/` holds living truth; `docs/plans/` holds 4-folder pre-coding plan packages (`specs/`, `design/`, `tasks/`, `validation/`).
-- **Lumine Reader**: run `./.lumine/cli wiki reader start` (`status | restart | stop`, or foreground `wiki serve` / static `wiki export`) to browse `RepoWiki | Plans & Tasks | Change Lens`.
+- **Lumine Reader**: run `./.lumine/cli wiki reader start` (`status | restart | stop`, or foreground `wiki serve` / offline export with `wiki export --offline --out <new-dir>`) to browse `RepoWiki | Plans & Tasks | Change Lens`.
 
 Users normally describe goals, share internal/external draft files, and move work forward in plain language without naming Skills, internal folders, or CLI commands. Determine the active stage from conversation context, read the matching Skill file directly, and transition smoothly within a single conversation:
 
 - Requirements discussion, draft synthesis, Grill interviews, Domain Modeling, `specs/` & phased `tasks/` blueprints: [lumine-plan](.agents/skills/lumine-plan/SKILL.md).
 - Visual & interaction design (offline multi-HTML prototypes / Open Artifacts folders / in-place UI): [lumine-design](.agents/skills/lumine-design/SKILL.md).
 - Implementation, scoped repairs, diagnosis & layered acceptance: [lumine-run](.agents/skills/lumine-run/SKILL.md).
-- RepoWiki authoring, feature promotion, Change Lens & **Lumine Reader** lifecycle: [lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md) (never hijack generic business terms like "knowledge base").
+- RepoWiki authoring, feature promotion, Change Lens & **Lumine Reader** lifecycle and offline export: [lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md) (never hijack generic business terms like "knowledge base").
 
 ## Stage Review and Objective Verification
 

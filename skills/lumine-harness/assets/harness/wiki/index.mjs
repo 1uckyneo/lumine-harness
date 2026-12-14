@@ -9,9 +9,9 @@ import { PILLAR_CATALOG, analyzeWikiBlueprint, inferDocumentPillars } from "./bl
 import { buildWikiAuditReport, checkDocumentSymbolsAndViews, extractMermaidNodeIds } from "./audit.mjs";
 import { auditKnowledge, blueprintKnowledge, checkWiki, inspectKnowledge, loadWikiConfig, mapKnowledge, migrateWiki, navigationKnowledge, outlineKnowledge, queryKnowledge, relatedKnowledge, scanWiki, showKnowledge, syncWiki } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
+import { exportWikiSite } from "./export.mjs";
 import { contextKnowledge, impactKnowledge } from "./context.mjs";
 import { serveWiki } from "./server.mjs";
-import { exportWikiSite } from "./export.mjs";
 import { renderKnowledgeMapMarkdown } from "./map-markdown.mjs";
 import { manageWikiReader } from "./reader-daemon.mjs";
 import "./types.mjs";

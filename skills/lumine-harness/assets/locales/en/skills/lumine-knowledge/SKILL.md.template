@@ -1,6 +1,6 @@
 ---
 name: lumine-knowledge
-description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repowiki/), run Change Lens (wiki lens) and quality audits (wiki audit), and start/stop/restart/check Lumine Reader (aliases: Lumine Project Reader / RepoWiki Reader). Never trigger on generic un-namespaced business terms like "knowledge base" or "knowledge reader".
+description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repowiki/), run Change Lens (wiki lens) and quality audits (wiki audit), and start, stop, restart, check or export an offline copy of Lumine Reader (Lumine Project Reader / RepoWiki Reader). Never trigger on generic un-namespaced business terms like "knowledge base" or "knowledge reader".
 ---
 
 # lumine-knowledge: Expressive RepoWiki & Lumine Reader
@@ -8,7 +8,8 @@ description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repo
 ## Trigger Boundary & Anti-Collision Rule
 
 - **Reader lifecycle**: Only run `./.lumine/cli wiki reader <start|stop|restart|status>` when the user explicitly names **Lumine Reader**, **Lumine Project Reader**, or **RepoWiki Reader**.
-- **Do not hijack business domain terms**: Generic terms such as "knowledge base", "knowledge reader", "open knowledge base", or "knowledge cards" often belong to the target app's own domain (e.g., education or learning apps). Never auto-launch Lumine Reader on un-namespaced terms; disambiguate from context or ask the user first.
+- For “**Export an offline copy of Lumine Reader**” or “**Export an offline copy of RepoWiki Reader**” (case-insensitive), run `./.lumine/cli wiki export --offline --out "<new directory>"` without starting the server. Unless a destination is specified, choose a project-named folder in the user's Downloads directory, appending a number if needed. Never pre-create or overwrite it. Verify and link to `index.html`, then tell the user to double-click it and keep the folder intact.
+- **Do not hijack business domain terms**: Generic terms such as "knowledge base", "knowledge reader", "open knowledge base", or "knowledge cards" often belong to the target app's own domain (e.g., education or learning apps). Never automatically launch or export Lumine Reader on un-namespaced terms; disambiguate from context or ask the user first.
 
 ## Pure Markdown Directory Layout
 
@@ -41,5 +42,5 @@ description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repo
 ./.lumine/cli wiki sync --all                   # Rebuild .lumine/wiki.lock.json symbol fingerprints
 ./.lumine/cli wiki audit                        # Audit 9 doc topics, symbol anchors, oversized docs, diagrams & text walls
 ./.lumine/cli wiki lens --range working         # Change Lens: trace diffs to symbols, RepoWiki pages & uncovered module signals
-./.lumine/cli wiki export --out dist            # Export zero-server static HTML site
+./.lumine/cli wiki export --out dist            # Export a static site for HTTP hosting
 ```

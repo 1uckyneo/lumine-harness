@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Button, Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 import type { KnowledgeCard, Locale } from '../harness/wiki/types.ts';
-import { api, documentHref, documentMetaParts, isStaticMode, repoLabel, safeRead, safeWrite, searchStaticData, translate, typeLabel, type CatalogDocument, type SearchPage } from './reader-common.ts';
+import { api, documentHref, documentMetaParts, isStaticMode, readerHref, repoLabel, safeRead, safeWrite, searchStaticData, translate, typeLabel, type CatalogDocument, type SearchPage } from './reader-common.ts';
 
 type Filters = { scope: 'wiki' | 'all'; repo: string; type: string; freshness: string };
 const initialFilters: Filters = { scope: 'wiki', repo: '', type: '', freshness: '' };
@@ -92,7 +92,7 @@ export function SearchView({ locale, projectId, catalog, initialQuery, legacyCol
     <form className="search-form" role="search" onSubmit={submit}>
       <label htmlFor="wiki-query" className="sr-only">{t('search')}</label>
       <input ref={queryInput} id="wiki-query" type="search" autoComplete="off" value={query} placeholder={t('queryPlaceholder')}
-        onChange={(event) => { setQuery(event.target.value); history.replaceState({}, '', `?search=1${event.target.value ? `&q=${encodeURIComponent(event.target.value)}` : ''}`); }} />
+        onChange={(event) => { setQuery(event.target.value); history.replaceState({}, '', readerHref(`?search=1${event.target.value ? `&q=${encodeURIComponent(event.target.value)}` : ''}`)); }} />
       <Button type="submit"><Search size={17} aria-hidden="true" />{t('search')}</Button>
     </form>
     <Tabs className="search-scope" selectedKey={filters.scope} onSelectionChange={(key) => change('scope', String(key))}><TabList aria-label={t('relatedDocuments')}><Tab id="wiki">{t('wikiOnly')}</Tab><Tab id="all">{t('allDocuments')}</Tab></TabList><TabPanel id="wiki" /><TabPanel id="all" /></Tabs>

@@ -5,7 +5,7 @@ import type { Components, ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import type { Diagram, InlineHtmlBlock, KnowledgeDocument, Locale, Section } from '../harness/wiki/types.ts';
-import { decode, documentHref, evidenceHref, sourceTitle, translate, type CatalogDocument } from './reader-common.ts';
+import { decode, documentHref, evidenceHref, isOffline, sourceTitle, translate, type CatalogDocument } from './reader-common.ts';
 import { DIAGRAM_OPEN_EVENT, drawMermaid, type DiagramWalkthrough } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet, InlineHtmlCanvas } from './reader-article.tsx';
 import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode } from './reader-alerts.tsx';
@@ -75,7 +75,7 @@ function editorialMarkup(sections: Section[], diagrams: Diagram[] = [], htmlBloc
   };
 }
 
-function safeUrl(value: string): string {
+export function safeUrl(value: string): string {
   // URL parsers strip several ASCII controls, and HTML treats backslashes as slashes in web URLs.
   if (/[\x00-\x20\x7f\\]/.test(value) || value.startsWith('//')) return '';
   if (/^https?:\/\//i.test(value) || /^source:\/\/[^\s]+$/u.test(value) || /^source:[\p{L}\p{N}_.:-]+$/u.test(value)) return value;
@@ -219,8 +219,9 @@ export function MarkdownBody({ doc, catalog, locale, fragment, titleId, onDocume
         return { href: documentHref(doc.id, fragment), open: () => onFragment(fragment) };
       }
       try {
-        const url = new URL(href, new URL('/' + doc.path, location.origin));
-        if (url.origin !== location.origin) return;
+        const origin = isOffline() ? 'http://reader.local' : location.origin;
+        const url = new URL(href, new URL('/' + doc.path, origin));
+        if (url.origin !== origin) return;
         const refId = href.match(/^([^/?#]+)(?:#|$)/)?.[1];
         const found = catalog.find((item) => item.path === decode(url.pathname).slice(1) || item.id === refId);
         if (found) {

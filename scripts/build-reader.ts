@@ -120,6 +120,14 @@ async function main(): Promise<void> {
       assetNames: "fonts/[name]-[hash]",
       loader: { '.woff2': 'file', '.woff': 'file' },
     });
+    // Reuse the emitted modules and CSS class names. Browsers block module
+    // imports from file://, so flatten the graph once at distribution time.
+    await build({
+      entryPoints: [path.join(stage, "reader.js")],
+      outfile: path.join(stage, "reader-offline.js"),
+      format: "iife", bundle: true, minify: true, target: "es2020",
+      legalComments: "inline",
+    });
     for (const f of ["index.html", "styles.css", "brand.svg", "favicon-16.svg", "favicon-32.svg"])
       copyFileSync(path.join(src, f), path.join(stage, f));
     const seen = new Set<string>(),

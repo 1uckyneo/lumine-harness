@@ -1,6 +1,6 @@
 ---
 name: lumine-knowledge
-description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki/），执行变更透视（wiki lens）与质量审计（wiki audit），以及启动、停止、重启、查看 Lumine 阅读器（别名：卢米安阅读器 / Lumine 项目阅读器 / Lumine 项目知识阅读器 / RepoWiki 阅读器）。严禁因业务项目自身的泛化“知识库”“知识库阅读器”等词误触发。
+description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki/），执行变更透视（wiki lens）与质量审计（wiki audit），以及启停、重启、查看和离线导出 Lumine 阅读器（别名：卢米安阅读器 / Lumine 项目阅读器 / Lumine 项目知识阅读器 / RepoWiki 阅读器）。严禁因业务项目自身的泛化“知识库”“知识库阅读器”等词误触发。
 ---
 
 # lumine-knowledge：RepoWiki 与 Lumine 阅读器
@@ -8,7 +8,8 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 ## 触发边界与防冲突规则（必读）
 
 - **启动 / 停止 / 重启 / 查看阅读器**：仅当用户显式指明 **`Lumine 阅读器`**、**`卢米安阅读器`**、**`Lumine 项目阅读器`**、**`Lumine 项目知识阅读器`**、**`RepoWiki 阅读器`** 或 **`Lumine Reader`** 时，调用受控生命周期命令 `./.lumine/cli wiki reader <start|stop|restart|status>`。
-- **严禁误抢占业务词**：泛化的“知识库”“知识库阅读器”“打开知识库”“知识卡片”在教育、学习或内容类项目中极可能指代**业务产品自身的功能模块**；遇到此类无命名空间表述时，**不得**擅自启动 Lumine 阅读器，应结合上下文判断或先向用户确认。
+- 用户说“**导出离线版 Lumine 阅读器**”或“**导出离线版 RepoWiki 阅读器**”（名称不区分大小写）时，直接运行 `./.lumine/cli wiki export --offline --out "<新目录>"`，无需启动服务。用户未指定位置时，在下载目录下用项目名命名文件夹，重名时追加序号。不要预建或覆盖目录。成功后核实并返回 `index.html` 链接，提醒用户双击打开，复制时保留整个文件夹。
+- **严禁误抢占业务词**：泛化的“知识库”“知识库阅读器”“打开知识库”“知识卡片”在教育、学习或内容类项目中极可能指代**业务产品自身的功能模块**；遇到此类无命名空间表述时，**不得**擅自启动或导出 Lumine 阅读器，应结合上下文判断或先向用户确认。
 
 ## 目录结构与 `zh-CN` 命名规范
 
@@ -42,7 +43,7 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 ./.lumine/cli wiki sync --all                   # 刷新 .lumine/wiki.lock.json 符号级指纹基线
 ./.lumine/cli wiki audit                        # 深度审计 9 类文档主题、符号锚点、过宽文档、构图清晰度与文字墙
 ./.lumine/cli wiki lens --range working         # 变更透视：追踪代码变动到符号、受影响 RepoWiki 与未覆盖模块信号
-./.lumine/cli wiki export --out dist            # 导出零依赖离线静态 HTML 站点
+./.lumine/cli wiki export --out dist            # 导出供 HTTP 托管的静态站点
 ```
 
 详细维护与阅读器安全边界见 [维护同步与阅读器](references/maintenance.md)，采用交付验收见 [采用交付与分层验收](references/delivery.md)。

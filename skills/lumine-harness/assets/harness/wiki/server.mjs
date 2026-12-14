@@ -11,9 +11,10 @@ import { searchKnowledgePage } from "./search.mjs";
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
+import { offlineDownload } from "./offline-download.mjs";
 import { contextKnowledge, impactKnowledge } from "./context.mjs";
 import path from "node:path";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 
 //#region skills/lumine-harness/src/harness/wiki/server.ts
@@ -59,6 +60,8 @@ async function serveWiki(root, options = {}) {
 	})();
 	const rootHash = hash(canonicalRoot).slice(0, 16);
 	const fonts = explainerFonts(assets);
+	const offlineExport = () => lstatSync(path.join(assets, "reader-offline.js"), { throwIfNoEntry: false })?.isFile() ?? false;
+	let exporting = false;
 	let origin = "";
 	const server = createServer(async (request, response) => {
 		response.setHeader("x-content-type-options", "nosniff");
@@ -96,6 +99,45 @@ async function serveWiki(root, options = {}) {
 					etag: "\"" + font.fingerprint + "\""
 				});
 				response.end(request.method === "HEAD" ? undefined : font.bytes);
+				return;
+			}
+			if (url.pathname === "/api/export/offline") {
+				if (request.method !== "GET") {
+					response.setHeader("allow", "GET");
+					json(response, 405, { code: "READ_ONLY" });
+					return;
+				}
+				if (url.search || url.hash) {
+					json(response, 400, { code: "OFFLINE_EXPORT_PARAMETERS" });
+					return;
+				}
+				if (request.headers["x-lumine-export"] !== "1" || request.headers["sec-fetch-site"] && request.headers["sec-fetch-site"] !== "same-origin") {
+					json(response, 403, { code: "ORIGIN_REJECTED" });
+					return;
+				}
+				if (!offlineExport()) {
+					json(response, 503, { code: "OFFLINE_EXPORT_UNAVAILABLE" });
+					return;
+				}
+				if (exporting) {
+					json(response, 409, { code: "OFFLINE_EXPORT_BUSY" });
+					return;
+				}
+				exporting = true;
+				try {
+					const { filename, bytes } = await offlineDownload(root, assets, project.displayName ?? projectId ?? "lumine");
+					response.writeHead(200, {
+						"content-type": "application/zip",
+						"content-disposition": `attachment; filename="lumine-offline.zip"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+						"content-length": bytes.length,
+						"cache-control": "no-store"
+					});
+					response.end(bytes);
+				} catch {
+					json(response, 500, { code: "OFFLINE_EXPORT_FAILED" });
+				} finally {
+					exporting = false;
+				}
 				return;
 			}
 			if (url.pathname === "/api/highlight") {
@@ -228,6 +270,7 @@ async function serveWiki(root, options = {}) {
 					locale: config.locale,
 					projectId,
 					rootHash,
+					offlineExport: offlineExport(),
 					displayName: project.displayName ?? null,
 					repositories: config.repositories.map((repo) => ({ id: repo.id })),
 					maxCards: config.maxCards

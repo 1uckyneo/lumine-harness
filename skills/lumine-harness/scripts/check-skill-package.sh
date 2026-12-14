@@ -5,7 +5,7 @@ node --input-type=module - "$skill_root" <<'JS'
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
 const root=process.argv[2];
 const repoRoot=path.resolve(root,'../..');
-const required=['SKILL.md','assets/root/AGENTS.md','assets/harness/cli','assets/harness/root.json','assets/harness/project.json','assets/harness/check.mjs','assets/harness/wiki.mjs','assets/harness/core/workflow-cli.mjs','assets/harness/core/plans-manager.mjs','assets/harness/wiki/reader-daemon.mjs','assets/harness/adapter-capabilities.json','assets/wiki-reader/index.html','assets/wiki-reader/reader.js','assets/wiki-reader/manifest.json','scripts/harness-manager.mjs','migration/legacy.mjs','references/dev-servers-recipe.md','references/en/dev-servers-recipe.md'];
+const required=['SKILL.md','assets/root/AGENTS.md','assets/harness/cli','assets/harness/root.json','assets/harness/project.json','assets/harness/check.mjs','assets/harness/wiki.mjs','assets/harness/core/workflow-cli.mjs','assets/harness/core/plans-manager.mjs','assets/harness/wiki/reader-daemon.mjs','assets/harness/adapter-capabilities.json','assets/wiki-reader/index.html','assets/wiki-reader/reader.js','assets/wiki-reader/reader-offline.js','assets/wiki-reader/manifest.json','scripts/harness-manager.mjs','migration/legacy.mjs','references/dev-servers-recipe.md','references/en/dev-servers-recipe.md'];
 for(const f of required)assert.ok(fs.existsSync(path.join(root,f)),'Missing '+f);
 const names=['lumine-design','lumine-knowledge','lumine-plan','lumine-run'];
 assert.deepEqual(fs.readdirSync(path.join(root,'assets/skills')).filter(n=>!n.startsWith('.')).sort(),names);

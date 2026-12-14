@@ -15,8 +15,8 @@ import type {
   PlanPackage,
   PlanValidationAsset
 } from '../harness/core/plans-manager.ts';
-import { decode, formatDate, isStaticMode, planAssetUrl, planPreviewUrl, translate } from './reader-common.ts';
-import { markdownFrontmatter } from './reader-markdown.tsx';
+import { decode, evidenceHref, formatDate, isOffline, isStaticMode, offlineText, parseSourceUri, planAssetUrl, planPreviewUrl, translate } from './reader-common.ts';
+import { markdownFrontmatter, safeUrl } from './reader-markdown.tsx';
 import { drawMermaid } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet } from './reader-article.tsx';
 import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode, statusTerm } from './reader-alerts.tsx';
@@ -113,20 +113,6 @@ function resolveRelativePath(fromFile: string, href: string): string {
   const lastSlash = fromFile.lastIndexOf('/');
   const dir = lastSlash >= 0 ? fromFile.slice(0, lastSlash) : '';
   return normalizePosix(dir ? `${dir}/${clean}` : clean);
-}
-
-function parseSourceUri(href: string): { repoId: string; path: string; symbol?: string } | null {
-  if (!href.startsWith('source://')) return null;
-  const raw = decode(href.slice('source://'.length));
-  const hashIdx = raw.indexOf('#');
-  const pathSpec = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
-  const fragment = hashIdx >= 0 ? raw.slice(hashIdx + 1) : '';
-  const symbol = fragment && !/^L\d+/i.test(fragment) ? fragment : undefined;
-  const colonIdx = pathSpec.indexOf(':');
-  if (colonIdx > 0 && !pathSpec.slice(0, colonIdx).includes('/')) {
-    return { repoId: pathSpec.slice(0, colonIdx), path: pathSpec.slice(colonIdx + 1), symbol };
-  }
-  return { repoId: 'project', path: pathSpec, symbol };
 }
 
 function PlanMermaidBlock({ code, index, locale }: { code: string; index: number; locale: Locale }) {
@@ -371,6 +357,7 @@ function PlanMarkdownArticle({
         }
         if (/\.(?:png|jpe?g|webp|svg)$/i.test(resolved)) {
           const assetSrc = planAssetUrl(plan, resolved);
+          if (!assetSrc) return <>{children}</>;
           return (
             <a
               href={assetSrc}
@@ -383,11 +370,13 @@ function PlanMarkdownArticle({
             </a>
           );
         }
-        return <a href={href}>{children}</a>;
+        const destination = isOffline() ? evidenceHref({ kind: 'reference', from: filePath, target: href }, location.href) : href;
+        return <a href={destination}>{children}</a>;
       },
       img: ({ src, alt }) => {
         if (!src) return null;
         const resolved = /^https?:\/\//i.test(src) ? src : planAssetUrl(plan, resolveRelativePath(filePath, src));
+        if (isOffline() && !resolved.startsWith('data:image/')) return <>{alt}</>;
         return (
           <button
             type="button"
@@ -438,7 +427,7 @@ function PlanMarkdownArticle({
   return (
     <div className={showToc && tocSections.length > 0 ? 'plan-article-grid' : 'plan-article-single'} ref={rootRef}>
       <div className="prose plan-prose">
-        <Markdown skipHtml remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={components}>{body}</Markdown>
+        <Markdown skipHtml urlTransform={safeUrl} remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={components}>{body}</Markdown>
       </div>
       {showToc && tocSections.length > 0 && (
         <aside className="plan-toc" aria-label={t('contents')}>
@@ -601,7 +590,7 @@ function DesignPreviewPane({
                   {t('viewHtmlSource')}
                 </button>
               )}
-              {previewSrc && (
+              {previewSrc && !isOffline() && (
                 <a className="spec-stage-link" href={previewSrc} target="_blank" rel="noopener noreferrer">
                   {t('openInNewTab')} ↗
                 </a>
@@ -633,7 +622,8 @@ function DesignPreviewPane({
                   title={active.label}
                   sandbox="allow-scripts"
                   referrerPolicy="no-referrer"
-                  src={previewSrc}
+                  src={isOffline() ? undefined : previewSrc}
+                  srcDoc={offlineText(previewSrc)}
                   style={{ height: fullscreen ? 'calc(100dvh - 178px)' : 'clamp(420px, 56dvh, 620px)' }}
                 />
               </div>
@@ -657,6 +647,13 @@ function EvidenceAssetItem({ plan, asset, locale }: { plan: PlanPackage; asset: 
     setLoading(true);
     setError(false);
     const url = planAssetUrl(plan, asset.path);
+    if (isOffline()) {
+      const content = offlineText(url);
+      if (content === undefined) setError(true);
+      else setText(content.slice(0, 60_000));
+      setLoading(false);
+      return;
+    }
     void fetch(url, { cache: 'no-store' })
       .then((res) => { if (!res.ok) throw new Error('HTTP'); return res.text(); })
       .then((content) => setText(content.slice(0, 60_000)))

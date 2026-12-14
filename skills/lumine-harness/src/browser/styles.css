@@ -53,7 +53,7 @@ h1, h2, h3, h4 { font-weight: 500; }
 .brand-mark { width: 32px; height: 32px; flex: none; display: block; }
 .brand-text { min-width: 0; }
 .brand strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand small { display: block; font-size: 11px; line-height: 1.3; margin-top: 1px; color: var(--muted); }
+.brand small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.3; margin-top: 1px; color: var(--muted); }
 .shell-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .shell-body--with-rail { grid-template-columns: 244px minmax(0, 1fr); }
 .shell-body--wide { grid-template-columns: minmax(0, 1fr); }
@@ -275,7 +275,7 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .related-list > div { display: grid; gap: 3px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .related-list small { color: var(--muted); font-size: 14px; }
 .related-list p { margin: 4px 0; color: var(--muted); font-size: 15px; }
-.toast { position: fixed; z-index: 90; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 6px; color: #FFF; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.toast { position: fixed; z-index: 90; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 6px; color: #FFF; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .toast.visible { opacity: 1; }
 .reader-overlay { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: #25231F66; overflow: auto; }
 .evidence-dialog, .diagram-dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; color: var(--ink); background: var(--paper); box-shadow: 0 18px 60px #25231F2A; }
@@ -374,6 +374,10 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
   .mobile-close { align-self: end; }
   .topbar { padding: 10px 18px; gap: 12px; }
   .workspace, .shell-body--wide .workspace { padding: 28px 22px 72px; }
+}
+@media (max-width: 360px) {
+  .topbar .brand-mark { display: none; }
+  .topbar .brand strong { font-size: 14px; }
 }
 @media (max-width: 620px) {
   .topbar { padding: 10px 16px; gap: 8px; }

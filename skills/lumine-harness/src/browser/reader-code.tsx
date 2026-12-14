@@ -1,6 +1,6 @@
 import { createContext, useEffect, useRef, useState } from 'react';
 import type { Locale } from '../harness/wiki/types.ts';
-import { translate, type HighlightResult } from './reader-common.ts';
+import { isOffline, translate, type HighlightResult } from './reader-common.ts';
 
 export type CodeReading = { code: string; title: string; language: string; highlighted?: HighlightResult };
 export const CodeReadingContext = createContext<((reading: CodeReading, trigger: HTMLButtonElement) => void) | null>(null);
@@ -14,6 +14,7 @@ function validHighlight(value: HighlightResult | null, code: string): value is H
 }
 
 function highlighter(code: string, language: string): Promise<HighlightResult | null> {
+  if (isOffline()) return Promise.resolve(null);
   const query = new URLSearchParams({ language, code }).toString();
   if (query.length > 7900) return Promise.resolve(null);
   const previous = highlightCache.get(query);

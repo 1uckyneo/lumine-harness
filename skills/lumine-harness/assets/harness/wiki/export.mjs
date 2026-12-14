@@ -6,7 +6,7 @@ import { listPlanPackages, readLatestVerifySummary } from "../core/plans-manager
 import { hash, inside, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from "./files.mjs";
 import { parseDocument, parseSourceSpecifier, readDocumentAliases } from "./documents.mjs";
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";
-import { readExplainer, wrapHtmlFragment } from "./explainers.mjs";
+import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from "./explainers.mjs";
 import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
@@ -14,10 +14,10 @@ import path from "node:path";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 //#region skills/lumine-harness/src/harness/wiki/export.ts
-function copyTree(from, to, skip = new Set()) {
+function copyTree(from, to, include) {
 	mkdirSync(to, { recursive: true });
 	for (const entry of readdirSync(from, { withFileTypes: true })) {
-		if (skip.has(entry.name)) continue;
+		if (include && !include(entry.name)) continue;
 		const src = path.join(from, entry.name);
 		const dst = path.join(to, entry.name);
 		if (entry.isDirectory()) copyTree(src, dst);
@@ -48,6 +48,11 @@ async function exportWikiSite(root, outDir, options = {}) {
 		throw new Error("PATH_OUTSIDE_ROOT");
 	}
 	const assets = options.assetsRoot ?? resolveWikiReaderDir(root, import.meta.url);
+	if (inside(assets, resolvedOut)) throw new Error("PATH_OUTSIDE_ROOT");
+	if (options.offline) {
+		if (existsSync(resolvedOut)) throw new Error("EXPORT_OUT_EXISTS");
+		if (!existsSync(path.join(assets, "reader-offline.js"))) throw new Error("WIKI_READER_ASSETS_MISSING");
+	}
 	const config = wikiConfig(root);
 	const project = loadProjectConfig(root);
 	const includeSources = options.includeSources !== false;
@@ -74,7 +79,41 @@ async function exportWikiSite(root, outDir, options = {}) {
 		d.revision,
 		d.freshness
 	]))).slice(0, 12);
-	if (existsSync(resolvedOut)) {
+	const offline = options.offline ? Object.create(null) : null;
+	const saveJson = (rel, value) => {
+		if (offline) offline[rel] = value;
+		else writeJsonFile(path.join(resolvedOut, rel), value);
+	};
+	const saveHtml = (rel, html) => {
+		if (offline) {
+			const policy = EXPLAINER_CSP.split("; ").filter((rule) => !/^(sandbox|frame-ancestors)\b/.test(rule)).join("; ");
+			offline[rel] = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}">` + html.replace(/^\s*<!doctype html>/i, "");
+		} else {
+			const dst = path.join(resolvedOut, rel);
+			mkdirSync(path.dirname(dst), { recursive: true });
+			writeFileSync(dst, html, "utf8");
+		}
+	};
+	const rawIndex = readFileSync(path.join(assets, "index.html"), "utf8");
+	let index = buildStaticHtml(rawIndex, config.locale);
+	if (offline) {
+		mkdirSync(path.dirname(resolvedOut), { recursive: true });
+		mkdirSync(resolvedOut, { mode: 448 });
+		const target = path.join(resolvedOut, "assets");
+		const resources = new Set([
+			"fonts",
+			"styles.css",
+			"reader.css",
+			"reader-offline.js",
+			"brand.svg",
+			"favicon-16.svg",
+			"favicon-32.svg",
+			"reader.js.LEGAL.txt",
+			"THIRD-PARTY-LICENSES.txt"
+		]);
+		copyTree(assets, target, (name) => resources.has(name));
+		index = index.replaceAll("href=\"./", "href=\"./assets/").replace("<script type=\"module\" src=\"./reader.js\"><\/script>", "<script defer src=\"./assets/content.js\"><\/script>\n  <script defer src=\"./assets/reader-offline.js\"><\/script>").replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; frame-src 'self' blob:; base-uri 'none'; form-action 'none'">`);
+	} else {
 		for (const sub of [
 			"data",
 			"explainers",
@@ -89,11 +128,12 @@ async function exportWikiSite(root, outDir, options = {}) {
 				force: true
 			});
 		}
+		copyTree(assets, resolvedOut, (name) => ![
+			"index.html",
+			"manifest.json",
+			"reader-offline.js"
+		].includes(name));
 	}
-	mkdirSync(resolvedOut, { recursive: true });
-	copyTree(assets, resolvedOut, new Set(["index.html", "manifest.json"]));
-	const rawIndex = readFileSync(path.join(assets, "index.html"), "utf8");
-	writeFileSync(path.join(resolvedOut, "index.html"), buildStaticHtml(rawIndex, config.locale), "utf8");
 	const documentFiles = {};
 	const explainerFiles = {};
 	const searchIndex = [];
@@ -119,9 +159,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 			try {
 				const { html } = readExplainer(root, doc.id, `inline:${inline.id}`, doc);
 				const rel = `explainers/${docHash}/${inline.id}.html`;
-				const dst = path.join(resolvedOut, rel);
-				mkdirSync(path.dirname(dst), { recursive: true });
-				writeFileSync(dst, html, "utf8");
+				saveHtml(rel, html);
 				explainerFiles[`${doc.id}:inline:${inline.id}`] = rel;
 				explainerFiles[`${doc.id}:${inline.id}`] = rel;
 				exportedExplainers++;
@@ -140,9 +178,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 						const { html } = readExplainer(root, doc.id, block.asset, doc);
 						const safeName = block.asset.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/\.html$/i, "");
 						const rel = `explainers/${docHash}/${safeName}.html`;
-						const dst = path.join(resolvedOut, rel);
-						mkdirSync(path.dirname(dst), { recursive: true });
-						writeFileSync(dst, html, "utf8");
+						saveHtml(rel, html);
 						explainerFiles[`${doc.id}:${block.asset}`] = rel;
 						exportedExplainers++;
 					} catch {}
@@ -191,7 +227,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 					}
 					const srcHash = hash(req.key).slice(0, 16);
 					const srcRel = `data/sources/${docHash}-${srcHash}.json`;
-					writeJsonFile(path.join(resolvedOut, srcRel), {
+					saveJson(srcRel, {
 						source: req.source,
 						...excerpt,
 						title,
@@ -212,7 +248,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 				} catch {}
 			}
 		}
-		writeJsonFile(path.join(resolvedOut, docRel), {
+		saveJson(docRel, {
 			...doc,
 			canonicalReference: doc.id,
 			related,
@@ -248,9 +284,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 					const abs = resolveProjectPath(root, board.filePath, "plan preview");
 					if (existsSync(abs) && statSync(abs).isFile() && statSync(abs).size <= 1e6) {
 						const rel = `previews/${planHash}/${board.id}.html`;
-						const dst = path.join(resolvedOut, rel);
-						mkdirSync(path.dirname(dst), { recursive: true });
-						writeFileSync(dst, wrapHtmlFragment(readFileSync(abs, "utf8"), board.label, board.id), "utf8");
+						saveHtml(rel, wrapHtmlFragment(readFileSync(abs, "utf8"), board.label, board.id));
 						return {
 							...board,
 							staticUrl: `./${rel}`
@@ -267,9 +301,13 @@ async function exportWikiSite(root, outDir, options = {}) {
 				const maxBytes = asset.kind === "image" ? 1e7 : 1e6;
 				if (existsSync(abs) && statSync(abs).isFile() && statSync(abs).size <= maxBytes) {
 					const rel = `plan-assets/${planHash}/${asset.name}`;
-					const dst = path.join(resolvedOut, rel);
-					mkdirSync(path.dirname(dst), { recursive: true });
-					copyFileSync(abs, dst);
+					if (offline) {
+						offline[rel] = asset.kind === "image" ? `data:${asset.mimeType};base64,${readFileSync(abs).toString("base64")}` : readFileSync(abs, "utf8");
+					} else {
+						const dst = path.join(resolvedOut, rel);
+						mkdirSync(path.dirname(dst), { recursive: true });
+						copyFileSync(abs, dst);
+					}
 					return {
 						...asset,
 						staticUrl: `./${rel}`
@@ -284,13 +322,13 @@ async function exportWikiSite(root, outDir, options = {}) {
 			validationAssets
 		};
 	});
-	writeJsonFile(path.join(resolvedOut, "data/plans.json"), {
+	saveJson("data/plans.json", {
 		plans: exportedPlans,
 		latestVerify
 	});
-	writeJsonFile(path.join(resolvedOut, "data/lens.json"), lens);
-	writeJsonFile(path.join(resolvedOut, "data/search-index.json"), searchIndex);
-	writeJsonFile(path.join(resolvedOut, "data/bootstrap.json"), {
+	saveJson("data/lens.json", lens);
+	saveJson("data/search-index.json", searchIndex);
+	saveJson("data/bootstrap.json", {
 		mode: "static",
 		exportedAt,
 		snapshotId,
@@ -327,6 +365,11 @@ async function exportWikiSite(root, outDir, options = {}) {
 		aliases,
 		explainerFiles
 	});
+	if (offline) {
+		const encoded = JSON.stringify(JSON.stringify(offline)).replaceAll("<", "\\u003c");
+		writeFileSync(path.join(resolvedOut, "assets/content.js"), `window.__LUMINE_OFFLINE__ = JSON.parse(${encoded});\n`);
+	}
+	writeFileSync(path.join(resolvedOut, "index.html"), index, "utf8");
 	writeJsonFile(path.join(resolvedOut, ".lumine-static-export.json"), {
 		schemaVersion: 1,
 		exportedAt,

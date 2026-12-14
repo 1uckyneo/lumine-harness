@@ -60,11 +60,13 @@ lucide-react/dist/esm/icons/book-open.mjs:
 lucide-react/dist/esm/icons/chevron-left.mjs:
 lucide-react/dist/esm/icons/chevron-right.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
+lucide-react/dist/esm/icons/download.mjs:
 lucide-react/dist/esm/icons/expand.mjs:
 lucide-react/dist/esm/icons/focus.mjs:
 lucide-react/dist/esm/icons/git-compare-arrows.mjs:
 lucide-react/dist/esm/icons/layers.mjs:
 lucide-react/dist/esm/icons/list.mjs:
+lucide-react/dist/esm/icons/loader-circle.mjs:
 lucide-react/dist/esm/icons/menu.mjs:
 lucide-react/dist/esm/icons/panel-left-open.mjs:
 lucide-react/dist/esm/icons/refresh-cw.mjs:

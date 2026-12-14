@@ -27,6 +27,10 @@ State is persisted in `.lumine/local/wiki/reader-server.json` (logs in `.lumine/
 
 Safety rules: bind only `127.0.0.1`; serialize transitions with `.lumine/local/wiki/reader-server.lock.d`; verify ownership via `/api/config` `rootHash` and exact `--root` matching so `start`/`restart`/`stop` clean up unregistered same-project reader orphans and roll back timed-out spawns without ever touching other projects or unknown PIDs; report HTTP reachability separately from full browser visual verification.
 
+### Offline Export
+
+`wiki export --offline --out "<new directory>"` creates a folder. The top-right action in the live reader downloads a ZIP. Extract it fully and double-click `index.html`. Both capture a snapshot including available source code referenced by the docs. Export again after updates. Add `--no-sources` only when requested. The text of the documents stays intact.
+
 ## 3. Incremental Sync & Audit Loop
 
 ```bash
@@ -34,7 +38,7 @@ Safety rules: bind only `127.0.0.1`; serialize transitions with `.lumine/local/w
 ./.lumine/cli wiki lens --range working    # Map code diffs to changed symbols, impacted RepoWiki pages & uncovered module signals
 ./.lumine/cli wiki sync --all              # Validate symbols/views and refresh .lumine/wiki.lock.json
 ./.lumine/cli wiki audit                   # Audit 9 doc topics, symbols, oversized docs, diagram clarity, and text walls
-./.lumine/cli wiki export --out <dir>      # Export zero-server static HTML Lumine Reader
+./.lumine/cli wiki export --out <dir>      # Export a static site for HTTP hosting
 ```
 
 Update only impacted pages after inspecting `wiki lens` (and review any uncovered module signals); promote delivered specs by content type into `docs/repowiki/{features,architecture,decisions,guides}/` and run a milestone structure review (splits, merges, renames, folder moves, `.lumine/wiki-navigation.json`—keeping stable `id`s via `git mv`) before archiving plans, then verify with `./.lumine/cli verify`. See [Authoring & Diagrams](authoring-and-diagrams.md) and [Presentation](presentation.md).

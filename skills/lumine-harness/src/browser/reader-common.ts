@@ -5,7 +5,7 @@ export type CatalogDocument = Omit<KnowledgeDocument, 'markdown' | 'body' | 'dia
   diagrams: Omit<Diagram, 'code'>[];
   sections: Omit<Section, 'body'>[];
 };
-export type ReaderConfig = { locale: Locale; projectId: string | null; displayName: string | null; repositories: { id: string }[]; staticMode?: boolean; exportedAt?: string; snapshotId?: string };
+export type ReaderConfig = { locale: Locale; projectId: string | null; displayName: string | null; repositories: { id: string }[]; staticMode?: boolean; offlineExport?: boolean; exportedAt?: string; snapshotId?: string };
 export type Catalog = { documents: CatalogDocument[]; issues?: { code: string; document?: string; message: string }[] };
 export type ReaderMap = CoverageMap;
 export type ReaderBlueprint = { topology: string[]; stack: BlueprintStackEntry[]; pillars: BlueprintPillarEntry[]; summary: { documents: number; requiredPillars: number; coveredRequiredPillars: number; partialRequiredPillars: number; missingRequiredPillars: number; notApplicablePillars: number; totalModules: number; uncoveredModules: number } };
@@ -26,14 +26,42 @@ export function isStaticMode(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dataset.lumineMode === 'static';
 }
 
+declare global {
+  interface Window { __LUMINE_OFFLINE__?: Record<string, unknown> }
+}
+
+export function isOffline(): boolean {
+  return typeof window !== 'undefined' && !!window.__LUMINE_OFFLINE__;
+}
+
+export function offlineText(path: string): string | undefined {
+  const value = isOffline() ? window.__LUMINE_OFFLINE__?.[path.replace(/^\.\//, '')] : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+// file: history may change only the fragment. Keep the full reader route inside it.
+export function readerHref(route: string): string {
+  return isOffline() && route.startsWith('?') ? '#!' + route : route;
+}
+
+export function readerUrl(input: string): URL {
+  const url = new URL(input, 'http://reader.local/');
+  return isOffline() && url.hash.startsWith('#!') ? new URL(url.hash.slice(2), 'http://reader.local/') : url;
+}
+
+function routeHref(url: URL): string {
+  return (isOffline() ? '#!' : url.pathname) + url.search + url.hash;
+}
+
 export function homeHref(): string {
+  if (isOffline()) return '#!';
   if (typeof location === 'undefined') return '/';
   return isStaticMode() ? location.pathname || './' : '/';
 }
 
 /** Evidence is an addressable reading state, including when opened in another tab. */
 export function evidenceHref(panel: EvidencePanel, base: string): string {
-  const url = new URL(base, 'http://reader.local/');
+  const url = readerUrl(base);
   for (const key of ['source', 'symbol', 'sourceStart', 'sourceEnd', 'reference', 'from', 'srcRepo', 'srcPath']) url.searchParams.delete(key);
   if (panel.kind === 'source') {
     url.searchParams.set('doc', panel.documentId);
@@ -52,11 +80,11 @@ export function evidenceHref(panel: EvidencePanel, base: string): string {
     url.searchParams.set('reference', panel.target);
     url.searchParams.set('from', panel.from);
   }
-  return `${url.pathname}${url.search}${url.hash}`;
+  return routeHref(url);
 }
 
 export function parseEvidence(url: string): EvidencePanel | null {
-  const params = new URL(url, 'http://reader.local/').searchParams;
+  const params = readerUrl(url).searchParams;
   const documentId = params.get('doc'), sourceId = params.get('source');
   const line = (key: string) => { const raw = params.get(key); const n = raw && /^\d+$/.test(raw) ? Number(raw) : 0; return Number.isSafeInteger(n) && n > 0 ? n : undefined; };
   if (documentId && sourceId) return { kind: 'source', documentId, sourceId, symbol: params.get('symbol') || undefined, focusStartLine: line('sourceStart'), focusEndLine: line('sourceEnd') };
@@ -67,10 +95,10 @@ export function parseEvidence(url: string): EvidencePanel | null {
 }
 
 export function withoutEvidence(url: string): string {
-  const target = new URL(url, 'http://reader.local/');
+  const target = readerUrl(url);
   for (const key of ['source', 'symbol', 'sourceStart', 'sourceEnd', 'reference', 'from', 'srcRepo', 'srcPath']) target.searchParams.delete(key);
   if (decode(target.hash.slice(1)).startsWith('source:')) target.hash = '';
-  return `${target.pathname}${target.search}${target.hash}`;
+  return routeHref(target);
 }
 
 /** Titles belong to the source language; UI verbs belong to the reader locale. IDs are never labels. */
@@ -118,6 +146,9 @@ const dictionary: Record<Locale, Record<string, string>> = {
     readAt: '本次读取', scope: '覆盖范围', limitations: '限制与未覆盖', findings: '发现',
     copiedReference: '复制引用', copyLocation: '复制完整定位', copyPathLine: '复制 path:line', copyEdit: '复制修订指令',
     symbolMissing: '声明的符号在当前源码中未找到，已降级展示文件顶部。',
+    exportOffline: '导出离线版', packingOffline: '正在打包离线版…',
+    offlineStarted: '已发起下载，解压后打开 index.html。', offlineBusy: '已有导出任务，请稍后重试。',
+    offlineFailed: '打包失败，请检查阅读器服务后重试。', offlineMissing: '缺少离线资源，请更新 Lumine 阅读器后重试。',
     staticSnapshot: '静态快照模式', exportedAt: '导出时间',
     pillarOverview: '文档覆盖总览', requiredPillarsLabel: '核心主题', requiredPillarsHint: '按项目技术形态自动判定的核心文档主题覆盖进度（其余如决策记录为按需推荐项，不涉及的类别标为不适用）', pillarCovered: '已覆盖', pillarPartial: '部分覆盖', pillarMissing: '待补齐', pillarNA: '不适用',
     readerUpdated: '阅读器资源已更新，请刷新页面以载入最新脚本。',
@@ -206,6 +237,9 @@ const dictionary: Record<Locale, Record<string, string>> = {
     readAt: 'Read at', scope: 'Review scope', limitations: 'Limitations and exclusions', findings: 'Findings',
     copiedReference: 'Copy reference', copyLocation: 'Copy full location', copyPathLine: 'Copy path:line', copyEdit: 'Copy revision prompt',
     symbolMissing: 'The declared symbol was not found in the source file; showing the top of the file instead.',
+    exportOffline: 'Export offline reader', packingOffline: 'Preparing offline reader…',
+    offlineStarted: 'Download started. Unzip the folder and open index.html.', offlineBusy: 'Another export is running. Try again shortly.',
+    offlineFailed: 'Export failed. Check the reader service and try again.', offlineMissing: 'Offline assets are missing. Update Lumine Reader and try again.',
     staticSnapshot: 'Static snapshot', exportedAt: 'Exported',
     pillarOverview: 'Documentation Coverage', requiredPillarsLabel: 'Core topics', requiredPillarsHint: 'Coverage of core documentation topics inferred from the repo topology (other topics such as ADRs are recommended on demand, and inapplicable topics are marked N/A).', pillarCovered: 'Covered', pillarPartial: 'Partial', pillarMissing: 'Missing', pillarNA: 'N/A',
     readerUpdated: 'Reader assets were updated. Reload to load the latest scripts.',
@@ -334,6 +368,13 @@ export function decode(value: string): string { try { return decodeURIComponent(
 export function safeRead(key: string): string { try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; } }
 export function safeWrite(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* Reading works without storage. */ } }
 export async function api<T>(endpoint: string, signal?: AbortSignal): Promise<T> {
+  if (isOffline()) {
+    signal?.throwIfAborted();
+    const files = window.__LUMINE_OFFLINE__!;
+    const key = endpoint.replace(/^\.\//, '');
+    if (!Object.hasOwn(files, key)) throw new Error('OFFLINE_RESOURCE_UNAVAILABLE');
+    return files[key] as T;
+  }
   const response = await fetch(endpoint, { cache: 'no-store', signal });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { code?: string };
@@ -371,8 +412,8 @@ export function formatLensRangeLabel(locale: Locale, rangeLabel: string, fallbac
   if (rangeLabel === 'ORIG_HEAD..HEAD') return zh ? '上次拉取范围 ORIG_HEAD..HEAD' : 'Pulled range ORIG_HEAD..HEAD';
   return zh ? `Git 范围 ${rangeLabel}` : `Git range ${rangeLabel}`;
 }
-export function download(name: string, content: string, mime = 'text/plain;charset=utf-8'): void {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+export function download(name: string, content: string | Blob, mime = 'text/plain;charset=utf-8'): void {
+  const url = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: mime }) : content);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
@@ -383,7 +424,7 @@ export async function copyText(value: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(value); return true; } catch { return false; }
 }
 export function documentHref(id: string, fragment = ''): string {
-  return `?doc=${encodeURIComponent(id)}${fragment ? `#${encodeURIComponent(fragment)}` : ''}`;
+  return readerHref(`?doc=${encodeURIComponent(id)}${fragment ? `#${encodeURIComponent(fragment)}` : ''}`);
 }
 
 export interface StaticBootstrapPayload {
@@ -439,6 +480,10 @@ export async function fetchDocumentData(id: string, fragment = '', signal?: Abor
     cached = api<StaticDocPayload>(`./${rel}`, signal);
     staticDocCache.set(resolvedId, cached);
   }
+  if (isOffline() && fragment) {
+    const doc = await cached;
+    return { ...doc, canonicalReference: `${doc.id}#${fragment}` };
+  }
   return cached;
 }
 
@@ -446,6 +491,20 @@ export async function fetchRelatedData(id: string, signal?: AbortSignal): Promis
   if (!isStaticMode()) return api<RelatedResult>(`/api/related?id=${encodeURIComponent(id)}`, signal);
   const doc = await fetchDocumentData(id, '', signal);
   return doc.related ?? { id, relations: [] };
+}
+
+export function parseSourceUri(href: string, defaultRepoId = 'project'): { repoId: string; path: string; symbol?: string } | null {
+  if (!href.startsWith('source://')) return null;
+  const raw = decode(href.slice('source://'.length));
+  const hashIdx = raw.indexOf('#');
+  const pathSpec = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
+  const fragment = hashIdx >= 0 ? raw.slice(hashIdx + 1) : '';
+  const symbol = fragment && !/^L\d+/i.test(fragment) ? fragment : undefined;
+  const colonIdx = pathSpec.indexOf(':');
+  if (colonIdx > 0 && !pathSpec.slice(0, colonIdx).includes('/')) {
+    return { repoId: pathSpec.slice(0, colonIdx), path: pathSpec.slice(colonIdx + 1), symbol };
+  }
+  return { repoId: defaultRepoId, path: pathSpec, symbol };
 }
 
 export async function fetchSourceData(documentId: string, sourceId: string, symbol?: string, signal?: AbortSignal): Promise<SourceResult> {
@@ -456,12 +515,30 @@ export async function fetchSourceData(documentId: string, sourceId: string, symb
   }
   const doc = await fetchDocumentData(documentId, '', signal);
   const files = doc.sourceFiles ?? {};
+  // View blocks refer to source:// paths. Ordinary links already carry a source ID.
+  if (!Object.hasOwn(files, sourceId)) {
+    const { config } = await loadStaticBootstrap();
+    const spec = parseSourceUri(sourceId.startsWith('source://') ? sourceId : `source://${sourceId}`, config.repositories[0]?.id);
+    if (spec) {
+      symbol ??= spec.symbol;
+      const matches = doc.sources.filter(s => s.repoId === spec.repoId && s.path === spec.path);
+      const source = matches.find(s => s.symbol === symbol) ?? matches.find(s => !s.symbol) ?? matches[0];
+      if (source) sourceId = source.id;
+    }
+  }
   const rel = (symbol ? files[`${sourceId}#${symbol}`] : undefined) ?? files[sourceId];
   if (!rel) throw new Error('SOURCE_UNAVAILABLE');
   return api<SourceResult>(`./${rel}`, signal);
 }
 
 export async function fetchDirectSourceData(repoId: string, filePath: string, symbol?: string, signal?: AbortSignal): Promise<SourceResult> {
+  if (isOffline()) {
+    const { catalog } = await loadStaticBootstrap();
+    for (const doc of catalog.documents) {
+      const source = doc.sources.find((s) => s.repoId === repoId && s.path === filePath && (!symbol || !s.symbol || s.symbol === symbol));
+      if (source) return fetchSourceData(doc.id, source.id, symbol, signal);
+    }
+  }
   if (isStaticMode()) throw new Error('SOURCE_UNAVAILABLE');
   const params = new URLSearchParams({ repo: repoId, path: filePath });
   if (symbol) params.set('symbol', symbol);
@@ -493,6 +570,7 @@ export function planPreviewUrl(planId: string, board: PlanDesignBoard): string {
 export function planAssetUrl(plan: PlanPackage, relPath: string): string {
   if (isStaticMode()) {
     const asset = plan.validationAssets.find((a) => a.path === relPath);
+    if (isOffline() && asset?.kind === 'image') return offlineText(asset.staticUrl ?? '') ?? '';
     return asset?.staticUrl ? `./${asset.staticUrl.replace(/^\.\//, '')}` : '';
   }
   return `/api/plan-asset?${new URLSearchParams({ plan: plan.id, path: relPath })}`;

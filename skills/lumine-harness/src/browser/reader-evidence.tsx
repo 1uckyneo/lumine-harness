@@ -2,12 +2,37 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Button, Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { Copy, Maximize, Minimize, X } from 'lucide-react';
 import type { Locale } from '../harness/wiki/types.ts';
-import { api, copyText, download, evidenceHref, fetchDirectSourceData, fetchSourceData, formatDate, isStaticMode, sourceTitle, translate, type CatalogDocument, type EvidencePanel, type ReferenceResult, type SourceResult } from './reader-common.ts';
+import { parseSections } from '../harness/wiki/sections.ts';
+import { api, copyText, decode, download, evidenceHref, fetchDirectSourceData, fetchPlansData, fetchSourceData, formatDate, isOffline, isStaticMode, loadStaticBootstrap, sourceTitle, translate, type CatalogDocument, type EvidencePanel, type ReferenceResult, type SourceResult } from './reader-common.ts';
 import { CodeLines, CodeReadingContext, type CodeReading } from './reader-code.tsx';
 import { markdownFrontmatter, ReferenceMarkdown } from './reader-markdown.tsx';
 
 export type ReaderPanel = EvidencePanel | { kind: 'text'; title: string; content: string } | { kind: 'code'; reading: CodeReading };
 type Anchor = { line: number; offset: number } | { top: number };
+
+async function offlineReference(from: string, target: string): Promise<ReferenceResult> {
+  const { catalog: { documents } } = await loadStaticBootstrap();
+  const [id, sourceId] = from.split('#source:');
+  const owner = documents.find((doc) => doc.id === id);
+  const start = sourceId ? (await fetchSourceData(id, sourceId)).markdown?.path : owner?.path ?? from;
+  if (!start) throw new Error('REFERENCE_UNAVAILABLE_STATIC');
+  const url = new URL(target, `http://reader.local/${start}`);
+  if (url.origin !== 'http://reader.local') throw new Error('REFERENCE_UNAVAILABLE_STATIC');
+  const path = decode(url.pathname.slice(1)), fragment = decode(url.hash.slice(1));
+  const wiki = documents.find((doc) => doc.path === path);
+  if (wiki) return { kind: 'document', id: wiki.id, path, fragment };
+  const { plans } = await fetchPlansData();
+  for (const plan of plans) {
+    const entry = [...plan.specDocs, ...plan.taskDocs, ...plan.validationDocs].find((doc) => doc.path === path);
+    if (entry) return { kind: 'markdown', path, title: entry.title, markdown: entry.markdown, referenceFrom: path, fragment,
+      sections: parseSections(entry.markdown.replace(markdownFrontmatter, '')) };
+  }
+  for (const doc of documents) {
+    const source = doc.sources.find((s) => s.path === path);
+    if (source) return { kind: 'source', documentId: doc.id, sourceId: source.id, path };
+  }
+  throw new Error('REFERENCE_UNAVAILABLE_STATIC');
+}
 
 function visibleLines(body: HTMLElement) {
   return Array.from(body.querySelectorAll<HTMLElement>('[data-reading-line]')).filter((line) => line.getClientRects().length);
@@ -97,7 +122,7 @@ export function EvidenceDialog({ panel, catalog, locale, onClose, onDocument, on
       : panel.kind === 'direct-source'
         ? fetchDirectSourceData(panel.repoId, panel.path, panel.symbol, controller.signal)
         : isStaticMode()
-          ? Promise.reject(new Error('REFERENCE_UNAVAILABLE_STATIC'))
+          ? isOffline() ? offlineReference(panel.from, panel.target) : Promise.reject(new Error('REFERENCE_UNAVAILABLE_STATIC'))
           : api<ReferenceResult>(`/api/reference?${new URLSearchParams({ from: panel.from, target: panel.target })}`, controller.signal);
     void requestPromise.then((result) => {
       if (controller.signal.aborted) return;

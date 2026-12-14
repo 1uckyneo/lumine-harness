@@ -43,7 +43,7 @@ relations:
 - **`lumine-plan`**：承接对话框零散想法、一句话完整方案请求或项目内外已有初稿，按需用内置 `grilling` / `domain-modeling` 澄清，编写 `specs/` 规格与分阶段 `tasks/` 文件级蓝图。
 - **`lumine-design`**：涉及界面与交互取舍时，在 `design/` 产出离线多页 HTML 原型、[Open Artifacts](https://github.com/openartifactsai/open-artifacts) 设计工程（`design/open-artifacts/<名称>/`）或原位前端页面，确认后把结论与相对链接写回 `specs/`。
 - **`lumine-run`**：按已确认方案实施（未装 Open Artifacts 时无插件直读 `specs/` 与目录源文件接力）、执行 `./.lumine/cli verify` 与 `./.lumine/cli wiki lens`、更新 `validation/` 分层验收；只读排查绝不改代码。
-- **`lumine-knowledge`**：维护 100% 纯 Markdown 的 `docs/repowiki/`、将已交付功能升格写入 `features/`、运行质量审计与受控启停 **Lumine 阅读器**。
+- **`lumine-knowledge`**：维护 100% 纯 Markdown 的 `docs/repowiki/`、将已交付功能升格写入 `features/`、运行质量审计，启停 **Lumine 阅读器** 或导出离线版。
 
 ```mermaid
 flowchart LR

@@ -1,5 +1,5 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
 import { findPlanPackage, listPlanPackages, readLatestVerifySummary } from '../core/plans-manager.ts';
@@ -13,6 +13,7 @@ import { parseSections } from './sections.ts';
 import type { Collection, Freshness, SourceRef } from './types.ts';
 import { highlightCode, sourceLanguage } from './highlight.ts';
 import { readExplainer, explainerFonts, wrapHtmlFragment } from './explainers.ts';
+import { offlineDownload } from './offline-download.ts';
 import { contextKnowledge, impactKnowledge } from './context.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -38,6 +39,8 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
   const canonicalRoot = (() => { try { return realpathSync(path.resolve(root)); } catch { return path.resolve(root); } })();
   const rootHash = hash(canonicalRoot).slice(0, 16);
   const fonts = explainerFonts(assets);
+  const offlineExport = () => lstatSync(path.join(assets, 'reader-offline.js'), { throwIfNoEntry: false })?.isFile() ?? false;
+  let exporting = false;
   let origin = '';
 
   const server = createServer(async (request, response) => {
@@ -56,6 +59,28 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         if (!font) { json(response, 403, { code: 'ORIGIN_REJECTED' }); return; }
         response.writeHead(200, { 'content-type': 'font/woff2', 'access-control-allow-origin': 'null', vary: 'Origin', 'cross-origin-resource-policy': 'cross-origin', 'cache-control': 'public, max-age=31536000, immutable', etag: '"' + font.fingerprint + '"' });
         response.end(request.method === 'HEAD' ? undefined : font.bytes); return;
+      }
+      if (url.pathname === '/api/export/offline') {
+        if (request.method !== 'GET') { response.setHeader('allow', 'GET'); json(response, 405, { code: 'READ_ONLY' }); return; }
+        if (url.search || url.hash) { json(response, 400, { code: 'OFFLINE_EXPORT_PARAMETERS' }); return; }
+        if (request.headers['x-lumine-export'] !== '1' || (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin')) {
+          json(response, 403, { code: 'ORIGIN_REJECTED' }); return;
+        }
+        if (!offlineExport()) { json(response, 503, { code: 'OFFLINE_EXPORT_UNAVAILABLE' }); return; }
+        if (exporting) { json(response, 409, { code: 'OFFLINE_EXPORT_BUSY' }); return; }
+        exporting = true;
+        try {
+          const { filename, bytes } = await offlineDownload(root, assets, project.displayName ?? projectId ?? 'lumine');
+          response.writeHead(200, {
+            'content-type': 'application/zip',
+            'content-disposition': `attachment; filename="lumine-offline.zip"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+            'content-length': bytes.length,
+            'cache-control': 'no-store'
+          });
+          response.end(bytes);
+        } catch { json(response, 500, { code: 'OFFLINE_EXPORT_FAILED' }); }
+        finally { exporting = false; }
+        return;
       }
       if (url.pathname === '/api/highlight') {
         json(response, 200, await highlightCode(url.searchParams.get('code') ?? '', url.searchParams.get('language') ?? 'text')); return;
@@ -133,7 +158,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': presentation.csp, 'cache-control': 'no-cache' });
         response.end(request.method === 'HEAD' ? undefined : presentation.html); return;
       }
-      if (url.pathname === '/api/config') { json(response, 200, { locale: config.locale, projectId, rootHash, displayName: project.displayName ?? null, repositories: config.repositories.map((repo) => ({ id: repo.id })), maxCards: config.maxCards }); return; }
+      if (url.pathname === '/api/config') { json(response, 200, { locale: config.locale, projectId, rootHash, offlineExport: offlineExport(), displayName: project.displayName ?? null, repositories: config.repositories.map((repo) => ({ id: repo.id })), maxCards: config.maxCards }); return; }
       if (url.pathname === '/api/catalog') {
         const primary = inspectKnowledge(root, ['wiki', 'spec', 'plan'], { includeHistoricalWiki: true });
         json(response, 200, { issues: primary.issues, documents: primary.documents.map(({ markdown: _markdown, body: _body, diagrams, sections, ...document }) => ({ ...document, sections: sections.map(({ body: _sectionBody, ...section }) => section), diagrams: diagrams.map(({ code: _code, ...diagram }) => diagram) })) }); return;

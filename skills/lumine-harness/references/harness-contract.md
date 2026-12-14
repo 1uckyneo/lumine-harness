@@ -32,4 +32,4 @@
 
 ## 知识与视觉表达
 
-- Markdown 与 Mermaid 文本是唯一真源；**Lumine 阅读器**（`./.lumine/cli wiki reader start`）内置离线 Mermaid 图解（dagre 层次布局与圆滑曲线）、原生 5 色 GFM Alerts、`[NEW]/[MODIFY]/[DELETE]` 徽章、结构化 `lumine-view` 与默认展开的离线 `lumine-html` 交互画布，同时保持文本检索、复制与零服务端静态导出完整可用。
+- Markdown 与 Mermaid 文本是唯一真源；**Lumine 阅读器**（`./.lumine/cli wiki reader start`）内置离线 Mermaid 图解（dagre 层次布局与圆滑曲线）、原生 5 色 GFM Alerts、`[NEW]/[MODIFY]/[DELETE]` 徽章、结构化 `lumine-view` 与默认展开的离线 `lumine-html` 交互画布，同时保持文本检索、复制与离线导出（`wiki export --offline`）可用。

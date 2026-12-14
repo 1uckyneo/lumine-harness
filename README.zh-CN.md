@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v3.6.3** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v3.7.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。无论你使用 Codex、Antigravity、Trae、Qoder、OpenCode 还是 DeepSeek Harness，它都会把 100% 纯 Markdown 的 RepoWiki 项目现状、开工前方案与原型、分阶段任务蓝图和客观验证门禁留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（内置项目知识、方案与计划、代码变更透视三视图，本地也称 Lumine 阅读器）。
 
@@ -68,15 +68,19 @@ docs/
 | 聊需求与拆任务 | `lumine-plan` | 承接零散想法/一句话需求/已有初稿、Grill 澄清、领域建模、写 `specs/` 与分阶段 `tasks/` 蓝图 |
 | 做页面与看原型 | `lumine-design` | 在 `design/` 产出离线多页 HTML 原型、[Open Artifacts](https://github.com/openartifactsai/open-artifacts) 设计工程或原位前端，并回写 `specs/` |
 | 写代码与跑验收 | `lumine-run` | 按方案实施或做局部小修/只读排查、跑 `./.lumine/cli verify`、更新 `validation/` 分层验收 |
-| 读知识与开阅读器 | `lumine-knowledge` | 维护 `docs/repowiki/`、将已交付功能升格至 `features/`、执行变更透视与启停 **Lumine 阅读器** |
+| 读知识与开阅读器 | `lumine-knowledge` | 维护 `docs/repowiki/`、将已交付功能升格至 `features/`、执行变更透视，启停或导出 **Lumine 阅读器** |
 | 本地服务（可选） | `dev-servers` | 接入时探测到前后端/Worker 服务后，按需生成的项目专属启停技能（无服务仓不生成） |
 
 ## Lumine 阅读器
 
-想直观审阅文档、方案包、原型和代码影响时，可以对 Agent 说“**启动 Lumine 阅读器**”（或自己在终端运行 `./.lumine/cli wiki reader start`，支持 `status | restart | stop`、前台 `wiki serve` 与静态导出 `wiki export --out dist`）：
+想审阅文档、方案包、原型和代码影响时，对 Agent 说“**启动 Lumine 阅读器**”，或运行 `./.lumine/cli wiki reader start`。也支持 `status | restart | stop` 和前台运行 `wiki serve`。
+
+需要在其他电脑上离线阅读时，对 Agent 说“**导出离线版 Lumine 阅读器**”或“**导出离线版 RepoWiki 阅读器**”，它会在下载目录下生成一个新文件夹。也可以在运行中的阅读器右上角点击「导出离线版」，下载 ZIP 并完整解压。保留整个文件夹，双击 `index.html` 即可阅读和搜索，无需安装 Node.js 或启动服务。
+
+命令行可用 `./.lumine/cli wiki export --offline --out reader-offline` 指定新目录。默认包含文档引用的可读源码，可加 `--no-sources` 排除源码内容。需要通过 HTTP 托管静态站点时，继续用 `./.lumine/cli wiki export --out dist`。
 
 > [!TIP]
-> 只有启停阅读器时需要带上“**Lumine 阅读器**”（或“卢米安阅读器 / RepoWiki 阅读器”）品牌前缀，避免与教育、内容类业务项目自身的“知识库”功能重名冲突。其他开发对话一律按自然语言说即可。
+> 启停或导出时请说出“**Lumine 阅读器**”“卢米安阅读器”或“RepoWiki 阅读器”，以免与业务项目中的“知识库”功能混淆。
 
 - **项目知识（RepoWiki）**：100% 纯 Markdown + 行内 `source://path#symbol` 源码抽屉 + 单一 `.lumine/wiki.lock.json` 符号指纹基线，内置离线 **Mermaid 图解（dagre 层次布局与圆滑曲线）**、默认展开的 `lumine-html` 交互画布、图步联动（弹窗高亮步骤）、泳道 `codemap`、ADR 决策卡与质量审计（`wiki audit`）。
 - **方案与计划（Plans & Tasks）**：切换阅读 `specs/`、`tasks/`（自动汇总多文件进度）与 `validation/`，原生渲染 5 色 GFM Alerts 与 `[NEW]/[MODIFY]/[DELETE]` 文件徽章；点 `../design/...` 链接一键跳入铺满宽度的互动设计舞台（查看源码、新标签页打开、全屏与「← 返回」）；「分层验收」页实时展示最近一次 `cli verify` 回执与实机截图画廊。

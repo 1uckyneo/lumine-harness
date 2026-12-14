@@ -3,8 +3,8 @@
 import { archivePlanPackage, checkPlanPackages, createPlanPackage, isValidPlanSlug, listPlanPackages, readLatestVerifySummary } from "../core/plans-manager.mjs";
 import { runChecks } from "../check-main.mjs";
 import { buildSessionStartContext } from "../core/session-context.mjs";
-import { serveWiki } from "../wiki/server.mjs";
 import { exportWikiSite } from "../wiki/export.mjs";
+import { serveWiki } from "../wiki/server.mjs";
 import path from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
