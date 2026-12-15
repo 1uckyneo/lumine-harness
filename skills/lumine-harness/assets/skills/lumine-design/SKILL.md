@@ -1,28 +1,28 @@
 ---
 name: lumine-design
-description: 为涉及界面、交互或视觉体验的变更制作离线可审阅的设计预览，原生支持多页 HTML 原型、Open Artifacts 设计工程目录与原位前端页面三种形态，并在 Lumine 阅读器中直接预览或查看文件与从 specs/ 一键跳转。
+description: 为界面、交互或视觉方案制作可审阅的设计，支持离线 HTML 原型、Open Artifacts 设计工程和原位前端页面。在 Lumine 阅读器里检查设计，把确认的交互规则写回 specs/。
 ---
 
-# lumine-design：多形态视觉与交互设计
+# lumine-design：制作与审阅设计
 
-## 三种一等公民设计形态
+编写设计说明和记录评审结论时，读 `writing-guides/writing.md`。撰写、修改或审阅界面文案时，读 `writing-guides/ui-copy.md`，仅用于核对文字。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。
 
-不要把设计硬编码成单个 `prototype.html`。根据任务复杂度和现有前端工程条件，自由选择或组合以下三种形态，**Lumine 阅读器**（`./.lumine/cli wiki reader start` -> `项目方案` -> `设计预览`）均原生支持：
+## 明确这次要解决的问题
 
-1. **多页 / 多态离线 HTML 原型（默认推荐，零外部插件依赖）**
-   - 放置在 `docs/plans/<方案名称>/design/` 下，可包含任意多个 `.html` 文件（例如 `01-总览.html`、`02-编辑抽屉.html`、`03-空态与异常态.html`），也包括从外部工具导出的单文件自包含 `.html` 预览。
-   - **严格离线自包含**：所有 CSS/JS 内联书写，**禁止引用任何外部 CDN**（确保在 Lumine 阅读器严格 CSP 沙箱及无网环境下稳定渲染）。
-   - 阅读器自动扫描 `design/*.html`，提供画板切换条、铺满舞台预览、查看源码、新标签页打开与全屏预览；如需手机端交互，可单独添加手机端画板文件（如 `02-手机端.html`）。
-2. **Open Artifacts 设计工程目录（可选，官方项目：[openartifactsai/open-artifacts](https://github.com/openartifactsai/open-artifacts)）**
-   - 遵循 `references/open-artifact.md` 的零耦合协作边界：共享目录约定放在 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`（向下兼容历史路径）。
-   - **已安装 Open Artifacts 时**：创建、编辑、校验与导出 **100% 遵循本机已安装的 Open Artifacts 自身 `SKILL.md` 与工具动态返回的 `instructions`**，切勿套用过时格式。
-   - **未安装 Open Artifacts 时**：常规界面设计直接采用第 1 种离线 HTML 原型或第 3 种原位前端页面；仅当用户明确要求创建或实时编辑 Open Artifacts 产物时，查阅官方仓库 `https://github.com/openartifactsai/open-artifacts` 最新文档核对当前宿主兼容方式并告知用户，**绝不静默安装**。
-3. **原位前端页面（推荐用于已有成熟组件库与路由的业务前端）**
-   - 直接在业务前端工程内编写/调整真实页面组件与路由，并在 `specs/<模块规格名>.md` 中用 `yaml lumine` 块（`type: design-showcase`，`kind: in-place`）登记 `label`、`routeUrl`、`componentPath`、`states`（如 `default` / `loading` / `empty` / `error`）。
-   - 阅读器将其渲染为原位预览卡片，支持一键打开本地开发路由及一键跳转查看组件源码。
+先看对应规格，确认谁在什么情况下使用界面，哪些取舍需要用户判断。沿用已有的品牌、组件和设计规范，尊重用户选用的设计 Skill 和工具。比较多个方案时，让用户在相同数据下完成同一件事，说明每种做法会怎样影响操作。
 
-## 设计质量与回写规范
+例如要设计已满活动的报名页，可以让评审者试着加入候补，再返回活动页，看看能否分清“候补中”和“已报名”。若递补规则尚未确定，先记录疑问，避免在原型里承诺一定有名额。
 
-- 首份设计交付时创建或补齐 `design/README.md`。在 `## 设计目录` 下用列表或表格链接 HTML 原型、Open Artifacts 工程目录或规格里已登记的原位页面。后续增删或改名时同步更新链接，保留原有顺序。无设计产物时无需占位。
-- 明确覆盖正常态、空态、加载态、异常态与窄屏适配，不留占位假文案（`TODO` / `placeholder` / `待开发`）。
-- 视觉与交互方案经人类审阅确认后，**必须**用相对链接把最终原型、Open Artifacts 工程目录或原位页面及核心交互决策回写到对应的 `docs/plans/<方案名称>/specs/<模块规格名>.md`（从 `specs/` 向上一层，例如 `[工作台概览](../design/01-总览.html)` 或 `[设计工程](../design/open-artifacts/排期工作台)`），确保 `specs/` 始终是团队共享的契约真源。
+## 选择预览方式
+
+可按需组合以下方式。用户要求打开 Lumine 阅读器时，运行 `./.lumine/cli wiki reader start`，在 **Lumine 阅读器** 的“项目方案”中打开“设计预览”。
+
+1. **离线 HTML 原型**适合没有现成前端或需要快速比较多个页面和状态的项目，也是默认推荐方式。在 `docs/plans/<方案名称>/design/` 放一个或多个独立的 `.html` 文件，也可使用外部工具的单文件导出。内联 CSS 和 JS，不依赖外部 CDN，确保在离线沙箱中可用。阅读器会扫描 `design/*.html`，支持切换画板、查看源码、新标签页打开和全屏预览。
+2. **[Open Artifacts](https://open-artifacts.ai/zh/) 设计工程**可放在 `design/open-artifacts/<名称>/`。遵循本机 Open Artifacts 的 `SKILL.md` 和工具返回的 `instructions`。未安装时可采用离线原型或原位页面，无需安装插件。工程共享、兼容路径和用户明确要求实时编辑时的处理见[团队协作说明](references/open-artifact.md)。
+3. **原位前端页面**适合已有组件库和路由的项目。经授权在真实工程里使用现有组件、主题和模拟数据预览交互，按确认范围接入业务。在 `specs/<模块规格名>.md` 的 `yaml lumine` 块中用 `type: design-showcase` 和 `kind: in-place` 登记 `label`、`routeUrl`、`componentPath`、`states`。阅读器可打开本地路由或跳转到组件源码。
+
+## 检查并记录设计
+
+- 首次交付设计时维护 `design/README.md`。在 `## 设计目录` 下用列表或表格链接 HTML 原型、工程目录或登记原位页面的规格。增删、改名时同步链接，保留原有顺序。没有设计产物时无需占位。
+- 用真实长度的内容检查正常、空白、加载和出错状态，核对窄屏表现。不要向用户展示 `TODO`、`placeholder` 等占位文字。
+- 请用户确认交互和关键状态。把结论和相对链接写回 `docs/plans/<方案名称>/specs/<模块规格名>.md`，如 `[报名原型](../design/报名.html)` 或 `[设计工程](../design/open-artifacts/报名)`。若设计改变了行为或验收标准，标明变化并更新规格，尚未决定的选项保持待确认。

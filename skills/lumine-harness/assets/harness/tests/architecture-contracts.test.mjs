@@ -72,7 +72,30 @@ test("README keeps the safe first-use path and dual install sources", () => {
 		assert.match(source, /Migration Proposal/);
 	}
 	assert.match(english, /does not touch your project/i);
-	assert.match(chinese, /不会修改当前目标工程/);
+	assert.match(chinese, /全局 Skill，不会改动项目文件/);
+	for (const [body, start, usage, guide] of [[
+		english,
+		"Getting started",
+		"Working with an agent",
+		"en/collaboration-guide.md"
+	], [
+		chinese,
+		"开始使用",
+		"如何与 Agent 协作",
+		"collaboration-guide.md"
+	]]) {
+		assert.equal(body.match(/^## (.+)$/m)?.[1], start);
+		const example = body.indexOf("## " + usage);
+		for (const source of [
+			"npx skills add 1uckyneo/",
+			"npx skills add https://gitee.com/",
+			"Migration Proposal"
+		]) {
+			assert.ok(body.indexOf(source) < example, source);
+		}
+		assert.ok(body.indexOf(`](skills/lumine-harness/references/${guide})`) > example);
+		assert.ok(existsSync(path.join(SKILL_ROOT, "references", guide)));
+	}
 });
 test("product adapters never contain physical Skill projections", () => {
 	const forbidden = [
@@ -139,7 +162,7 @@ test("public compatibility summaries separate repository implementation from cur
 	const english = readFileSync(path.join(REPOSITORY_ROOT, "README.md"), "utf8");
 	const chinese = readFileSync(path.join(REPOSITORY_ROOT, "README.zh-CN.md"), "utf8");
 	assert.match(english, /configuration presence, static checks, and actual host operation separately/i);
-	assert.match(chinese, /配置存在、静态检查通过和真实宿主生效分别报告/);
+	assert.match(chinese, /配置已经写入.*静态检查已通过.*实际运行过/);
 });
 test("public compatibility docs expose the OpenCode Stop Gate gap", () => {
 	const english = readFileSync(path.join(REPOSITORY_ROOT, "docs", "adapter-compatibility.md"), "utf8");

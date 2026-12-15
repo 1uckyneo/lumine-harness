@@ -1,23 +1,22 @@
-# Stage Handoff & Confirmation Principles
+# Stage handoff and confirmation
 
-Lumine Harness combines **clear pre-coding human gates** with **smooth single-conversation flow and autonomous execution inside an approved stage**. Users do not need to name Skills or internal folders in chat; the Agent selects and reads the matching Skill from conversation intent and project stage.
+Users can discuss, revise, approve and start work in one conversation. Select the appropriate Skill based on the request and current stage. Scoped fixes, rule maintenance, questions and read-only investigations need no plan package. Diagnose without editing code when diagnosis is the only request.
 
-## Flexible Stage-Gating Rules
+## Before implementation
 
-1. **New features, cross-module work, or architectural changes (`docs/plans/<plan-name>/`)**:
-   - **Specs Review (`specs/`)**: Synthesize rough chat ideas, one-line requests, or internal/external draft files against the real codebase (using Grill clarification when needed) and write settled rules plus open decisions into `specs/README.md` and `specs/<module-spec>.md` as they converge (stay conversational without writing files if the user explicitly asks to brainstorm first). Confirm goals, business rules, technical choices, and ACs directly in chat or in **Lumine Reader** (`./.lumine/cli wiki reader start` -> `?view=plans`).
-   - **Design Review (UI/UX trade-offs only)**: Transition to `lumine-design` in the same conversation to create offline multi-board HTML prototypes, Open Artifacts project folders (`design/open-artifacts/<name>/`), or in-place UI under `design/`, then write finalized `../design/...` links and interaction decisions back into `specs/<module-spec>.md`.
-   - **Tasks Blueprint & Build Handoff (`tasks/`, flexible gating)**:
-     - **Default two-step gate (complex, cross-module, or high-risk work)**: Write `tasks/README.md` and phased `tasks/<task-name>.md` file-level blueprints and obtain human confirmation before entering `lumine-run`.
-     - **Explicit direct-build fast-track**: When scope is clear and the user reviews `specs/` or prototypes and **explicitly asks to start building right away** (e.g., “Looks good, go ahead and implement it”), record concise `tasks/` blueprints for tracking; if decomposition uncovers **no unexpected scope expansion, breaking change, or hidden risk**, transition directly into `lumine-run` without forcing an extra confirmation round. If unexpected risk emerges during decomposition, pause and report it first.
-   - **Autonomous Execution Inside Stage**: Once inside confirmed scope, implement code, tests, `./.lumine/cli verify`, and RepoWiki sync autonomously without asking about routine edits.
-   - **Layered Acceptance, Promote & Archive**: Record Automated, Runtime, Knowledge, and Human layers separately in `validation/README.md` (AI never self-approves human acceptance). After human sign-off, promote lasting product capabilities into `docs/repowiki/features/` and run `./.lumine/cli plan archive <plan-name>`. Only after success, follow `lumine-run` to update both plan indexes.
-2. **Scoped fixes, rule maintenance, Q&A, or read-only diagnosis**:
-   - Execute directly within authorization without forcing a `docs/plans/` package.
-   - Read-only diagnosis never edits code.
+Use `docs/plans/<plan-name>/` for new features, cross-module work and architecture changes. Review in chat or run `./.lumine/cli wiki reader start` and open Project Plans in **Lumine Reader** (`?view=plans`).
 
-## When to Pause and Escalate Immediately
+1. Revise `specs/README.md` and `specs/<module-spec>.md` against available sources and existing behavior. Keep discussion-only requests in chat. Separate agreed rules from open questions after each round. Users may edit the files directly, so reread affected sections before continuing. Confirm goals, scope, key choices and acceptance criteria with the user before development.
+2. When interactions or visual choices need review, use `lumine-design` to prepare previews. A prototype may prompt a rule change. Record approved decisions, states and `../design/...` links in the module spec. Update affected acceptance criteria and existing tasks.
+3. Record task order and dependencies in `tasks/README.md` and concrete file changes and checks in the phase files `tasks/<task-name>.md`. If the user says “Break this down so I can review the tasks,” deliver the tasks and wait for feedback before implementing.
+4. Complex, cross-module or high-risk work normally involves separate reviews of specs, relevant designs and tasks. If the user has reviewed the proposal and explicitly says “Go ahead and build this version,” document the tasks first. If no new risks emerge, proceed to `lumine-run` without requesting duplicate approval.
 
-- Unresolvable product or business ambiguity that cannot be derived from code or docs.
-- Unexpected destructive changes, schema migrations, or external side effects discovered while breaking down `tasks/` or implementing (e.g., remote pushes, user-level config, production deployments).
-- Repeated verification failures pointing to a design trade-off rather than a clear implementation bug.
+## When to reopen a decision
+
+Within approved scope, handle implementation, tests, `./.lumine/cli verify` and revisions to RepoWiki independently. Pause affected work and explain the impact and choice required when any of these occurs.
+
+- A business question that the available material cannot answer affects scope or acceptance.
+- Planning or implementation reveals an unauthorized breaking change, data migration, remote write, user-level configuration change or production deployment.
+- Repeated verification failures require a design decision or a different approach.
+
+Record automated, runtime, knowledge and human acceptance separately in `validation/README.md`. AI must never approve on the user’s behalf. After human sign-off, update the relevant RepoWiki pages by content type, review the document structure and run `./.lumine/cli plan archive <plan-name>`. After a successful archive, follow `lumine-run` to update both plan indexes.

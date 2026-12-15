@@ -1,15 +1,18 @@
 ---
 name: lumine-knowledge
-description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repowiki/), run Change Lens (wiki lens) and quality audits (wiki audit), and start, stop, restart, check or export an offline copy of Lumine Reader (Lumine Project Reader / RepoWiki Reader). Never trigger on generic un-namespaced business terms like "knowledge base" or "knowledge reader".
+description: Write and maintain RepoWiki (docs/repowiki/), review changes with wiki lens and audit documentation with wiki audit. Start, stop, restart, check or export Lumine Reader on explicit request. Generic terms such as “knowledge base” do not trigger reader actions.
 ---
 
-# lumine-knowledge: Expressive RepoWiki & Lumine Reader
+# lumine-knowledge: RepoWiki and Lumine Reader
 
-## Trigger Boundary & Anti-Collision Rule
+When writing or reviewing RepoWiki articles, guides or technical reports, read `writing-guides/writing.md` under the project-relative `runtime` directory in `.lumine/root.json`. It defaults to `.lumine`.
+
+## When to operate Lumine Reader
+
 
 - **Reader lifecycle**: Only run `./.lumine/cli wiki reader <start|stop|restart|status>` when the user explicitly names **Lumine Reader**, **Lumine Project Reader**, or **RepoWiki Reader**.
 - For “**Export an offline copy of Lumine Reader**” or “**Export an offline copy of RepoWiki Reader**” (case-insensitive), run `./.lumine/cli wiki export --offline --out "<new directory>"` without starting the server. Unless a destination is specified, choose a project-named folder in the user's Downloads directory, appending a number if needed. Never pre-create or overwrite it. Verify and link to `index.html`, then tell the user to double-click it and keep the folder intact.
-- **Do not hijack business domain terms**: Generic terms such as "knowledge base", "knowledge reader", "open knowledge base", or "knowledge cards" often belong to the target app's own domain (e.g., education or learning apps). Never automatically launch or export Lumine Reader on un-namespaced terms; disambiguate from context or ask the user first.
+- “Knowledge base,” “open the knowledge base” and “knowledge cards” may refer to the application itself. Use context or ask if necessary. These terms alone do not authorize launching or exporting Lumine Reader.
 
 ## Pure Markdown Directory Layout
 
@@ -17,12 +20,12 @@ description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repo
 - Keep `docs/repowiki/` **100% pure `.md` files**:
   - `README.md`: project overview, system context diagram, and reading map.
   - `features/`: lasting product capabilities and business rules promoted from completed plan packages.
-  - `architecture/`: living system, engineering, and technical architecture (module boundaries, data flows, pipelines, state machines, and local module trade-offs), growing with new mechanism docs as features land.
+  - `architecture/`: document how the system works today, including module boundaries, data flows, pipelines, state transitions and local trade-offs. Keep these pages current as the implementation changes.
   - `decisions/`: cross-module, long-term, selection, or counter-intuitive global ADRs and known limits linked to `architecture/` (never architectural mechanisms; small repos may keep ADRs inline in `architecture/`).
   - `guides/`: development setup, runbooks, and authorized engineering standards (fixed lowercase English category folder names).
 - Store all file and symbol fingerprints in `.lumine/wiki.lock.json` and optional navigation overrides in `.lumine/wiki-navigation.json`.
 
-## High-Expressiveness Authoring & Offline Mermaid Diagrams
+## Writing and offline diagrams
 
 1. **Minimal Frontmatter + Inline Symbol Anchors**: Keep only `id`, `title`, `summary`, `question`, `pillars`, plus optional `relations` and `watch`. Link code directly via `[handleLogin](source://src/auth/login.ts#handleLogin)`.
 2. **Architecture diagrams and dependency tables** follow the [authoring guide](references/authoring-and-diagrams.md). Choose a diagram or table to answer the reader’s question. Name the real entities and distinguish declarations, imports, and calls. For dense dependencies, focus on one module and link to the full matrix or table. Prefer straight lines and right-angle turns in Mermaid flowcharts. Use curves where they help readers trace a path.
@@ -43,3 +46,5 @@ description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repo
 ./.lumine/cli wiki lens --range working         # Change Lens: trace diffs to symbols, RepoWiki pages & uncovered module signals
 ./.lumine/cli wiki export --out dist            # Export a static site for HTTP hosting
 ```
+
+For adoption and upgrades, follow the [documentation handoff](references/delivery.md) to merge the shared collaboration guide into the project’s RepoWiki. See [maintenance](references/maintenance.md) for routine updates and reader safety.

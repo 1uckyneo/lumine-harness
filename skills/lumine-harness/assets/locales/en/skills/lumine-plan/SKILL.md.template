@@ -1,21 +1,19 @@
 ---
 name: lumine-plan
-description: Plan product and technical changes from rough chat ideas, brief one-line requests, or existing internal/external draft docs through Grill interviews, Domain Modeling, specs/ authoring, design write-back, and phased tasks/ blueprints under docs/plans/ with layered acceptance criteria.
+description: Plan product or technical changes from a conversation, brief request or existing draft. Revise specs/ with the user, incorporate design decisions when needed and break the work into tasks/ with acceptance criteria under docs/plans/.
 ---
 
-# lumine-plan: Pre-Coding Planning, Specs & Phased Task Blueprints
+# lumine-plan: Write specs and plan implementation
 
-## Core Responsibility & Natural Entry
+When drafting or reviewing specs, tasks or acceptance criteria, read `writing-guides/writing.md` under the project-relative `runtime` directory in `.lumine/root.json`. It defaults to `.lumine`.
 
-Users rarely name `lumine-plan` or recite internal folders like `docs/plans/` and `specs/` in chat. Whenever a conversation moves into designing a feature, clarifying business rules, or refining existing drafts, load this Skill autonomously and converge the discussion into a human-reviewable `docs/plans/` package before mutating business code.
+## Start with the request
 
-### Handling Three Real-World Requirement Entry Patterns
+Users need not name a Skill or directory. Check available code and RepoWiki pages to distinguish current behavior from proposed changes. In a new project without code or a chosen stack, start with user goals and observable outcomes. Keep discussion-only requests in chat.
 
-1. **Rough ideas and partial business rules in chat**: Users often describe what they want and several business rules directly in the chat box (incomplete at first). Inspect existing `docs/repowiki/` pages and real source code to fill in system constraints and blind spots, use `references/grill.md` to resolve consequential gaps, and **write settled rules and open questions into `docs/plans/<plan-name>/specs/` as the discussion converges** (if the user explicitly asks to just talk without creating files yet, stay conversational and do not write files).
-2. **Brief one-line requests** (e.g., “Add feature X—draft a complete product proposal first”): Inspect the current codebase and architecture, proactively draft complete user scenarios, edge cases, and technical choices, then use bundled `grilling` to confirm uncertain boundaries and trade-offs with the user.
-3. **Existing draft files (inside or outside the repository)**: Users may already have rough notes in another project folder (such as `docs/references/` or a draft directory) or in **local files outside the project** whose paths they paste into chat. Read every source draft, cross-check against the real codebase, surface conflicts, gaps, and open decisions, and synthesize the confirmed behavior into `docs/plans/<plan-name>/specs/`:
-   - **Preserve source drafts**: never delete, overwrite, or move the user's original drafts;
-   - **Traceability & privacy redline**: link shared in-repo reference docs with relative paths when helpful, and **never write external machine-local absolute paths into any shared repository document**—capture only the synthesized rules and acceptance criteria.
+- For rough ideas, explore concrete scenarios. Separate settled rules from decisions the user still needs to make.
+- For a request for a full proposal, draft the main flow, exceptions, reuse opportunities and key trade-offs for review.
+- For existing drafts, read the named files or attachments, such as `docs/references/registration-rules.md`. Identify any missing material. Preserve originals inside and outside the project and flag conflicts or gaps. Use relative links to shared project files. Keep external machine-local paths out of shared documents.
 
 ## Package Structure
 
@@ -28,23 +26,13 @@ Run `./.lumine/cli plan new <plan-name> --title "..."` to initialize `docs/plans
 - **When to skip `docs/plans/`**: Handle small scoped fixes, rule maintenance, pure Q&A, and read-only diagnosis directly without creating a plan package.
 - See `references/spec-and-tasks.md` for full directory boundaries and authoring rules.
 
-## Workflow Loop (Specs → Optional Design → Tasks, Smooth Single-Chat Flow)
+## From specs to implementation
 
-1. **Inspect reality, clarify & model on demand**:
-   - Check real source code and RepoWiki first so current behavior and proposed changes stay clearly separated.
-   - When requirements or boundaries have consequential ambiguity—or the user asks to stress-test a proposal—follow `references/grill.md` and `vendor/grilling/` and write settled answers back into `specs/`; skip unnecessary interviews for clear work.
-   - For complex entities, state machines, or cross-module invariants, follow `vendor/domain-modeling/`.
-2. **Author Specs (`specs/README.md` + `specs/<module-spec>.md`)**:
-   - Summarize the goal, scope and non-goals in `specs/README.md`. Add context as needed and keep detailed rules in module specs.
-   - Write user flows, business rules, key technical decisions (use `decision`, `comparison`, or `callout` in a `yaml lumine` block or a GFM alert), and observable acceptance criteria (`### AC-001: ...`) inside `specs/<module-spec>.md`. Mark non-applicable verification layers `na`.
-3. **Optional Design & write-back to Specs**:
-   - When UI/interaction trade-offs matter, transition smoothly to `lumine-design` in the same conversation to create offline multi-board HTML prototypes, [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders (`design/open-artifacts/<name>/`), or in-place UI under `docs/plans/<plan-name>/design/`.
-   - After human design confirmation, write finalized relative links back into `specs/<module-spec>.md` (from `specs/`, link up one level: `[Overview Prototype](../design/01-overview.html)`) so reviewers can inspect prototypes or folder files inside **Lumine Reader**.
-4. **Author Phased Task Blueprints (`tasks/README.md` + `tasks/<task-name>.md`)**:
-   - Structure each `tasks/<task-name>.md` as a file-level execution blueprint: goal & redlines, pure Markdown 5-color GFM Alerts (`> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`, never hand-written `<div style="...">`, never stacked/nested), phased `[NEW]` / `[MODIFY]` / `[DELETE]` file edits with `- [ ]` checkboxes, and a layered Verification Plan.
-   - Include the delivery close-out step: promote lasting product capabilities into `docs/repowiki/features/` before archiving the package.
-5. **Flexible Stage Handoff**:
-   - Follow `references/stage-handoff.md`: let the user know they can review the plan in **Lumine Reader** (`./.lumine/cli wiki reader start` -> `?view=plans`). Gate complex/cross-module/high-risk work at both `specs/` (plus optional `design/`) and `tasks/`; if the user approves `specs/` or prototypes and explicitly asks to start building immediately—and decomposing `tasks/` reveals no unexpected risk—record `tasks/` and transition directly to `lumine-run`.
+1. Summarize the goal, scope and exclusions in `specs/README.md`. Document scenarios, rules, key technical choices and observable acceptance criteria (`### AC-001: ...`) in `specs/<module-spec>.md`. Use `decision`, `comparison` or `callout` in a `yaml lumine` block or a GFM alert when helpful.
+2. Expect revisions. For consequential disagreements or a requested stress test, use [Grill](references/grill.md) and `vendor/grilling/` to work through the questions. Refer to `vendor/domain-modeling/` for complex entities, state transitions or cross-module constraints. Update the same spec after each round and highlight changes and open questions. Confirm scope, key rules and acceptance criteria with the user before implementation.
+3. For visual or interaction choices, use `lumine-design` in the same conversation to create offline HTML prototypes, [Open Artifacts](https://open-artifacts.ai/) projects or in-place previews. Record agreed interactions, states and relative links such as `[Registration prototype](../design/registration.html)` in the module spec. If a design changes an earlier rule, confirm the change and update the affected acceptance criteria.
+4. Derive `tasks/` from approved specs. In dependency order, list each phase’s goal, constraints, `[NEW]` / `[MODIFY]` / `[DELETE]` file changes, `- [ ]` checkboxes and verification plan by layer. Identify lasting changes to document in RepoWiki after delivery. See [specs and tasks](references/spec-and-tasks.md) for examples.
+5. Follow the [stage handoff](references/stage-handoff.md) to distinguish a request for tasks from permission to start building. Review the plan in **Lumine Reader** under Project Plans (`./.lumine/cli wiki reader start`). Complex, cross-module or high-risk work normally gets a separate task review. If the user explicitly authorizes implementation after review and task planning reveals no new risks, proceed to `lumine-run`.
 
 ## Commands
 

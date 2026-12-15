@@ -55,6 +55,14 @@ if (managed.files?.[marker]?.hash !== expectedHash) {
   process.exit(1);
 }
 
+const canonical = fs.readFileSync(path.join(root, 'skills/lumine-harness/references/collaboration-guide.md'), 'utf8');
+const wikiGuide = fs.readFileSync(path.join(root, 'docs/repowiki/guides/Lumine协作开发指南.md'), 'utf8');
+assert.ok(wikiGuide.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, '').trim() === canonical.trim(),
+  'Update the source Wiki collaboration guide from references/collaboration-guide.md, keeping its frontmatter.');
+for (const file of ['writing.md', 'ui-copy.md']) {
+  assert.ok(fs.existsSync(path.join(root, ownRoot.runtime, 'writing-guides', file)), 'Missing source guide: ' + file);
+}
+
 for (const readme of ['README.md', 'README.zh-CN.md']) {
   const head = fs.readFileSync(path.join(root, readme), 'utf8').split(/\r?\n/).slice(0, 12).join('\n');
   assert.ok(head.includes(`v${ver}`), `${readme} top header must display current version v${ver}`);

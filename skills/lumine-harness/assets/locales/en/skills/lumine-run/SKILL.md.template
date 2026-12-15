@@ -1,38 +1,38 @@
 ---
 name: lumine-run
-description: Execute approved plans (docs/plans/ specs/ and tasks/) or scoped fixes, diagnostics, and layered acceptance using objective verification (./.lumine/cli verify) and Change Lens (./.lumine/cli wiki lens) to keep code and RepoWiki aligned.
+description: Implement and verify approved specs/ and tasks/ or scoped fixes. Use ./.lumine/cli verify to check results and ./.lumine/cli wiki lens to find affected RepoWiki pages. Keep diagnostic requests read-only.
 ---
 
-# lumine-run: Stateless Implementation, Diagnosis & Layered Acceptance
+# lumine-run: Implementation, diagnosis and acceptance
 
-## Core Principles
+When writing or reviewing validation records, incident reports or knowledge pages, read `writing-guides/writing.md`. When writing, changing or reviewing UI copy, read `writing-guides/ui-copy.md`. Both paths start at the project-relative `runtime` directory in `.lumine/root.json`, which defaults to `.lumine`.
 
-- **Objective Evidence First**: zero text-level status ceremonies; host stop gates evaluate actual workspace diffs against a fresh `./.lumine/cli verify` receipt.
-- **Scope Discipline**: work within confirmed `docs/plans/<plan-name>/` (`specs/` & `tasks/`) or explicit small-fix authorization; escalate out-of-scope risks or design conflicts before proceeding.
-- **Read-Only Diagnosis**: when asked to investigate, audit, or answer questions, leave the workspace untouched and report code-backed findings.
+## Scope
 
-## Standard Execution Steps
+- Implement only approved `docs/plans/<plan-name>/` work (`specs/` and `tasks/`) or an explicitly authorized small change. Flag design conflicts and risks outside that scope first.
+- For diagnosis, analysis, audits and questions alone, leave the workspace untouched. Report what code and logs establish and what remains unknown.
+- Hooks base reminders on actual changes and the `./.lumine/cli verify` receipt. No manual status line is needed.
 
-1. **Inspect Current Reality, Standards & Design Handoffs**: read applicable engineering standards routed from root `AGENTS.md` and relevant `docs/repowiki/` pages, or read source directly to confirm symbols and contracts. When `specs/` references an [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folder (`design/open-artifacts/<name>/`) and Open Artifacts is not installed locally, **never block, demand installation, or assume legacy filenames/schemas**: treat `specs/` as contract truth and list/read the actual readable text, markup, style, or exported files in that folder to implement the UI; only consult `https://github.com/openartifactsai/open-artifacts` latest docs for host compatibility if the user asks to edit the live artifact itself.
-2. **Implement Phased Blueprints, Check Off `tasks/<task-name>.md`, & Update Plan Status**: set `status: in-progress` in `specs/README.md` Frontmatter when starting work; deliver code and automated tests following `[NEW]` / `[MODIFY]` / `[DELETE]` entries, checking off `- [x]` items in `tasks/<task-name>.md` as they complete. When live browser/API checks require local dev servers and `.agents/skills/dev-servers/SKILL.md` is installed, prefer it over ad-hoc background processes.
-3. **Run One-Click Objective Verification**:
+## Implementation
+
+1. Follow the standards listed in root `AGENTS.md`. Check `docs/repowiki/` and source code to verify interfaces. If `specs/` references an [Open Artifacts](https://open-artifacts.ai/) project and the tool is unavailable, implement from the approved spec and the available text, markup, styles and exports in `design/open-artifacts/<name>/`. Avoid assuming filenames or formats. No plugin is required. Check host compatibility on the official site only for an explicit request to edit the live project.
+2. For a plan package, set `status: in-progress` in `specs/README.md` when starting work. Implement and test the `[NEW]` / `[MODIFY]` / `[DELETE]` items in `tasks/<task-name>.md`. Change `- [ ]` to `- [x]` as each task finishes and update `tasks/README.md` as needed. For local services, prefer the project’s existing `.agents/skills/dev-servers/SKILL.md`.
+3. Run project checks.
    ```bash
    ./.lumine/cli verify
    ```
-   Runs project health, RepoWiki link & symbol checks, `docs/plans/` validation (including premature human-approval checks), dirty UI taste checks, and configured `verify.commands`, writing `.lumine/local/verify-receipt.json`.
-4. **Inspect Change Lens & Sync RepoWiki**:
+   This checks project health, RepoWiki links and symbols, plan packages and human acceptance status. It runs `check taste` on changed UI files and the `verify.commands` configured in `.lumine/project.json`. The receipt `.lumine/local/verify-receipt.json` records the workspace fingerprint.
+4. Check how changes affect the documentation.
    ```bash
    ./.lumine/cli wiki lens --range working
    ```
    Review impacted symbols and `docs/repowiki/` pages, update stale prose, run `./.lumine/cli wiki sync --all` to refresh `.lumine/wiki.lock.json`, and re-run `./.lumine/cli verify`.
-5. **Update Layered Acceptance (`docs/plans/<plan-name>/validation/`)**:
-   Once automated, runtime, and knowledge checks pass, update `specs/README.md` Frontmatter `status:` to `verified`; update `validation/README.md` (and optional `validation/*.md` reports) and store live screenshots (`.png/.webp`) or evidence files (`.json/.txt/.log`) in `validation/`:
+5. For plans, record test conditions, steps, observations and evidence links by layer in `validation/README.md`. Save reports, redacted screenshots and sanitized logs alongside it. A success message alone cannot establish that data persists after refresh. Once automated, runtime and knowledge checks pass, set `status: verified` in `specs/README.md`.
    - **Automated**: backed by `./.lumine/cli verify` and test output.
    - **Runtime**: real browser/CLI runs and screenshots; mark `na` when not applicable.
    - **Knowledge**: affected `docs/repowiki/` pages verified and synced (including structure review notes).
    - **Human**: **never self-approve**; leave as `pending` for explicit human sign-off.
    - Before delivery, check `tasks/README.md`, `validation/README.md` and, when designs exist, `design/README.md`. Fill gaps and preserve the index order when updating progress or evidence.
-6. **Promote by Content Type, Review Structure & Archive (after human sign-off)**:
-   Promote lasting docs into `docs/repowiki/{features,architecture,decisions,guides}/`, complete a RepoWiki structure review (checking `wiki lens` uncovered modules and `wiki audit` `DOC_TOO_BROAD` signals), then run `./.lumine/cli plan archive <plan-name>` to archive the package under `docs/plans/archive/`.
+6. Once the user accepts delivery, update the relevant pages in `docs/repowiki/{features,architecture,decisions,guides}/`. Review uncovered modules from `wiki lens` and `DOC_TOO_BROAD` warnings from `wiki audit` to decide which pages need adding, splitting, merging or renaming. Then run `./.lumine/cli plan archive <plan-name>` to move the plan to `docs/plans/archive/`.
    - The archive command leaves both overviews untouched. On failure, leave entries in place. On success, create `docs/plans/archive/README.md` if needed, using `# Archived Plans` for a new file. Move the plan from `## Plan Index` in `docs/plans/README.md` to the same heading in the archive overview, listing it once. Fix affected links in both files and preserve custom headings, descriptions and the order of other entries.
    - Keep the `[Archived Plans](./archive/README.md)` link outside the index section of the active overview. After the last plan leaves the active group, keep its overview and note that there are no active plans.

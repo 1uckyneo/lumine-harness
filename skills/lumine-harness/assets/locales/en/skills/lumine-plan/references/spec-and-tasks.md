@@ -23,12 +23,12 @@ The first valid link to each target sets its position. Unlisted items stay acces
   - `specs/`: align the filename stem, document H1 and `specs/README.md` link text. The Spec Index sets the order.
   - `tasks/`: use numeric phase prefixes `NN-<core-name>.md` and an H1 containing that core name (e.g. `Milestone 0: <core-name>`).
   - Avoid volatile version strings (such as `v3.6.1`) in document titles; record versions in body prose. Mismatches between H1, filename stem, and overview link text trigger a non-blocking `PLAN_DOC_TITLE_MISMATCH` warning in `./.lumine/cli plan check`.
-- **Plan stage status (use only these 7, declared in `specs/README.md` Frontmatter `status:`)**: update as the plan advances instead of leaving it on `draft`; the reader shows meanings on hover, and the project's collaboration guide should carry this table alongside the acceptance table.
+- Record the current stage in `status` in the frontmatter of `specs/README.md`. Update it as the plan advances. Lumine Reader explains each stage. The shared Lumine Collaboration Guide lists all seven stages and six validation statuses.
 
   | Status | Meaning |
   |---|---|
-  | `draft` | Newly created or still being drafted before spec review (default when omitted) |
-  | `spec-review` | `specs/` is ready for human review |
+  | `draft` | Still being drafted, before review. The reader assumes this value when `status` is missing |
+  | `spec-review` | Awaiting review or revision of scope, rules and acceptance criteria. New plans use this value in the template |
   | `design-review` | `design/` previews are ready for human review |
   | `tasks-ready` | `tasks/` blueprint is ready and awaiting go-ahead |
   | `in-progress` | Implementation is underway and not yet fully verified |
@@ -43,18 +43,42 @@ Because specs and tasks live inside `specs/` and `tasks/`, link sibling folders 
 
 **Lumine Reader** intercepts all of these links for seamless in-app navigation, Interactive Design Stage previews, Open Artifacts folder inspection, and `← Return` back to the exact tab and document.
 
-## 3. Authoring Phased Blueprints in `tasks/<task-name>.md`
+## 3. From specs to tasks
 
-Keep each task blueprint concrete and implementation-ready:
-1. **Goal & Redlines**: 1–3 crisp sentences defining phase scope and hard constraints.
-2. **Pure Markdown 5-Color GFM Alerts**: Use `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]` for scope, prerequisites, and risks—never hand-author `<div style="...">`, and never stack or nest alerts.
-3. **Phased File-Level Blueprints**: Group edits by phase with `[NEW]` / `[MODIFY]` / `[DELETE]` badges and `- [ ]` checkboxes (rendered as green/amber/red semantic pills in Lumine Reader).
-4. **Verification Plan**: List exact automated test commands, live runtime/browser checks, impacted `docs/repowiki/` pages, and human sign-off items.
+If the stack or project layout is undecided, draft the goals, dependencies and acceptance checks. Mark open decisions. Once the user confirms key choices, add actual file paths and test commands. Keep the current plan stage until the tasks are actionable.
 
-## 4. Layered Acceptance, Promote & Archive
+Start with a rule the user can check. Suppose the user wants a waitlist for full events. Draft “People can join the waitlist when an event is full. What happens after a cancellation is undecided.” Suppose the user chooses to invite people in order, give each person 30 minutes from the time the invitation is sent and move to the next person immediately after a decline. Revise the same spec and add acceptance criteria.
 
-- Separate Automated, Runtime, Knowledge, and Human acceptance; mark inapplicable layers `na`.
-- **Status vocabulary (use only these 6)**: the Lumine Reader renders these inline-code tokens as localized status chips with their meaning on hover; the project's own collaboration guide should carry this table too.
+```markdown
+### AC-001: Join the waitlist
+When a user joins a full event’s waitlist, one new entry appears. The registration count stays the same.
+
+### AC-002: Invite the next person immediately after a decline
+The system sends the first invitation at 14:00. The recipient declines at 14:05. The system sends the second invitation immediately and holds the spot until 14:35.
+```
+
+Ask the user to check the revised outcomes. If the prototype shows “Registered,” clarify whether this is a wording error or a change of rule before updating the spec, design and existing tasks. If the user only requested a task breakdown, stop for review after delivering `tasks/`.
+
+Each `tasks/<task-name>.md` should tell the next contributor where to start, what to change and what to check.
+
+1. In one to three sentences, state the goal, prerequisites and constraints.
+2. Use GFM alerts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) for conditions or risks. Avoid inline HTML like `<div style="...">`. Keep alerts separate, never stacked or nested.
+3. Group `- [ ]` items by phase. Mark each file operation `[NEW]` / `[MODIFY]` / `[DELETE]` so the reader can show its badge. The example assumes a registration service and page already exist. Use actual paths from the project.
+
+   ```markdown
+   ### Phase 1: Distinguish waitlist entries from registrations
+   - [ ] [MODIFY] `src/registration.ts` Add waitlist entries when full. Invite people in order when a seat opens. On a decline, immediately invite the next person.
+   - [ ] [NEW] `tests/waitlist.test.ts` Cover AC-001 and AC-002. Check the registration count and the new invitation deadline.
+
+   ### Phase 2: Show waitlist status
+   - [ ] [MODIFY] `src/registration-page.ts` Display “On waitlist” or the confirmation deadline based on the status from phase 1.
+   ```
+
+4. List test commands, live steps and expected results, affected `docs/repowiki/` pages and questions for human review. In this example, check what both people see after joining the waitlist, receiving an invitation and declining it.
+
+## 4. Validation and archiving
+
+Separate automated tests, runtime checks, knowledge updates and human acceptance. For each, record conditions, observed results and a link to reproducible evidence. Explain `na` when a check does not apply. Use `unverified` when the environment is unavailable. Format the six statuses below as inline code so the reader can display the labels.
 
   | Status | Meaning |
   |---|---|

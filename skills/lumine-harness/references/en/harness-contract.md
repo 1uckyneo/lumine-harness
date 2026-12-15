@@ -3,6 +3,7 @@
 ## Shared entry points and storage
 
 - `.lumine/root.json` identifies the project root; `.lumine/project.json` controls language, repositories, verification commands, and knowledge settings.
+- `.lumine/writing-guides/` contains the documentation and UI copy guides for the chosen language. Resolve them relative to the manifest's `runtime` directory (default `.lumine`).
 - `.agents/skills/` distributes four canonical everyday Skills: `lumine-plan`, `lumine-run`, `lumine-knowledge`, and `lumine-design`. Grilling and domain-modeling modules ship inside `lumine-plan`. Projects with local dev servers may opt into a generated `.agents/skills/dev-servers/` Skill. Initialization and maintenance use `lumine-harness`.
 - `AGENTS.md` stays a concise session-resident map (target ≤ 120 lines; soft cap ≤ 150 lines for complex multi-repo projects), containing safety/authorization boundaries, repository identity, minimal stage gates, a fixed `Required standards` / `Standards Entry` section, and direct links to the four daily Skills (and optional `dev-servers`).
 - Keep architecture maps and detailed standards in `docs/repowiki/` rather than generating root `ARCHITECTURE.md` or `docs/FRONTEND.md`. Retire legacy files safely under [Migration policy](migration-policy.md).
@@ -15,7 +16,7 @@
 
 - `specs/` (`specs/README.md` + `specs/<module-spec>.md`) owns goals, scope, user flows, rules, key technical decisions, design write-back links, and observable acceptance criteria (`AC-001`, ...).
 - `tasks/` (`tasks/README.md` + `tasks/<task-name>.md`) owns phased `[NEW]/[MODIFY]/[DELETE]` file-level blueprints, `- [ ]` checklists, and verification plans.
-- `design/` holds optional offline multi-board HTML prototypes or [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders (`design/open-artifacts/<name>/`).
+- `design/` holds optional offline multi-board HTML prototypes or [Open Artifacts](https://open-artifacts.ai/) folders (`design/open-artifacts/<name>/`).
 - `validation/` holds layered acceptance records (`README.md`, optional `*.md`) and screenshots/logs.
 - `docs/repowiki/` owns verified current implementation, delivered features (`features/`), architecture, ADRs, and operations guides. Standards authorized in `AGENTS.md` retain full authority; ordinary knowledge sync never weakens standards or turns confirmed terms into proof of implementation.
 

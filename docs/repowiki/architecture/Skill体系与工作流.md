@@ -1,11 +1,11 @@
 ---
 id: lumine-workflow
 title: Skill 体系与工作流
-summary: 四个双语日常 Skill 由 Agent 根据自然对话意图自主选用，承接零散需求、一句话草案与项目内外初稿，经弹性把关完成 specs/、按需 design/、tasks/、实施验收与升格归档。
+summary: 四个日常 Skill 各自负责什么，规格、设计、任务和验收结果写在哪里，哪些决定需要你确认。
 type: mechanism
 status: current
 locale: zh-CN
-question: 四个日常 Skill 如何在用户不手动点名的前提下协同推进，同时兼顾“开工前把关”与“单对话灵活顺滑”？
+question: 提出需求后，Agent 怎样选择 Skill？我怎么知道它何时会开始改代码？
 pillars:
   - features
   - decisions
@@ -36,14 +36,16 @@ relations:
 
 # Skill 体系与工作流
 
-## Skill 是幕后能力分工，不是四道手工口令
+## 四个 Skill 各自负责什么
 
-用户日常开发不会每次先喊 Skill 名字或背目录路径。Lumine 把工程协作拆成四个职责正交的双语日常 Skill，由 Agent 根据对话内容和项目阶段自主读取：
+直接描述想完成的事和当前限制，Agent 会根据请求和项目进度选择相应的 Skill。
 
-- **`lumine-plan`**：承接对话框零散想法、一句话完整方案请求或项目内外已有初稿，按需用内置 `grilling` / `domain-modeling` 澄清，编写 `specs/` 规格与分阶段 `tasks/` 文件级蓝图。
-- **`lumine-design`**：涉及界面与交互取舍时，在 `design/` 产出离线多页 HTML 原型、[Open Artifacts](https://github.com/openartifactsai/open-artifacts) 设计工程（`design/open-artifacts/<名称>/`）或原位前端页面，确认后把结论与相对链接写回 `specs/`。
-- **`lumine-run`**：按已确认方案实施（未装 Open Artifacts 时无插件直读 `specs/` 与目录源文件接力）、执行 `./.lumine/cli verify` 与 `./.lumine/cli wiki lens`、更新 `validation/` 分层验收；只读排查绝不改代码。
-- **`lumine-knowledge`**：维护 100% 纯 Markdown 的 `docs/repowiki/`、将已交付功能升格写入 `features/`、运行质量审计，启停 **Lumine 阅读器** 或导出离线版。
+- **`lumine-plan`** 根据对话和指定的初稿整理需求，必要时用内置的 `grilling` 和 `domain-modeling` 澄清问题。规格放在 `specs/`，分阶段的实施任务放在 `tasks/`。
+- **`lumine-design`** 在需要确认界面或交互时制作原型。可以用离线 HTML、[Open Artifacts](https://open-artifacts.ai/zh/) 工程（`design/open-artifacts/<名称>/`）或项目已有组件。确认后将交互规则和原型链接写回规格。
+- **`lumine-run`** 按已确认的范围实施，运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki lens`，把结果记入 `validation/`。没有安装设计工具时，可以对照规格和共享设计文件继续开发。只要求排查时不改代码。
+- **`lumine-knowledge`** 维护 `docs/repowiki/` 下的 Markdown 文档，记录已交付的功能，核对文档与源码。也负责按要求启动、停止或离线导出 **Lumine 阅读器**。
+
+四个 Skill 共用项目里的两篇写作指南。编写说明、规格、任务或验收记录时参考 `.lumine/writing-guides/writing.md`。修改界面文字时参考 `ui-copy.md`，视觉风格、布局与交互由项目规范和用户选用的设计工具决定。
 
 ```mermaid
 flowchart LR
@@ -60,11 +62,11 @@ flowchart LR
   end
 ```
 
-## 自然意图路由与防误触发边界
+## Agent 如何识别请求
 
 [phase-router.ts#suggestHarnessPhases](source://skills/lumine-harness/src/harness/core/phase-router.ts#suggestHarnessPhases) 根据自然语言中英文表达给出阶段候选提示（例如“我想加个导出功能”“参考这份初稿聊聊”“先画两版原型”“方案没问题，开工吧”），但不替代人类跨阶段授权。
 
-对于阅读器与知识库路由，系统严格要求品牌命名空间（`Lumine 阅读器`、`卢米安阅读器`、`Lumine 项目阅读器`、`RepoWiki 阅读器`、`Lumine Reader`、`docs/repowiki`），绝不因“知识库”“知识卡片”等通用业务词误触发 `lumine-knowledge`。
+“知识库”可能指业务功能。如果要操作阅读器，请明确说“Lumine 阅读器”或“RepoWiki 阅读器”。
 
 ## 一条信息只维护一处正文
 
@@ -78,10 +80,10 @@ flowchart LR
 
 明确的小修、规则维护、问答与只读诊断可直接完成。需要落盘审阅的方案放在 `docs/plans/<方案名称>/`。建包时由 `lumine-plan` 登记在进行中总览，归档成功后由 `lumine-run` 更新两组目录。详见[方案总览与阅读顺序](../features/阅读器与规划闭环.md#plan-overviews)。
 
-## 弹性把关、内置 Grilling 与四层验收
+## 哪些步骤需要确认
 
-1. **三类需求输入与内置 Grilling 回写**：无论用户带着半成品业务规则直接聊、一句话要求先出完整草案，还是指向项目内外已有初稿（项目外本机绝对路径绝不写入仓库共享文档），存在关键歧义时 `lumine-plan` 均调用内置 `vendor/grilling` 与 `vendor/domain-modeling`，每轮回答原位写回 `specs/`；满足“难逆转、缺背景难懂、有真实备选”的长期决定沉淀至 `docs/repowiki/decisions/`。
-2. **弹性把关**：复杂、跨模块或高风险需求默认在 `specs/`（+ 按需 `design/`）和 `tasks/` 各经人类确认一次；若用户看完方案/原型后明确授权直接开工，且拆解 `tasks/` 无超预期范围或隐藏风险，Agent 补齐 `tasks/` 蓝图落盘后即可顺滑进入 `lumine-run`。
+1. 需求可以来自对话，也可以来自指定的附件或文件。先讨论会改变范围、成本或验收条件的问题。除非用户只想口头讨论，否则将确认的内容写回原规格。共享文档不记录项目外的本机绝对路径。影响长期、难以撤销、有真实备选且需要背景才能理解的决定，记在 `docs/repowiki/decisions/`。
+2. 复杂、跨模块或高风险需求通常分别审阅规格、必要的设计和任务。用户只要求拆任务时，列出任务后等待审阅。用户看完规格或原型并明确授权开工后，Agent 先补齐任务。没有发现新风险或范围变更时可以直接实施。
 3. **四层独立验收与先升格后归档**：`validation/README.md` 分别记录自动化（Automated）、运行/实机（Runtime）、知识同步（Knowledge）与人工验收（Human），不适用项标 `na`；`checkPlanPackages` 对未归档方案包擅自标 `human: approved` 报 `HUMAN_ACCEPTANCE_PREMATURE`。人类确认交付后，先将长期产品能力写入 `docs/repowiki/features/`，再运行 `./.lumine/cli plan archive <方案名称>` 归档。
 
 ```yaml lumine

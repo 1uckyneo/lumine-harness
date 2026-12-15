@@ -360,6 +360,7 @@ function sourceMap(locale: Locale, adapters: string[], bundleReader = false): Ma
     );
     return (
       !rel.startsWith("tests/") &&
+      !rel.startsWith("writing-guides/") &&
       !["project.json", "root.json", "managed.json"].includes(rel) &&
       !rel.startsWith("generated") &&
       (!rel.startsWith("adapters/") || rel === "adapters/hook-bootstrap.mjs" || adapters.includes(rel.split("/")[1]))
@@ -367,6 +368,11 @@ function sourceMap(locale: Locale, adapters: string[], bundleReader = false): Ma
   });
   if (bundleReader) {
     add(path.join(SKILL_ROOT, "assets/wiki-reader"), ".lumine/wiki-reader");
+  }
+  // Require both files in the selected language. A missing translation must fail the proposal.
+  const assets = path.join(SKILL_ROOT, locale === "en" ? "assets/locales/en" : "assets");
+  for (const file of ["writing.md", "ui-copy.md"]) {
+    map.set(`.lumine/writing-guides/${file}`, path.join(assets, "harness/writing-guides", file));
   }
   add(localized("skills", locale), ".agents/skills");
   // Upstream method modules have one canonical copy shared by both locales.
@@ -594,7 +600,7 @@ export function createProposal(
     schemaVersion: 2,
     kind: "lumine-root",
     projectId: oldMarker.projectId ?? randomUUID(),
-    distributionVersion: "3.9.1",
+    distributionVersion: "3.10.0",
     instructions: "AGENTS.md",
     skills: options.sourceSelfUse
       ? "skills/lumine-harness/assets/skills"

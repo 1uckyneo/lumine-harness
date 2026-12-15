@@ -1,15 +1,18 @@
 ---
 name: lumine-knowledge
-description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki/），执行变更透视（wiki lens）与质量审计（wiki audit），以及启停、重启、查看和离线导出 Lumine 阅读器（别名：卢米安阅读器 / Lumine 项目阅读器 / Lumine 项目知识阅读器 / RepoWiki 阅读器）。严禁因业务项目自身的泛化“知识库”“知识库阅读器”等词误触发。
+description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视（wiki lens）与质量审计（wiki audit）。按明确请求启动、停止、重启、查看或离线导出 Lumine 阅读器。业务产品的“知识库”等通用说法不触发阅读器操作。
 ---
 
 # lumine-knowledge：RepoWiki 与 Lumine 阅读器
 
-## 触发边界与防冲突规则（必读）
+编写或审阅 RepoWiki 文章、指南和技术报告时，读 `writing-guides/writing.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。
+
+## 何时操作阅读器
+
 
 - **启动 / 停止 / 重启 / 查看阅读器**：仅当用户显式指明 **`Lumine 阅读器`**、**`卢米安阅读器`**、**`Lumine 项目阅读器`**、**`Lumine 项目知识阅读器`**、**`RepoWiki 阅读器`** 或 **`Lumine Reader`** 时，调用受控生命周期命令 `./.lumine/cli wiki reader <start|stop|restart|status>`。
 - 用户说“**导出离线版 Lumine 阅读器**”或“**导出离线版 RepoWiki 阅读器**”（名称不区分大小写）时，直接运行 `./.lumine/cli wiki export --offline --out "<新目录>"`，无需启动服务。用户未指定位置时，在下载目录下用项目名命名文件夹，重名时追加序号。不要预建或覆盖目录。成功后核实并返回 `index.html` 链接，提醒用户双击打开，复制时保留整个文件夹。
-- **严禁误抢占业务词**：泛化的“知识库”“知识库阅读器”“打开知识库”“知识卡片”在教育、学习或内容类项目中极可能指代**业务产品自身的功能模块**；遇到此类无命名空间表述时，**不得**擅自启动或导出 Lumine 阅读器，应结合上下文判断或先向用户确认。
+- “知识库”“打开知识库”“知识卡片”等说法可能指业务产品自身的功能。先结合上下文判断，必要时向用户确认。仅凭这些词不能启动或导出 Lumine 阅读器。
 
 ## 目录结构与 `zh-CN` 命名规范
 
@@ -17,13 +20,13 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 - **`docs/repowiki/` 保持 100% 纯净 Markdown**（仅放 `.md`）：
   - `README.md`：项目总览、系统上下文图与阅读地图。
   - `features/`：已交付并升格的长期产品功能说明与业务规则。
-  - `architecture/`：活现状系统、工程与技术架构（模块边界、数据流、文件/任务管道、状态机及本模块内局部取舍），随功能落地持续新增或扩展。
+  - `architecture/`：说明当前系统如何运行，包括模块边界、数据流、处理流程、状态变化和模块内的取舍。实现有变化时同步更新。
   - `decisions/`：跨模块、长期约束、选型类或反直觉的全局决策依据（ADR）与已知限制，双向链接到对应 `architecture/` 文档，不在这里写架构机制（小型仓库允许将少量 ADR 就近放进对应 `architecture/` 页）。
   - `guides/`：开发上手、构建测试、排障手册与 AGENTS 授权工程规范（4 个分类子目录名固定使用小写英文）。
 - **正文文件名跟随项目语言**：当项目 `locale: zh-CN` 时，新建 `.md` 文件名默认使用简洁简体中文（如 `architecture/系统架构与模块边界.md`、`decisions/数据库选型.md`、`guides/本地开发指南.md`），仅保留 `README.md` 与必要技术专有名词。
 - **状态与配置外置**：所有文件与符号级指纹统一保存在 `.lumine/wiki.lock.json`，可选导航编排保存在 `.lumine/wiki-navigation.json`。
 
-## 高表现力写作与离线 Mermaid 图解
+## 写作与离线图解
 
 1. **极简 Frontmatter + 行内符号锚点**：每篇 `.md` 只保留 `id`、`title`、`summary`、`question`、`pillars` 等极简头信息，**严禁文末机器元数据块**；行内用 `[handleLogin](source://src/auth/login.ts#handleLogin)` 直达真实代码符号。
 2. **架构图与依赖表**按[建库与构图规范](references/建库与构图规范.md)编写。围绕读者的问题选择图或表。保留真实对象，区分声明、导入与实际调用。依赖密集时可只画一个模块的关系，链接到完整矩阵或表格。Mermaid 流程图优先直连或直角转弯，曲线更易追踪时可局部使用。
@@ -45,4 +48,4 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 ./.lumine/cli wiki export --out dist            # 导出供 HTTP 托管的静态站点
 ```
 
-详细维护与阅读器安全边界见 [维护同步与阅读器](references/maintenance.md)，采用交付验收见 [采用交付与分层验收](references/delivery.md)。
+接入或升级时，按[知识交付说明](references/delivery.md)将通用协作指南合入项目 RepoWiki。日常维护与阅读器安全边界见[维护同步与阅读器](references/maintenance.md)。

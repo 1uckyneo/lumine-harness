@@ -20,6 +20,24 @@ const enKnowledgeRefs=fs.readdirSync(path.join(root,'assets/locales/en/skills/lu
 assert.deepEqual(enKnowledgeRefs,['authoring-and-diagrams.md','delivery.md','maintenance.md','presentation.md'],'English lumine-knowledge references must stay consolidated to 4 orthogonal files');
 const retiredTerms=/\.harness[\/`]|lumine-harness-(?:draft|plan|run|generated|navigate|design|check)|docs\/drafts|docs\/generated|docs\/repo-wiki|docs\/specs|docs\/design-docs|wiki-state|coverage\.json|assets\/registry\.json|\.lumine\/tasks|cli spec|\bplan\.md\b|\btask\.md\b|四维|\b4D\b|lumine-wiki-metadata|wiki classify|wiki update|wiki storage|task doc-archive|WORK_STATUS:|三核工作台|三核可视化工作台|三核 HTML|3-core visual workbench|3-Core Visual Workbench|open-artifacts?:\/\/|Product Spec|Exec Plan|Open Artifact 画布|project\/canvas\.json|--single\b|轻量单文件方案|single-file plan/i;
 for(const name of names){for(const locale of ['zh-CN','en']){const base=locale==='en'?path.join(root,'assets/locales/en/skills',name):path.join(root,'assets/skills',name);const entry=path.join(base,locale==='en'?'SKILL.md.template':'SKILL.md');assert.ok(fs.existsSync(entry));const text=fs.readFileSync(entry,'utf8');assert.ok(text.includes('name: '+name));assert.match(text,/description:/);for(const f of files(base)){const body=fs.readFileSync(f,'utf8');if(f.includes('/vendor/')){if(f.endsWith('.md'))assert.doesNotMatch(body,/Product Spec|Exec Plan/i,'Retired terminology in '+f);continue;}assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+f);assert.doesNotMatch(body,/\/(?:Users|home)\/[^/\s]+\//,'Private path in '+f);}}}
+for (const en of [false, true]) {
+  const assets = path.join(root, en ? 'assets/locales/en' : 'assets');
+  const refs = path.join(root, en ? 'references/en' : 'references');
+  const dir = path.join(assets, 'harness/writing-guides');
+  const guides = ['ui-copy.md', 'writing.md'];
+  assert.deepEqual(files(dir).map(f => path.relative(dir, f)).sort(), guides);
+  for (const guide of [...guides.map(f => path.join(dir, f)), path.join(refs, 'collaboration-guide.md')]) {
+    const body = fs.readFileSync(guide, 'utf8');
+    assert.match(body, /^# .+/);
+    assert.doesNotMatch(body, /\/(?:Users|home)\/[^/\s]+\//, 'Private path in ' + guide);
+  }
+  assert.ok(fs.readFileSync(path.join(refs, 'adoption.md'), 'utf8').includes('](collaboration-guide.md)'));
+  for (const skill of names) {
+    const text = fs.readFileSync(path.join(assets, 'skills', skill, en ? 'SKILL.md.template' : 'SKILL.md'), 'utf8');
+    const expected = skill === 'lumine-run' ? guides : [skill === 'lumine-design' ? 'ui-copy.md' : 'writing.md'];
+    for (const file of expected) assert.ok(text.includes('writing-guides/' + file), skill + ': missing link to ' + file);
+  }
+}
 const sessionCtx=fs.readFileSync(path.join(root,'src/harness/core/session-context.ts'),'utf8');
 assert.doesNotMatch(sessionCtx,/三核|3-core/i,'Stale 3-core term in session-context.ts');
 for(const f of files(path.join(root,'src/browser')).filter(f=>/\.(?:tsx?|html)$/.test(f))){const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,/ · /,'Mechanical middle-dot separator in browser UI: '+path.relative(root,f));}

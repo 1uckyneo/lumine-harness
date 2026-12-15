@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.10.0 - 2026-12-15
+
+- Start with installation in either README. Follow a single example in the new bilingual collaboration guide from a first idea through spec revisions, prototype review, task planning and acceptance.
+- During setup, the agent adds the guide to the project Wiki. During upgrades, it reviews existing pages and keeps project-specific instructions in the relevant articles. The installer preserves the Wiki.
+- Install two writing guides in the project language under `.lumine/writing-guides/`. The four daily Skills use them for documentation and interface text. No additional Skill or design tool is required.
+
 ## 3.9.1 - 2026-12-15
 
 - Rename the reader view to **Project Plans**. Both Active and Archived open **Overview**. Each plan card shows just the title and status. Opening a plan hides the list and gives the details the full row. **Back to overview** returns to the same group.

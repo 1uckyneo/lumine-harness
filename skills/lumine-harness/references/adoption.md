@@ -18,7 +18,7 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 
 更新全局 Skill 后，已有项目仍需单独升级。使用 `upgrade --plan <target-root> --locale zh-CN --output <proposal.json>` 生成提案，核对并确认后再用 `upgrade --apply --proposal <proposal.json>` 应用。路径含空格时加引号，执行前替换命令中的占位符。
 
-团队如使用 [Open Artifacts](https://github.com/openartifactsai/open-artifacts) 共享设计，推荐按方案包放入 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`（如需单独指定历史父目录，可传 `--open-artifact-dir <目录>`；升级省略此项时保留项目已有 `.lumine/project.json` 设置）。Lumine 对 Open Artifacts 零强依赖且不维护宿主兼容表：若用户在改造中询问本机是否兼容 Open Artifacts，请由当前 Agent 自行查阅 `https://github.com/openartifactsai/open-artifacts` 最新文档并告知，绝不自动安装。
+[Open Artifacts](https://open-artifacts.ai/zh/) 可选。团队共享设计时，建议将文件放到 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`。可用 `--open-artifact-dir <目录>` 指定已有的父目录，升级时省略该参数会保留原设置。用户询问兼容性时，查阅官网最新说明，核对当前宿主。未经授权不安装外部插件。
 
 <!-- LH-ADOPT-03 -->
 提案列出精确写入、保留、冲突、备份、语言、来源版本和宿主限制，同时根据 `inspect` 输出向用户提议三项可选增强（均需用户确认后落地）：
@@ -37,7 +37,9 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 - 项目有 `docs/references/` 时，由 Agent 维护其中的 `README.md`，说明现有参考资料的用途和访问边界，从项目资料导航链接过去。没有可列出的资料时，不创建空目录或占位页。
 
 <!-- LH-ADOPT-04 -->
-采用 [项目合同](harness-contract.md)，安装选定语言的四个日常 Skill、模板及 `.lumine/`，合并项目有效约束。按 [阶段交接指导](../assets/skills/lumine-plan/references/stage-handoff.md) 核对安装或升级后的根规则与日常 Skills：用户自然对话推进、Agent 自主路由 Skill、跨阶段弹性把关、阶段内自主推进。业务根规则保持宿主中立，所选 Adapter 的实际配置单独维护。安装后由当前 Agent 接续 `lumine-knowledge` 的 [建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)：先运行 `./.lumine/cli wiki blueprint --json`，按真实架构与业务能力规划 100% 纯 Markdown 的 `docs/repowiki/`（`zh-CN` 项目正文文件名默认简体中文，4 个分类子目录固定小写英文），默认深入覆盖主要模块并交付贴合本项目的自然对话协作指南（禁止教用户背诵内部目录口令，**且必须在项目的 `Lumine 协作指南` 中同时收录「方案包阶段状态 7 项」与「分层验收状态 6 项」两张速查表**）。升级仅处理本次受影响的规则、指南、模块和缺口，保留已有知识与人工修改，不重刷全库。
+按[项目合同](harness-contract.md)安装所选语言的四个日常 Skill、写作指南、模板及运行文件。对照[阶段交接指导](../assets/skills/lumine-plan/references/stage-handoff.md)核对已有规则，保留有效约束和历史证据。根规则保持宿主中立，单独维护所选 Adapter 的配置。
+
+接入后由 Agent 使用 `lumine-knowledge`，运行 `./.lumine/cli wiki blueprint --json`，按[建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)记录项目已有的模块和决定。按[交付说明](../assets/skills/lumine-knowledge/references/delivery.md)把[《Lumine 协作指南》](collaboration-guide.md)完整正文放进项目 RepoWiki。安装器保留已有知识，升级时由 Agent 核对受影响的内容，保留文档 ID 和链接。先将项目特有的有效补充合并到相应文章，再更新通用正文。遇到无法确定去向的人工修改，保留原稿并说明。
 
 <!-- LH-ADOPT-05 -->
 完成后按 [检查与证据](runtime-checks.md) 运行 `./.lumine/cli verify`、`./.lumine/cli wiki audit` 与 `./.lumine/cli adapter check current` 验证分发、根解析和实际宿主状态，并从根 `AGENTS.md` 出发做冷启动验证：核对代表性任务能否准确路由到适用工程规范和四个日常 Skill（及可选 `dev-servers`），确认 **Lumine 阅读器**（`./.lumine/cli wiki reader start`）导航、离线 Mermaid 图解与源码抽屉正常。分别报告安装完成、自动化检查、运行/实机验证、知识覆盖、未验证项与下一步；迁移 `complete` 不表示内容齐备或人类验收完成。需要并行时读 [协作](worker-coordination.md)。

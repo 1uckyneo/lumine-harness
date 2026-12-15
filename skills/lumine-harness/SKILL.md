@@ -16,9 +16,9 @@ Use explicit user choice first, then existing project locale. For a new conversa
 - **English:** read [Adoption and upgrades](references/en/adoption.md).
 - **简体中文：**读取[采用与升级](references/adoption.md)。
 
-For a new project, adoption, or upgrade, Lumine has **zero hard dependency** on [Open Artifacts](https://github.com/openartifactsai/open-artifacts) and does not maintain a static host compatibility table. Shared Open Artifacts folders live under `docs/plans/<plan-name>/design/open-artifacts/<name>/` (legacy `--open-artifact-dir` remains preserved on upgrades); teammates without Open Artifacts continue seamlessly via `specs/` and direct file reads. If a user explicitly asks to enable Open Artifacts during adoption, inspect the official repository's latest docs (`https://github.com/openartifactsai/open-artifacts`) for the current host and never auto-install external plugins.
+During setup and upgrades, follow the [English guide](references/en/collaboration-guide.md) delivery instructions in the adoption reference. Preserve existing project rules and local edits. [Open Artifacts](https://open-artifacts.ai/) is optional. Check the official host documentation if asked, and obtain permission before installing plugins.
 
-新建项目、接入或升级已有仓库时，Lumine 对 [Open Artifacts](https://github.com/openartifactsai/open-artifacts) **零强依赖**，也不内置维护第三方宿主兼容表。团队共享的 Open Artifacts 产物约定放在 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`（升级继续保留已有 `--open-artifact-dir`）；未安装 Open Artifacts 的成员可通过 `specs/` 与目录文件直读正常接力。若用户在改造时询问启用方式，由当前 Agent 查阅官方仓库最新文档核对自身宿主兼容情况，绝不静默安装外部插件。
+接入和升级时，按采用说明将[《Lumine 协作指南》](references/collaboration-guide.md)提供给项目，保留现有约定和人工补充。[Open Artifacts](https://open-artifacts.ai/zh/) 可选。用户询问兼容性时查阅官网，未经许可不安装插件。
 
 Read only the language-specific references needed for the task. Inspect the actual target; do not copy an unrelated project's workflow. For installation and maintenance, reuse authorization for the same concrete scope; it does not bypass the product-stage confirmations installed in the project. Preserve project edits and constraints. Creating a proposal is not authorization to change external systems or publish.
 
@@ -28,9 +28,9 @@ Everyday project work uses the installed `lumine-plan`, `lumine-run`, `lumine-kn
 
 日常工作使用项目内四个 Skill：`lumine-plan`、`lumine-run`、`lumine-knowledge`、`lumine-design`。检查由 Runtime 提供；当 `inspect` 检测到项目包含前端、后端或 Worker 等本地开发服务时，可向用户提议按[服务启停扩展配方](references/dev-servers-recipe.md)生成项目专属 `.agents/skills/dev-servers/` Skill。本入口只负责初始化与维护。
 
-Install the [stage handoff guidance](assets/skills/lumine-plan/references/stage-handoff.md): users talk naturally in one continuous conversation (sharing rough rules, brief feature requests, or internal/external draft files without naming Skills or folders), while the Agent selects matching Skills autonomously and applies flexible stage handoff over `docs/plans/<plan-name>/` (`specs/`, optional `design/` written back into `specs/`, phased `tasks/` blueprints, and `validation/`), then Run & Verify (promoting lasting capabilities into `docs/repowiki/features/` before archiving). Verification during or after Run needs no separate confirmation. Adoption and upgrades must reconcile conflicting active project guidance while preserving valid project constraints and historical evidence.
+Follow the [stage handoff guidance](assets/locales/en/skills/lumine-plan/references/stage-handoff.md). Confirm scope and acceptance criteria before implementation. Record approved design decisions in specs and plan tasks before coding. Run verification within the approved scope. After human acceptance, update the Wiki before archiving.
 
-安装[阶段交接指导](assets/skills/lumine-plan/references/stage-handoff.md)：用户全程用自然语言对话（在对话框聊零散规则、一句话要完整方案或给出项目内外初稿路径，无需点名 Skill 或目录），由 Agent 自主按阶段选择 Skill 并执行弹性把关：复杂改动在 `docs/plans/<方案名称>/` 分步确认 `specs/`、按需 `design/` 与 `tasks/`，方案确认后用户直说开工且拆解无超预期风险时补齐 `tasks/` 顺滑进入 Run 与验收（交付后将长期产品功能升格进 `docs/repowiki/features/` 再归档）。Run 中或之后的验证不另设确认。采用或升级时对齐项目活跃指引中的冲突规则，保留有效项目约束和历史证据。
+按[阶段交接指导](assets/skills/lumine-plan/references/stage-handoff.md)推进。开发前让用户核对范围和验收条件，将确认的设计写回规格，拆好任务再开工。已授权范围内的验证无需另行确认。用户验收后先更新项目知识，再归档方案。
 
 Use `docs/README.md` for project navigation. On upgrade, reconcile unique content and links from older `index.md` files without overwriting originals. Check the active plan overview and fill in the archive overview if plans have already been archived. See [directory guidance](assets/locales/en/skills/lumine-plan/references/spec-and-tasks.md).
 

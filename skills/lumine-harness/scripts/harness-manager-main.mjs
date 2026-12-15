@@ -300,7 +300,7 @@ function sourceMap(locale, adapters, bundleReader = false) {
 	};
 	add(path.join(SKILL_ROOT, "assets/harness"), ".lumine", (f) => {
 		const rel = slash(path.relative(path.join(SKILL_ROOT, "assets/harness"), f));
-		return !rel.startsWith("tests/") && ![
+		return !rel.startsWith("tests/") && !rel.startsWith("writing-guides/") && ![
 			"project.json",
 			"root.json",
 			"managed.json"
@@ -308,6 +308,10 @@ function sourceMap(locale, adapters, bundleReader = false) {
 	});
 	if (bundleReader) {
 		add(path.join(SKILL_ROOT, "assets/wiki-reader"), ".lumine/wiki-reader");
+	}
+	const assets = path.join(SKILL_ROOT, locale === "en" ? "assets/locales/en" : "assets");
+	for (const file of ["writing.md", "ui-copy.md"]) {
+		map.set(`.lumine/writing-guides/${file}`, path.join(assets, "harness/writing-guides", file));
 	}
 	add(localized("skills", locale), ".agents/skills");
 	add(path.join(SKILL_ROOT, "assets/skills/lumine-plan/vendor"), ".agents/skills/lumine-plan/vendor");
@@ -454,7 +458,7 @@ function createProposal(input, options = {}) {
 		schemaVersion: 2,
 		kind: "lumine-root",
 		projectId: oldMarker.projectId ?? randomUUID(),
-		distributionVersion: "3.9.1",
+		distributionVersion: "3.10.0",
 		instructions: "AGENTS.md",
 		skills: options.sourceSelfUse ? "skills/lumine-harness/assets/skills" : ".agents/skills",
 		...options.sourceSelfUse ? { runtime: "skills/lumine-harness/assets/harness" } : {},

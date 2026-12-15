@@ -2,6 +2,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync } from "node:fs";
+import { canonicalSkillsRoot, projectRuntimeRoot, resolveHarnessRoot } from "../core/root-resolver.ts";
 import { resolveSkillPackageRoot } from "../core/runtime-layout.ts";
 import assert from "node:assert/strict";
 import {
@@ -40,6 +41,63 @@ function fixture() {
     clean: () => rmSync(root, { recursive: true, force: true }),
   };
 }
+function checkWritingGuides(root: string, locale: "zh-CN" | "en") {
+  const source = path.join(resolveSkillPackageRoot(import.meta.url)!, locale === "en" ? "assets/locales/en" : "assets");
+  for (const cwd of [root, path.join(root, "docs/plans")]) {
+    const resolved = resolveHarnessRoot({ cwd });
+    assert.equal(resolved, root);
+    for (const file of ["writing.md", "ui-copy.md"]) {
+      const guide = path.join(projectRuntimeRoot(resolved!), "writing-guides", file);
+      assert.deepEqual(readFileSync(guide), readFileSync(path.join(source, "harness/writing-guides", file)));
+    }
+    for (const name of ["plan", "run", "design", "knowledge"]) {
+      const entry = readFileSync(path.join(canonicalSkillsRoot(resolved!), "lumine-" + name, "SKILL.md"), "utf8");
+      assert.ok(entry.includes("writing-guides/"), name);
+      assert.ok(entry.includes("runtime"), name);
+    }
+  }
+}
+
+test("3.9.1 upgrade installs localized writing guidance and protects edited guides and Wiki content", () => {
+  for (const locale of ["zh-CN", "en"] as const) {
+    const f = fixture();
+    try {
+      applyProposal(f.save(createProposal(f.root, { locale })));
+      const runtime = path.join(f.root, ".lumine");
+      const markerFile = path.join(runtime, "root.json");
+      const managedFile = path.join(runtime, "managed.json");
+      const managed = JSON.parse(readFileSync(managedFile, "utf8"));
+      const marker = JSON.parse(readFileSync(markerFile, "utf8"));
+      marker.distributionVersion = "3.9.1";
+      writeFileSync(markerFile, JSON.stringify(marker));
+      managed.files[".lumine/root.json"].hash = createHash("sha256").update(readFileSync(markerFile)).digest("hex");
+      rmSync(path.join(runtime, "writing-guides"), { recursive: true });
+      for (const rel of Object.keys(managed.files)) {
+        if (rel.startsWith(".lumine/writing-guides/")) delete managed.files[rel];
+      }
+      writeFileSync(managedFile, JSON.stringify(managed));
+      const wiki = path.join(f.root, "docs/repowiki/guides");
+      mkdirSync(wiki, { recursive: true });
+      const page = path.join(wiki, "guide.md");
+      writeFileSync(page, "Team notes");
+      const upgrade = createProposal(f.root, { mode: "upgrade" });
+      assert.equal(upgrade.locale, locale);
+      applyProposal(f.save(upgrade));
+      checkWritingGuides(f.root, locale);
+      assert.equal(readFileSync(page, "utf8"), "Team notes");
+      const rel = ".lumine/writing-guides/ui-copy.md";
+      const guide = path.join(f.root, rel);
+      const installed = JSON.parse(readFileSync(managedFile, "utf8"));
+      assert.equal(installed.files[rel].hash, createHash("sha256").update(readFileSync(guide)).digest("hex"));
+      writeFileSync(guide, "Local wording");
+      const conflict = createProposal(f.root, { mode: "upgrade" });
+      assert.ok(conflict.operations.some(o => o.path === rel && o.action === "conflict"));
+      assert.throws(() => applyProposal(f.save(conflict)), /conflicts/);
+      assert.equal(readFileSync(guide, "utf8"), "Local wording");
+    } finally { f.clean(); }
+  }
+});
+
 test("locale is pinned before proposal content; clean installation has four new Skills", () => {
   for (const locale of ["zh-CN", "en"] as const) {
     const f = fixture();
@@ -51,6 +109,7 @@ test("locale is pinned before proposal content; clean installation has four new 
         readFileSync(path.join(f.root, ".lumine/project.json"), "utf8"),
       );
       assert.equal(cfg.locale, locale);
+      checkWritingGuides(f.root, locale);
       assert.equal(cfg.design.openArtifactDir, "docs/plans");
       const marker = JSON.parse(readFileSync(path.join(f.root, ".lumine/root.json"), "utf8"));
       const distribution = JSON.parse(readFileSync(path.join(resolveSkillPackageRoot(import.meta.url)!, "assets/harness/root.json"), "utf8"));

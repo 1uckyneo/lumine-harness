@@ -1,11 +1,11 @@
 ---
 id: lumine-project-overview
 title: Lumine Harness
-summary: 面向人和编程 Agent 的项目级工程协作框架：日常用自然语言推进功能，由 Agent 自主按阶段选 Skill 并沉淀纯 Markdown 知识与开工方案包，配合离线 Lumine 阅读器随时查证。
+summary: 从这里查找 Lumine 的使用指南、接入步骤、架构说明和源码维护约定。
 type: overview
 status: current
 locale: zh-CN
-question: Lumine Harness 解决什么问题？改造后的项目日常怎么用，以及本仓的架构资料从哪篇开始看？
+question: 第一次使用 Lumine 从哪里开始？维护这个仓库时要看哪些资料？
 pillars:
   - overview
 aliases:
@@ -28,7 +28,7 @@ relations:
 
 # Lumine Harness
 
-AI 编码越来越快，但开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀——Lumine Harness 把**项目现状知识（`docs/repowiki/`）**、**开工前方案与原型（`docs/plans/`）**以及**客观验证闭环（`./.lumine/cli verify`）**留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（本地也称 **Lumine 阅读器**）。
+在这个仓库里，`docs/repowiki/` 记录 Lumine 现在的工作方式，`docs/plans/` 保存每次改动的方案、任务和验收记录。你可以直接读 Markdown，也可以打开 **Lumine 阅读器** 对照文档和源码。
 
 ```yaml lumine
 version: 1
@@ -58,15 +58,15 @@ items:
 ```
 
 <a id="capabilities"></a>
-## 第一次来，按你的目标直接进入
+## 从这里开始
 
-- **我想知道项目改造完之后，平时在 Agent 里怎么用**：先读 [Lumine 协作开发指南](guides/Lumine协作开发指南.md)（3 种真实提需求起手式、单对话顺滑推进、弹性把关与小修/排查），再看 [常用表达与 Lumine 阅读器](guides/常用指令与阅读器.md)。
-- **我准备把 Lumine 接入自己的业务项目（或升级已有项目）**：直接看 [接入升级与迁移机制](architecture/接入升级与迁移机制.md#first-adoption)，照着第一句话先生成迁移提案，确认后再落地。
+- 第一次和 Agent 一起做功能，先读 [Lumine 协作指南](guides/Lumine协作开发指南.md)。想启动阅读器、查版本或导出离线版，见[常用指令与阅读器](guides/常用指令与阅读器.md)。
+- 要接入新项目或升级已有项目，先看[接入升级与迁移机制](architecture/接入升级与迁移机制.md#first-adoption)，确认迁移提案后再修改文件。
 - **我想了解产品全貌与阅读器体验**：看 [阅读器与规划闭环](features/阅读器与规划闭环.md)。
 - **我要维护 Lumine Harness 源码仓库**：必读 [仓库协作约定](../../AGENTS.md) 与 [架构演进与反膨胀宪章](guides/架构演进与反膨胀宪章.md)，再深入 [构建分发与多仓架构](architecture/构建分发与多仓架构.md)。
 
 <a id="workflow-knowledge"></a>
-## 一项功能怎样从想法沉淀为长期知识
+## 从讨论需求到更新项目知识
 
 ```mermaid
 flowchart LR

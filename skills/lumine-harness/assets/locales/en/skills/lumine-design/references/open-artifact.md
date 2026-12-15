@@ -1,19 +1,17 @@
-# Open Artifacts Collaboration Boundaries
+# Sharing Open Artifacts designs
 
-This reference defines only shared directory placement, Git hygiene, and plugin-free handoff rules. The canonical upstream repository is [https://github.com/openartifactsai/open-artifacts](https://github.com/openartifactsai/open-artifacts).
+See the [Open Artifacts website](https://open-artifacts.ai/) for product documentation. Teammates can implement an approved design from the spec and shared files even without the tool.
 
-## 1. Shared Directory & Git Hygiene
+## Files to share
 
-- Store team-shared Open Artifacts projects under `docs/plans/<plan-name>/design/open-artifacts/<name>/` (existing `design/<dir>/` folders and `.lumine/project.json` `design.openArtifactDir` settings remain compatible).
-- **Commit shared sources only—never machine-local state**: keep `**/.artifact.json`, `**/_agent/`, and local registration/sharing/server state ignored by Git.
-- After design sign-off, record finalized interaction rules, states, and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`. Optionally export a standalone `.html` or `.png` into `design/` via Open Artifacts' own export panel when teammates without the plugin need direct visual preview in **Lumine Reader**.
+- Keep shared projects under `docs/plans/<plan-name>/design/open-artifacts/<name>/`. Existing `design/<dir>/` folders and `design.openArtifactDir` in `.lumine/project.json` remain supported.
+- Share design sources and exports the team needs. Ignore `**/.artifact.json`, `**/_agent/` and private registration, sharing and server state in `.gitignore`.
+- After review, record confirmed interactions, states and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`. For a direct visual preview, use Open Artifacts to export a standalone `.html` or `.png` into `design/`.
 
-## 2. Authority When Open Artifacts Is Installed
+## Continue in the available environment
 
-- Follow the locally installed Open Artifacts `SKILL.md` and live tool `instructions` as the sole authority for creating, adopting, editing, validating, and exporting artifacts.
-- Lumine intentionally omits Open Artifacts protocol parameters and version-specific JSON/file schemas so newer Open Artifacts releases are never constrained by stale documentation.
+For creation, handoff, editing, validation and export, follow the installed Open Artifacts `SKILL.md` and current tool `instructions`. Avoid duplicating third-party protocols or version-specific JSON schemas in Lumine.
 
-## 3. Plugin-Free Handoff & Host Compatibility Lookup
+Without the tool, read `specs/<module-spec>.md` and inspect available text, markup, styles and exports in `design/open-artifacts/<name>/`. Implement the approved spec without assuming filenames or formats or requiring installation.
 
-- **Read-only implementation requires no plugin**: start from the confirmed contract in `specs/<module-spec>.md`, then list and read the actual readable text, markup, style, or exported files inside `design/open-artifacts/<name>/` without assuming legacy filenames or schema versions.
-- **When live authoring/editing is requested without Open Artifacts installed**: preserve existing files, report what can be read directly, and check `https://github.com/openartifactsai/open-artifacts` latest docs for the current host's plugin or standalone Skill support. Never auto-install external plugins or record one teammate's local tool availability in shared config or RepoWiki.
+If the user explicitly requests creation or live editing and the tool is missing, preserve existing files and explain what you can read. Check current plugin or standalone Skill support for that host on the official site. Never install automatically or record personal tool availability in team configuration or RepoWiki.
