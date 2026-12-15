@@ -13,6 +13,7 @@ description: Author and maintain an expressive pure-Markdown RepoWiki (docs/repo
 
 ## Pure Markdown Directory Layout
 
+- Link to the RepoWiki and plan overviews from `docs/README.md`. Only if `docs/references/` exists, maintain and link its `README.md` with sources, purpose and access limits. Read references as needed and preserve existing access boundaries.
 - Keep `docs/repowiki/` **100% pure `.md` files**:
   - `README.md`: project overview, system context diagram, and reading map.
   - `features/`: lasting product capabilities and business rules promoted from completed plan packages.

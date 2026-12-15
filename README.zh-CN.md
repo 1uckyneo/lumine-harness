@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v3.8.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v3.9.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。无论你使用 Codex、Antigravity、Trae、Qoder、OpenCode 还是 DeepSeek Harness，它都会把 100% 纯 Markdown 的 RepoWiki 项目现状、开工前方案与原型、分阶段任务蓝图和客观验证门禁留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（内置项目知识、方案与计划、代码变更透视三视图，本地也称 Lumine 阅读器）。
 
@@ -44,10 +44,12 @@ Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，
 
 ## 产物落在哪里与四个 Skill 分工
 
-所有面向人的协作产物只收口到两个清晰目录，四个日常 Skill 由 Agent 在幕后按阶段自主调用：
+从 `docs/README.md` 进入项目知识、方案与共享参考资料。Agent 会按任务选择日常 Skill。
 
 ```text
 docs/
+├── README.md                              # 文档总入口
+├── references/                            # 可选，有此目录时用 README.md 说明来源、用途与访问限制
 ├── repowiki/                              # 100% 纯 Markdown 长期活文档（项目现状真源）
 │   ├── README.md                          # 系统全景、架构总图与阅读入口
 │   ├── features/                          # 已交付并升格的产品功能说明与业务规则
@@ -55,12 +57,13 @@ docs/
 │   ├── decisions/                         # 关键技术选型与架构决策（ADR）
 │   └── guides/                            # 开发、协作、运维与规范指南（zh-CN 默认中文文件名）
 └── plans/                                 # 开工前统一四目录方案包（明确小修与纯问答直接处理不建方案包）
-    ├── <方案名称>/                         # 统一四目录方案包（单功能与多模块同构，扩展零重构）
-    │   ├── specs/                         # README.md 薄总览 + <模块规格名>.md 规则、选型与 AC
-    │   ├── design/                        # [涉及界面可选] 离线 HTML 原型或 design/open-artifacts/<名称>/
-    │   ├── tasks/                         # README.md 批次索引 + <任务名>.md 分阶段文件级蓝图
-    │   └── validation/                    # [按需] README.md 分层验收 + 实机截图/日志证据
-    └── archive/                           # 已交付并升格进 repowiki/features/ 后的历史归档
+    ├── README.md                          # 进行中方案总览
+    ├── <方案名称>/                         # 每个方案按相同结构组织
+    │   ├── specs/                         # README.md 规格总览 + 各模块规格
+    │   ├── design/                        # 首份设计交付时添加 README.md，链接原型、设计工程或原位页面
+    │   ├── tasks/                         # README.md 链接任务文档，复选框只写在具体任务中
+    │   └── validation/                    # README.md 分层验收 + 专项报告、截图或日志
+    └── archive/                           # 首次归档成功后添加 README.md，保留历史方案
 ```
 
 | 阶段 / 场景 | Agent 自动选用的 Skill | 负责内容与落盘位置 |
@@ -84,7 +87,8 @@ docs/
 
 - **项目知识（RepoWiki）**使用纯 Markdown，支持通过 `source://path#symbol` 打开源码抽屉，符号指纹统一保存在 `.lumine/wiki.lock.json`。离线 **Mermaid** 流程图优先使用直线和直角折线，分组标题上下留白。如果分支或回路用曲线更清楚，也可以单独调整。在放大弹窗中可逐步高亮节点。运行 `wiki audit` 检查知识库质量。
   - 新文档用 `yaml lumine` 编写代码地图、决策卡等结构化视图，用 `html lumine` 嵌入默认展开的交互画布。普通 `yaml` 和 `html` 只展示源码。已有文档里的 `lumine-view` 和 `lumine-html` 仍能正常显示。
-- **方案与计划（Plans & Tasks）**：切换阅读 `specs/`、`tasks/`（自动汇总多文件进度）与 `validation/`，原生渲染 5 色 GFM Alerts 与 `[NEW]/[MODIFY]/[DELETE]` 文件徽章；点 `../design/...` 链接一键跳入铺满宽度的互动设计舞台（查看源码、新标签页打开、全屏与「← 返回」）；「分层验收」页实时展示最近一次 `cli verify` 回执与实机截图画廊。
+- **方案与计划（Plans & Tasks）**。从「进行中」或「已归档」先看本组总览，打开具体方案链接可直达详情，再点「返回总览」回到原组。规格、设计预览、任务和分层验收各自优先显示总览。原型可全屏查看并返回，任务页汇总进度，验收页显示验证回执和实机截图。
+  - 在两组总览的 `## 方案目录` 及方案内的 `## 规格目录`、`## 设计目录`、`## 任务目录`、`## 验收目录` 下，用列表或表格中的相对链接排列阅读顺序。正文可自由编写，未列出的内容仍可打开。`./.lumine/cli plan check` 会提示重复、失效或跨目录的排序链接，仅有这些提示时检查仍通过。
 - **变更透视（Change Lens）**：查看「未提交改动 / 上次拉取（`ORIG_HEAD..HEAD`）/ 最近 1 或 5 个 Commit」动了哪些导出符号、波及哪几篇 RepoWiki，告别 AI 黑盒改代码。阅读器静态资源默认由 Skill 包外置共享，不增加业务仓库体积。
 
 ## 开始使用
@@ -128,6 +132,8 @@ npx skills update lumine-harness -g -y
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
 
+**升级到 v3.9.0 时请注意**，`docs/` 下各目录只认 `README.md` 作为入口。阅读器忽略 `index.md`，其中的任务和验收记录也不参与统计。请让 Agent 逐个项目核对新旧文件，将独有内容归入相应的 README，修复链接并补齐已有方案的总览。保留原件和站点首页，确认迁移提案后再应用。若阅读器正在运行，执行 `./.lumine/cli wiki reader restart` 并刷新页面。
+
 从 v3.8.0 起，在项目根目录运行 `./.lumine/cli version` 可查看项目和全局 Skill 各自的版本。加上 `--json` 可供脚本读取。命令只读取本机文件，不查询远端。全局更新只安装工具，项目仍需单独升级。旧项目升级前没有此命令，可查看 `.lumine/root.json` 的 `distributionVersion`。
 
-Lumine 中文写作“[卢米安](https://www.zhihu.com/people/thrulife2gether)”。[浏览本仓 RepoWiki](docs/repowiki/README.md) | [维护者约定](AGENTS.md) | [项目资料导航](docs/index.md) | [反膨胀设计宪章](docs/repowiki/guides/架构演进与反膨胀宪章.md) | [MIT 许可证](LICENSE)
+Lumine 中文写作“[卢米安](https://www.zhihu.com/people/thrulife2gether)”。[浏览本仓 RepoWiki](docs/repowiki/README.md) | [维护者约定](AGENTS.md) | [项目资料导航](docs/README.md) | [反膨胀设计宪章](docs/repowiki/guides/架构演进与反膨胀宪章.md) | [MIT 许可证](LICENSE)

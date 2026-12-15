@@ -21,12 +21,12 @@ async function offlineReference(from: string, target: string): Promise<Reference
   const path = decode(url.pathname.slice(1)), fragment = decode(url.hash.slice(1));
   const wiki = documents.find((doc) => doc.path === path);
   if (wiki) return { kind: 'document', id: wiki.id, path, fragment };
-  const { plans } = await fetchPlansData();
-  for (const plan of plans) {
-    const entry = [...plan.specDocs, ...plan.taskDocs, ...plan.validationDocs].find((doc) => doc.path === path);
-    if (entry) return { kind: 'markdown', path, title: entry.title, markdown: entry.markdown, referenceFrom: path, fragment,
-      sections: parseSections(entry.markdown.replace(markdownFrontmatter, '')) };
-  }
+  const { plans, groups } = await fetchPlansData();
+  const plan = plans.find((item) => path.startsWith(item.rootPath + '/'));
+  const entry = [groups?.active, groups?.archived, plan?.designOverview,
+    ...plan?.specDocs ?? [], ...plan?.taskDocs ?? [], ...plan?.validationDocs ?? []].find((doc) => doc?.path === path);
+  if (entry) return { kind: 'markdown', path, title: entry.title, markdown: entry.markdown, referenceFrom: path, fragment,
+    sections: parseSections(entry.markdown.replace(markdownFrontmatter, '')) };
   for (const doc of documents) {
     const source = doc.sources.find((s) => s.path === path);
     if (source) return { kind: 'source', documentId: doc.id, sourceId: source.id, path };

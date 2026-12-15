@@ -1,5 +1,5 @@
 import type { BlueprintPillarEntry, BlueprintStackEntry, ChangeLensReport, CoverageMap, Diagram, KnowledgeCard, KnowledgeDocument, KnowledgeMap, Locale, Section, SourceRef, WikiAuditSummary } from '../harness/wiki/types.ts';
-import type { LatestVerifySummary, PlanDesignBoard, PlanPackage } from '../harness/core/plans-manager.ts';
+import type { LatestVerifySummary, PlanDesignBoard, PlanDocEntry, PlanPackage } from '../harness/core/plans-manager.ts';
 
 export type CatalogDocument = Omit<KnowledgeDocument, 'markdown' | 'body' | 'diagrams' | 'sections'> & {
   diagrams: Omit<Diagram, 'code'>[];
@@ -20,7 +20,15 @@ export type EvidencePanel = { kind: 'source'; documentId: string; sourceId: stri
   | { kind: 'direct-source'; repoId: string; path: string; symbol?: string; focusStartLine?: number; focusEndLine?: number }
   | { kind: 'reference'; from: string; target: string };
 
-export type PlansPayload = { plans: PlanPackage[]; latestVerify: LatestVerifySummary | null };
+export type PlanGroup = 'active' | 'archived';
+export type PlansPayload = { plans: PlanPackage[]; groups?: Partial<Record<PlanGroup, PlanDocEntry>>; latestVerify: LatestVerifySummary | null };
+
+export function plansRoute(group?: PlanGroup, slug?: string): string {
+  const params = new URLSearchParams({ view: 'plans' });
+  if (group) params.set('group', group);
+  if (slug) params.set('plan', slug);
+  return '?' + params;
+}
 
 export function isStaticMode(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dataset.lumineMode === 'static';
@@ -176,6 +184,8 @@ const dictionary: Record<Locale, Record<string, string>> = {
     tabWiki: '项目知识', tabPlans: '方案与计划', tabLens: '变更透视',
     plansTitle: '方案与计划', plansSubtitle: '开工前集中审阅规格、原型预览、分阶段任务蓝图与分层验收证据。',
     plansActive: '进行中', plansArchived: '已归档', plansEmpty: '当前尚未创建 docs/plans/ 方案包，可在开工前通过 lumine-plan 创建。',
+    plansArchiveEmpty: '暂无归档方案。确认交付并归档后，方案会显示在这里。',
+    plansOverview: '进行中方案总览', plansArchiveOverview: '归档方案总览', returnToOverview: '返回总览', designOverview: '设计总览',
     planTabSpec: '规格', planTabDesign: '设计预览', planTabTasks: '任务', planTabValidation: '分层验收',
     planNoSpec: '该方案包缺少 specs/ 规格文档。',
     planNoDesign: '该方案未声明视觉原型、Open Artifacts 工程或原位前端页面。', planNoTasks: '该方案尚未拆分 tasks/ 任务清单。',
@@ -267,6 +277,8 @@ const dictionary: Record<Locale, Record<string, string>> = {
     tabWiki: 'RepoWiki', tabPlans: 'Plans & Tasks', tabLens: 'Change Lens',
     plansTitle: 'Plans & Tasks', plansSubtitle: 'Review specs, visual prototypes, phased task blueprints, and layered acceptance before coding.',
     plansActive: 'Active', plansArchived: 'Archived', plansEmpty: 'No docs/plans/ packages yet. Start a planned change with lumine-plan to create one.',
+    plansArchiveEmpty: 'No archived plans yet. Plans appear here after delivery is confirmed and they are archived.',
+    plansOverview: 'Active plans overview', plansArchiveOverview: 'Archived plans overview', returnToOverview: 'Back to overview', designOverview: 'Design overview',
     planTabSpec: 'Specs', planTabDesign: 'Design Preview', planTabTasks: 'Tasks', planTabValidation: 'Acceptance',
     planNoSpec: 'No spec documents found under specs/ in this plan package.',
     planNoDesign: 'No visual prototypes, Open Artifacts folders, or in-place UI entries declared for this plan.', planNoTasks: 'No task documents found under tasks/.',

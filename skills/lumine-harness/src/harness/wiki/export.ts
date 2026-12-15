@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
-import { listPlanPackages, readLatestVerifySummary } from '../core/plans-manager.ts';
+import { readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from './engine.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from './explainers.ts';
@@ -91,7 +91,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
   const audit = auditKnowledge(root);
   const aliases = readDocumentAliases(root);
   const lens = analyzeChangeLens(root);
-  const plans = listPlanPackages(root, { includeArchived: true });
+  const { plans, groups } = readPlanView(root);
   const latestVerify = readLatestVerifySummary(root);
 
   const exportedAt = new Date().toISOString();
@@ -312,7 +312,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     return { ...pkg, designBoards: boards, validationAssets };
   });
 
-  saveJson('data/plans.json', { plans: exportedPlans, latestVerify });
+  saveJson('data/plans.json', { plans: exportedPlans, groups, latestVerify });
   saveJson('data/lens.json', lens);
   saveJson('data/search-index.json', searchIndex);
   saveJson('data/bootstrap.json', {

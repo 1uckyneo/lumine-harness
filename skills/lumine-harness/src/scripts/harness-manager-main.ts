@@ -88,7 +88,7 @@ const hash = (v: string | Uint8Array) =>
   createHash("sha256").update(v).digest("hex");
 const READER_LICENSE_SEPARATOR = "\n\n--------------------\n\n";
 const RETAINED_READER_ASSET = /^\.lumine\/wiki-reader\/chunks\/[^/]+\.js(?:\.LEGAL\.txt)?$/;
-const RETIRED_DOCUMENT_SEEDS = ["docs/workflow-artifacts.md", "docs/FRONTEND.md"];
+const RETIRED_DOCUMENT_SEEDS = ["docs/index.md", "docs/workflow-artifacts.md", "docs/FRONTEND.md"];
 function mergeReaderLicenses(current: string, previous: string): string {
   return [...new Set([current, previous].flatMap((text) => text.split(READER_LICENSE_SEPARATOR)).filter((block) => block.trim()))]
     .join(READER_LICENSE_SEPARATOR);
@@ -392,6 +392,10 @@ function renderRootTemplate(
       .map((r: any) => "- " + r.id + ": `" + r.path + "`")
       .join("\n");
   const wikiIndex = slash(path.join(project.wiki.root, "README.md"));
+  // If the Wiki already owns one of these entry points, link to it only as the Wiki.
+  if (wikiIndex === "docs/README.md" || wikiIndex === "docs/plans/README.md") {
+    content = content.split("\n").filter(line => !line.includes("plans/README.md)")).join("\n");
+  }
   const wikiFile = target(root, wikiIndex);
   const wikiEntry = existsSync(wikiFile) && lstatSync(wikiFile).isFile() && readFileSync(wikiFile, "utf8").trim()
     ? wikiIndex
@@ -505,7 +509,8 @@ export function createProposal(
     const before = fingerprint(target(root, rel));
     const after = hash(body);
     let action: Operation["action"] = "write";
-    if (before && before !== after && !force) {
+    // A matching template alone does not grant ownership of a project-maintained index.
+    if (before && !force && (before !== after || rel.startsWith("docs/"))) {
       if (previous[rel]?.hash === before) action = "write";
       else if (
         rel.startsWith("docs/") ||
@@ -533,11 +538,14 @@ export function createProposal(
   const distributionFiles = [...sourceMap(locale, adapters, Boolean(options.bundleReader))].sort((a, b) =>
     Number(a[0] === readerEntry) - Number(b[0] === readerEntry),
   );
+  const wikiRoot = path.resolve(root, project.wiki.root);
   for (const [rel, f] of distributionFiles) {
     if (options.sourceSelfUse && (rel.startsWith(".agents/skills/") || rel.startsWith(".lumine/"))) continue;
+    // A custom Wiki can own docs/README.md itself. Never seed over Wiki content.
+    if (rel.startsWith("docs/") && path.resolve(root, rel).startsWith(wikiRoot + path.sep)) continue;
     if (!existsSync(f)) throw new Error("Missing distribution asset: " + rel);
     let body = readFileSync(f);
-    if (rel === "AGENTS.md" || rel === "ARCHITECTURE.md" || rel === "docs/index.md") {
+    if (rel === "AGENTS.md" || rel === "ARCHITECTURE.md" || rel === "docs/README.md") {
       body = Buffer.from(
         renderRootTemplate(body.toString(), root, project, locale),
       );
@@ -586,7 +594,7 @@ export function createProposal(
     schemaVersion: 2,
     kind: "lumine-root",
     projectId: oldMarker.projectId ?? randomUUID(),
-    distributionVersion: "3.8.0",
+    distributionVersion: "3.9.0",
     instructions: "AGENTS.md",
     skills: options.sourceSelfUse
       ? "skills/lumine-harness/assets/skills"

@@ -29,6 +29,8 @@ const ZH = {
 	PLAN_DESIGN_MISSING: ["方案包引用的设计文件不存在。", "核对 docs/plans/<方案名称>/design/ 中的相对路径。"],
 	PLAN_STRUCTURE_MIXED: ["方案包同时存在外层 spec.md/tasks.md 与 specs/tasks 目录。", "建议将正文统一收拢到 specs/ 与 tasks/ 目录，避免双轨维护。"],
 	HUMAN_ACCEPTANCE_PREMATURE: ["活跃方案包中存在未附人类确认记录的已验收标记。", "请保持 human 状态为 pending，待人类实机确认后再标记通过。"],
+	PLAN_INDEX_DUPLICATE: ["目录中重复引用了同一项。", "请保留一条目录链接，其他引用可移至正文。"],
+	PLAN_INDEX_INVALID: ["目录中的链接失效或指向其他分组。", "请核对目标路径，跨组引用可移到目录小节之外。"],
 	PLAN_DOC_TITLE_MISMATCH: ["方案包文档标题、文件名与目录链接文字不一致（标签页显示 H1，目录显示链接文字）。", "请让文档 H1 包含文件名核心（去掉编号前缀），并让总览目录链接文字与 H1 或文件名一致。"],
 	CHECK_ERROR: ["检查未能完成。", "核对下方目标、路径或配置错误；失败不自动授予修复权限。"]
 };

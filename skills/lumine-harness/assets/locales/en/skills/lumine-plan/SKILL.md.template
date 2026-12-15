@@ -19,12 +19,12 @@ Users rarely name `lumine-plan` or recite internal folders like `docs/plans/` an
 
 ## Package Structure
 
-- **Unified 4-folder plan package (same structure for single-feature and multi-module work)**:
-  - `docs/plans/<plan-name>/` (`./.lumine/cli plan new <plan-name> --title "..."`):
-    - `specs/`: `README.md` (thin 15–30 line overview; never duplicate module spec prose) + `<module-spec>.md` (one or more detailed specs).
-    - `tasks/`: `README.md` (thin batch index table; never duplicate `- [ ]` checkboxes) + `<task-name>.md` (phased file-level implementation blueprints, e.g. `01-core-api.md`).
-    - `design/` (optional): offline multi-board HTML prototypes (`*.html`) or [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders (`design/open-artifacts/<name>/`).
-    - `validation/` (optional): `README.md` layered acceptance record plus screenshots, logs, and additional `*.md` reports.
+Run `./.lumine/cli plan new <plan-name> --title "..."` to initialize `docs/plans/<plan-name>/`. In `docs/plans/README.md`, link to `./<plan-name>/specs/README.md` under `## Plan Index`. Use a list or table, preserve the existing order and append if the position is unclear.
+
+- `specs/README.md` links to module specs under `## Spec Index`.
+- `tasks/README.md` lists phases under `## Task Index` with plain links. Put checkboxes only in individual task files.
+- `validation/README.md` records acceptance by layer and links to reports under `## Validation Index`.
+- Leave an empty `design/` folder alone. With the first prototype, design project or registered in-place preview, maintain `## Design Index` in `design/README.md`.
 - **When to skip `docs/plans/`**: Handle small scoped fixes, rule maintenance, pure Q&A, and read-only diagnosis directly without creating a plan package.
 - See `references/spec-and-tasks.md` for full directory boundaries and authoring rules.
 
@@ -35,7 +35,7 @@ Users rarely name `lumine-plan` or recite internal folders like `docs/plans/` an
    - When requirements or boundaries have consequential ambiguity—or the user asks to stress-test a proposal—follow `references/grill.md` and `vendor/grilling/` and write settled answers back into `specs/`; skip unnecessary interviews for clear work.
    - For complex entities, state machines, or cross-module invariants, follow `vendor/domain-modeling/`.
 2. **Author Specs (`specs/README.md` + `specs/<module-spec>.md`)**:
-   - Keep `specs/README.md` concise (overall goal, scope/non-goals, module spec table).
+   - Summarize the goal, scope and non-goals in `specs/README.md`. Add context as needed and keep detailed rules in module specs.
    - Write user flows, business rules, key technical decisions (use `decision`, `comparison`, or `callout` in a `yaml lumine` block or a GFM alert), and observable acceptance criteria (`### AC-001: ...`) inside `specs/<module-spec>.md`. Mark non-applicable verification layers `na`.
 3. **Optional Design & write-back to Specs**:
    - When UI/interaction trade-offs matter, transition smoothly to `lumine-design` in the same conversation to create offline multi-board HTML prototypes, [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders (`design/open-artifacts/<name>/`), or in-place UI under `docs/plans/<plan-name>/design/`.

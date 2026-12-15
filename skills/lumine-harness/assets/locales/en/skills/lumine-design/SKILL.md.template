@@ -22,5 +22,6 @@ Do not lock designs to a single `prototype.html`. Choose or combine any of the t
 
 ## Quality & Write-Back Rules
 
+- With the first design, create or update `design/README.md`. Under `## Design Index` use a list or table to link HTML prototypes, Open Artifacts project folders or the specs that register in-place previews. Keep links current when adding, renaming or removing designs. Preserve the existing order. Leave an empty design folder without a placeholder.
 - Cover normal, empty, loading, error, and narrow-viewport states with zero user-visible placeholders (`TODO`, `placeholder`).
 - After human design confirmation, write finalized relative links (from `specs/`, link up one level: `[Overview Prototype](../design/01-overview.html)` or `[Design Project](../design/open-artifacts/checkout)`) and key interaction decisions back into `docs/plans/<plan-name>/specs/<module-spec>.md` so `specs/` stays the shared source of truth.

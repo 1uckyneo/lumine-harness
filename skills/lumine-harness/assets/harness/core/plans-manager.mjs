@@ -3,8 +3,9 @@
 import { loadProjectConfig, resolveProjectPath } from "./project-config.mjs";
 import { parse } from "../vendor/yaml.mjs";
 import { parseViewBlock, viewFences } from "../wiki/view-blocks.mjs";
+import { readPlanIndex, withoutIndexLinks } from "./plan-index.mjs";
 import path from "node:path";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 //#region skills/lumine-harness/src/harness/core/plans-manager.ts
@@ -343,7 +344,14 @@ function readOpenArtifactCanvasBoards(root, canvasRelDir) {
 }
 function extractDesignBoardsFromMarkdown(root, markdown, baseDirRel, existing) {
 	const addUnique = (board) => {
-		if (existing.some((item) => item.id === board.id || board.filePath && item.filePath === board.filePath || board.canvasDir && item.canvasDir === board.canvasDir)) return;
+		if (existing.some((item) => board.filePath && item.filePath === board.filePath || board.canvasDir && item.canvasDir === board.canvasDir)) return;
+		const collision = existing.find((item) => item.id === board.id);
+		if (collision) {
+			if (board.kind !== "in-place-ui" || collision.routeUrl === board.routeUrl && collision.componentPath === board.componentPath) return;
+			const id = makeBoardId("inplace", 0, JSON.stringify([board.routeUrl, board.componentPath]));
+			if (existing.some((item) => item.id === id)) return;
+			board.id = id;
+		}
 		existing.push(board);
 	};
 	const { meta, body } = parseFrontmatter(markdown);
@@ -415,67 +423,48 @@ function extractDesignBoardsFromMarkdown(root, markdown, baseDirRel, existing) {
 		}
 	}
 }
-function safeDecodeUri(value) {
-	try {
-		return decodeURIComponent(value);
-	} catch {
-		return value;
-	}
-}
-function stripInlineMarkdown(label) {
-	return label.trim().replace(/^[*_`~\s]+|[*_`~\s]+$/g, "").trim();
-}
 function stripNumericPrefix(slug) {
 	return slug.replace(/^\d+[-_.\s]+/, "");
 }
 function normalizePlanTitle(value) {
 	return value.toLowerCase().replace(/[\s\-_:：、，。·—–/()（）[\]【】《》「」"'`]+/g, "");
 }
-function extractOverviewLinks(markdown) {
-	const order = new Map();
-	const labels = new Map();
-	let inFence = false;
-	let seq = 0;
-	for (const line of markdown.split(/\r?\n/)) {
-		if (/^\s*(?:```|~~~)/.test(line)) {
-			inFence = !inFence;
-			continue;
-		}
-		if (inFence) continue;
-		for (const match of line.matchAll(/\[([^\]\n]+)\]\(([^)\s]+)\)/g)) {
-			const target = match[2].trim();
-			const relMatch = /^(?:\.\/)?([^/?#]+)\.md(?:[?#].*)?$/i.exec(target);
-			if (!relMatch) continue;
-			const slug = safeDecodeUri(relMatch[1]);
-			if (/^(?:readme|index)$/i.test(slug)) continue;
-			if (!order.has(slug)) order.set(slug, seq++);
-			const cleanLabel = stripInlineMarkdown(match[1]);
-			if (cleanLabel) {
-				const list = labels.get(slug) ?? [];
-				if (!list.includes(cleanLabel)) list.push(cleanLabel);
-				labels.set(slug, list);
-			}
-		}
+function readOverview(root, directory) {
+	const rel = path.posix.join(directory, "README.md");
+	try {
+		const folder = resolveProjectPath(root, directory);
+		if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return;
+		const file = path.join(folder, "README.md");
+		if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return;
+		const { meta, body } = parseFrontmatter(readFileSync(file, "utf8"));
+		return {
+			slug: "README",
+			path: rel,
+			isOverview: true,
+			markdown: body,
+			title: typeof meta.title === "string" ? meta.title : firstHeading(body, "README")
+		};
+	} catch {
+		return;
 	}
-	return {
-		order,
-		labels
-	};
+}
+function boardTargets(board) {
+	return [
+		board.filePath,
+		board.canvasDir,
+		board.componentPath,
+		board.routeUrl
+	];
 }
 function readMarkdownFolder(absDir, dirRel, subDir, includeTasksSummary = false) {
 	const folderAbs = path.join(absDir, subDir);
-	if (!existsSync(folderAbs) || !statSync(folderAbs).isDirectory()) {
+	if (!lstatSync(folderAbs, { throwIfNoEntry: false })?.isDirectory()) {
 		return {
-			children: [],
 			all: [],
 			latestMtime: 0
 		};
 	}
-	const entries = readdirSync(folderAbs, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".md") && !entry.name.startsWith(".")).sort((a, b) => {
-		const aOverview = /^(?:readme|index)\.md$/i.test(a.name) ? 0 : 1;
-		const bOverview = /^(?:readme|index)\.md$/i.test(b.name) ? 0 : 1;
-		return aOverview - bOverview || a.name.localeCompare(b.name);
-	});
+	const entries = readdirSync(folderAbs, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".md") && !entry.name.startsWith(".") && !/^index\.md$/i.test(entry.name)).sort((a, b) => a.name.localeCompare(b.name));
 	let overview;
 	const children = [];
 	let latestMtime = 0;
@@ -484,9 +473,9 @@ function readMarkdownFolder(absDir, dirRel, subDir, includeTasksSummary = false)
 		const md = readFileSync(full, "utf8");
 		const { meta, body } = parseFrontmatter(md);
 		const subSlug = path.basename(entry.name, ".md");
-		const isOverview = /^(?:readme|index)$/i.test(subSlug);
+		const isOverview = entry.name === "README.md";
 		const title = typeof meta.title === "string" && meta.title.trim() ? meta.title.trim() : firstHeading(body, subSlug);
-		const tasksSummary = includeTasksSummary ? parseTasksSummary(md) : undefined;
+		const tasksSummary = includeTasksSummary ? parseTasksSummary(isOverview ? withoutIndexLinks(body, "tasks") : md) : undefined;
 		latestMtime = Math.max(latestMtime, statSync(full).mtimeMs);
 		const doc = {
 			slug: subSlug,
@@ -499,16 +488,9 @@ function readMarkdownFolder(absDir, dirRel, subDir, includeTasksSummary = false)
 		if (isOverview && !overview) overview = doc;
 		else children.push(doc);
 	}
-	if (overview) {
-		const { order } = extractOverviewLinks(overview.markdown);
-		if (order.size > 0) {
-			children.sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity) || a.slug.localeCompare(b.slug));
-		}
-	}
 	const all = [...overview ? [overview] : [], ...children];
 	return {
 		overview,
-		children,
 		all,
 		latestMtime
 	};
@@ -518,7 +500,7 @@ function aggregateTasksSummary(docs) {
 	let done = 0;
 	let pending = 0;
 	for (const doc of docs) {
-		const s = doc.tasksSummary ?? parseTasksSummary(doc.markdown);
+		const s = doc.tasksSummary;
 		if (!s) continue;
 		total += s.total;
 		done += s.done;
@@ -569,12 +551,6 @@ function readPackageDir(root, slug, dirRel, archived) {
 		});
 	}
 	const primarySpecDoc = specDocs[0];
-	const subSpecs = specDocs.slice(1).map(({ slug: s, title: t, path: p, markdown: m }) => ({
-		slug: s,
-		title: t,
-		path: p,
-		markdown: m
-	}));
 	const tasksFolder = readMarkdownFolder(absDir, dirRel, "tasks", true);
 	const outerTasks = readIf("tasks.md") ?? readIf("plan.md");
 	const taskDocs = [];
@@ -626,6 +602,7 @@ function readPackageDir(root, slug, dirRel, archived) {
 	const primaryValDoc = validationDocs[0];
 	const validationDirAbs = path.join(absDir, "validation");
 	const validationAssets = existsSync(validationDirAbs) && statSync(validationDirAbs).isDirectory() ? discoverValidationAssets(root, path.posix.join(dirRel, "validation")) : [];
+	const designOverview = readOverview(root, path.posix.join(dirRel, "design"));
 	const htmlFiles = discoverHtmlFiles(root, dirRel);
 	if (!specDocs.length && !taskDocs.length && !validationDocs.length && !htmlFiles.length) return null;
 	const primary = primarySpecDoc ?? primaryTaskDoc ?? primaryValDoc;
@@ -696,9 +673,27 @@ function readPackageDir(root, slug, dirRel, archived) {
 	for (const doc of specDocs) extractDesignBoardsFromMarkdown(root, doc.markdown, path.posix.dirname(doc.path), designBoards);
 	for (const doc of taskDocs) extractDesignBoardsFromMarkdown(root, doc.markdown, path.posix.dirname(doc.path), designBoards);
 	const specMarkdowns = [...specDocs.map((d) => d.markdown), ...!specDocs.length && taskDocs.length ? taskDocs.map((d) => d.markdown) : []];
-	const combinedValidationMarkdown = validationDocs.length ? validationDocs.map((d) => d.markdown).join("\n\n") : undefined;
+	const combinedValidationMarkdown = validationDocs.length ? validationDocs.map((d) => d.slug === "README" ? withoutIndexLinks(parseFrontmatter(d.markdown).body, "validation") : d.markdown).join("\n\n") : undefined;
 	const acceptance = parseAcceptanceCriteria(specMarkdowns, combinedValidationMarkdown);
 	const tasksSummary = aggregateTasksSummary(taskDocs);
+	for (const [kind, docs] of [
+		["specs", specDocs],
+		["tasks", taskDocs],
+		["validation", validationDocs]
+	]) {
+		const overview = docs[0];
+		if (overview?.isOverview && overview.slug === "README") {
+			const { ordered } = readPlanIndex(overview, kind, docs.slice(1), (doc) => [doc.path]);
+			docs.splice(1, ordered.length, ...ordered);
+		}
+	}
+	const subSpecs = specDocs.slice(1).map(({ slug, title, path, markdown }) => ({
+		slug,
+		title,
+		path,
+		markdown
+	}));
+	const orderedBoards = readPlanIndex(designOverview, "design", designBoards, boardTargets).ordered;
 	const latestMtime = Math.max(outerSpec?.mtimeMs ?? 0, specsFolder.latestMtime, outerTasks?.mtimeMs ?? 0, tasksFolder.latestMtime, outerVal?.mtimeMs ?? 0, valFolder.latestMtime, statSync(absDir).mtimeMs);
 	return {
 		id,
@@ -728,7 +723,8 @@ function readPackageDir(root, slug, dirRel, archived) {
 		} : {},
 		validationDocs,
 		validationAssets,
-		designBoards,
+		...designOverview ? { designOverview } : {},
+		designBoards: orderedBoards,
 		acceptance
 	};
 }
@@ -742,7 +738,7 @@ function listPlanPackages(root, options = {}) {
 	};
 	const scanDir = (relDir, archived) => {
 		const abs = path.resolve(root, relDir);
-		if (!existsSync(abs) || !statSync(abs).isDirectory()) return;
+		if (!lstatSync(abs, { throwIfNoEntry: false })?.isDirectory()) return;
 		for (const entry of readdirSync(abs, { withFileTypes: true })) {
 			if (entry.isSymbolicLink() || entry.name.startsWith(".") || !entry.isDirectory()) continue;
 			if (!archived && entry.name === "archive") continue;
@@ -752,6 +748,27 @@ function listPlanPackages(root, options = {}) {
 	scanDir("docs/plans", false);
 	if (options.includeArchived) scanDir("docs/plans/archive", true);
 	return results.sort((a, b) => Number(a.archived) - Number(b.archived) || b.updatedAt.localeCompare(a.updatedAt) || a.title.localeCompare(b.title));
+}
+function readPlanView(root, issues) {
+	const all = listPlanPackages(root, { includeArchived: true });
+	const groups = {
+		active: readOverview(root, "docs/plans"),
+		archived: readOverview(root, "docs/plans/archive")
+	};
+	const plans = [];
+	for (const key of ["active", "archived"]) {
+		const entries = all.filter((pkg) => pkg.archived === (key === "archived"));
+		const index = readPlanIndex(groups[key], "plans", entries, (pkg) => [
+			pkg.rootPath,
+			pkg.specPath,
+			pkg.rootPath + "/specs"
+		], issues);
+		plans.push(...index.ordered);
+	}
+	return {
+		groups,
+		plans
+	};
 }
 function findPlanPackage(root, ref) {
 	const all = listPlanPackages(root, { includeArchived: true });
@@ -788,6 +805,8 @@ function createPlanPackage(root, slug, options = {}) {
 	const dirRel = `docs/plans/${slug}`;
 	const absDir = resolveProjectPath(root, dirRel, "plan package");
 	if (existsSync(absDir)) throw new Error(`PLAN_ALREADY_EXISTS:${dirRel}`);
+	const archived = `docs/plans/archive/${slug}`;
+	if (existsSync(resolveProjectPath(root, archived))) throw new Error(`PLAN_ALREADY_EXISTS:${archived}`);
 	mkdirSync(path.join(absDir, "specs"), { recursive: true });
 	mkdirSync(path.join(absDir, "tasks"), { recursive: true });
 	mkdirSync(path.join(absDir, "design"), { recursive: true });
@@ -818,11 +837,16 @@ status: spec-review
 > [!NOTE]
 > **薄总纲约定**：本文件只写全局目标、范围边界与文档导航，具体业务规则与设计详情写在下方模块规格中，不重复抄录正文。
 
-## 规格与任务导航
+## 规格目录
 
 | 文档 | 职责 |
 | --- | --- |
 | [${title}](./${mainSpecName}) | 核心需求场景、业务规则、关键技术选型与可观察验收标准 |
+
+## 关联产物
+
+| 文档 | 职责 |
+| --- | --- |
 | [任务总览](../tasks/README.md) | 分阶段文件级实施蓝图、任务勾选清单与验证命令 |
 | [分层验收](../validation/README.md) | 自动化测试、实机运行、知识同步与人工签收记录 |
 ` : `---
@@ -837,11 +861,16 @@ status: spec-review
 > [!NOTE]
 > **Thin overview rule**: Keep this file concise (goals, boundaries, navigation). Put detailed rules and decisions in the spec document(s) below without duplicating prose.
 
-## Navigation
+## Spec Index
 
 | Document | Responsibility |
 | --- | --- |
 | [${title}](./${mainSpecName}) | User scenarios, rules, key technical choices, and observable ACs |
+
+## Related documents
+
+| Document | Responsibility |
+| --- | --- |
 | [Tasks Overview](../tasks/README.md) | Phased file-level implementation blueprints, checklists, and verification commands |
 | [Layered Acceptance](../validation/README.md) | Automated, runtime, knowledge sync, and human sign-off records |
 `;
@@ -903,6 +932,8 @@ status: draft
 > [!NOTE]
 > 本文件只汇总实施批次导航与阶段进度；具体文件级变更蓝图与 \`- [ ]\` 勾选清单维护在各任务文件中。后续新增阶段或返修批次时直接平级新增 \`02-<任务名>.md\`。
 
+## 任务目录
+
 | 批次 | 任务文档 | 目标与验证重点 |
 | --- | --- | --- |
 | 阶段 1 | [${title}实施任务](./${firstTaskName}) | 核心实现、自动化测试、实机验证与 RepoWiki 升格归档 |
@@ -916,6 +947,8 @@ status: draft
 
 > [!NOTE]
 > Keep this file as a batch index; put detailed file-level change blueprints and \`- [ ]\` checklists in each task file. Add \`02-<task-name>.md\` alongside when new phases arise.
+
+## Task Index
 
 | Phase | Task Document | Focus |
 | --- | --- | --- |
@@ -1007,6 +1040,12 @@ status: draft
 > [!NOTE]
 > 客观自动化结果以 \`./.lumine/cli verify\` 实时回执为准；人工验收项仅可由人类确认后填写，AI 严禁代填通过。
 
+## 验收目录
+
+<!-- 在这里按阶段链接专项验收文档。 -->
+
+## 分层验收汇总
+
 | 验收项 | 自动化测试 | 真实运行 | 知识同步 | 人工验收 | 证据说明 |
 | --- | --- | --- | --- | --- | --- |
 | AC-001 | pending | pending | pending | pending | 待运行 ./.lumine/cli verify |
@@ -1020,6 +1059,12 @@ status: draft
 
 > [!NOTE]
 > Live automated results come from \`./.lumine/cli verify\`; human acceptance may only be marked approved after explicit human sign-off.
+
+## Validation Index
+
+<!-- Link validation reports here in phase order. -->
+
+## Acceptance Summary
 
 | AC | Automated | Runtime | Knowledge | Human | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -1062,12 +1107,10 @@ function archivePlanPackage(root, ref) {
 }
 const HUMAN_CONFIRMATION_HINT = /(?:人工确认|人类确认|用户确认|确认于|签收|approved by|confirmed by|human confirmed|20\d\d-\d\d-\d\d)/i;
 function checkPlanPackages(root, targetRef) {
-	const packages = targetRef ? (() => {
-		const found = findPlanPackage(root, targetRef);
-		if (!found) throw new Error(`PLAN_NOT_FOUND:${targetRef}`);
-		return [found];
-	})() : listPlanPackages(root, { includeArchived: false });
 	const issues = [];
+	const { plans } = readPlanView(root, issues);
+	const packages = targetRef ? plans.filter((p) => p.id === targetRef || p.slug === targetRef || p.rootPath === targetRef).slice(0, 1) : plans.filter((p) => !p.archived);
+	if (targetRef && !packages.length) throw new Error(`PLAN_NOT_FOUND:${targetRef}`);
 	for (const pkg of packages) {
 		for (const board of pkg.designBoards) {
 			if (board.kind === "html-prototype" && board.filePath) {
@@ -1122,14 +1165,15 @@ function checkPlanPackages(root, targetRef) {
 				}
 			}
 		}
-		for (const group of [
-			pkg.specDocs,
-			pkg.taskDocs,
-			pkg.validationDocs
+		readPlanIndex(pkg.designOverview, "design", pkg.designBoards, boardTargets, issues);
+		for (const [kind, group] of [
+			["specs", pkg.specDocs],
+			["tasks", pkg.taskDocs],
+			["validation", pkg.validationDocs]
 		]) {
+			const overview = group.find((d) => d.isOverview && d.slug === "README");
+			const { labels } = readPlanIndex(overview, kind, group.filter((d) => !d.isOverview), (d) => [d.path], issues);
 			if (group.length < 2) continue;
-			const overview = group.find((d) => d.isOverview);
-			const overviewLinks = overview ? extractOverviewLinks(overview.markdown) : null;
 			for (const doc of group) {
 				if (doc.isOverview) continue;
 				const stem = stripNumericPrefix(doc.slug);
@@ -1145,18 +1189,17 @@ function checkPlanPackages(root, targetRef) {
 						remediation: "Align the document H1 so it contains the filename core (tabs display the H1, while the overview links use the directory title)."
 					});
 				}
-				if (overview && overviewLinks) {
-					for (const label of overviewLinks.labels.get(doc.slug) ?? []) {
-						const normLabel = normalizePlanTitle(label);
-						if (normLabel && normLabel !== normTitle && normLabel !== normSlug && normLabel !== normStem) {
-							issues.push({
-								code: "PLAN_DOC_TITLE_MISMATCH",
-								severity: "warning",
-								path: overview.path,
-								message: `Overview link text "${label}" for ${doc.slug}.md does not match its tab title "${doc.title}" or filename core "${stem}".`,
-								remediation: "Align the overview link text with the target document H1 or filename core so tabs and directory stay consistent."
-							});
-						}
+				const label = labels.get(doc);
+				if (overview && label) {
+					const normLabel = normalizePlanTitle(label);
+					if (normLabel && normLabel !== normTitle && normLabel !== normSlug && normLabel !== normStem) {
+						issues.push({
+							code: "PLAN_DOC_TITLE_MISMATCH",
+							severity: "warning",
+							path: overview.path,
+							message: `Overview link text "${label}" for ${doc.slug}.md does not match its tab title "${doc.title}" or filename core "${stem}".`,
+							remediation: "Align the overview link text with the target document H1 or filename core so tabs and directory stay consistent."
+						});
 					}
 				}
 			}
@@ -1185,4 +1228,4 @@ function checkPlanPackages(root, targetRef) {
 }
 
 //#endregion
-export { archivePlanPackage, checkPlanPackages, createPlanPackage, findPlanPackage, isValidPlanSlug, listPlanPackages, readLatestVerifySummary };
+export { archivePlanPackage, checkPlanPackages, createPlanPackage, findPlanPackage, isValidPlanSlug, listPlanPackages, readLatestVerifySummary, readPlanView };

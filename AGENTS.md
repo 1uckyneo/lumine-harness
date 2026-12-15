@@ -108,7 +108,7 @@ bash scripts/check-repo-sync.sh
 - 本仓配置与运行入口在 `.lumine/`，中文优先；`.lumine/cli` 运行构建后的 Runtime。
 - **修改 Core、Skill、方案包契约或 Lumine 阅读器前必读**：[架构演进与反膨胀宪章](docs/repowiki/guides/架构演进与反膨胀宪章.md)（防止历史膨胀反模式复燃，同时守住高表现力 HTML 阅读器与 `AGENTS.md` ≤ 120–150 行精简地图底线）。
 - 四个日常 Skill 直接读取 `skills/lumine-harness/assets/skills/lumine-*/SKILL.md`，由 root manifest 的 skills 字段定位，不创建另一套可编辑副本。
-- [RepoWiki](docs/repowiki/README.md) 解释当前核心能力、已交付功能（`features/`）、使用路径和运行边界。[项目资料导航](docs/index.md) 维护资料职责与入口；`docs/repowiki/` 保持 100% 纯 Markdown 零尾注的长期现状知识（可选导航外置到 `.lumine/wiki-navigation.json`），`docs/plans/` 维护统一四目录方案包（`specs/`、`[design/]`、`tasks/`、`[validation/]`，历史归档在 `docs/plans/archive/`）。
+- [项目资料导航](docs/README.md) 链接到纯 Markdown 的 [RepoWiki](docs/repowiki/README.md)、[进行中方案](docs/plans/README.md)和[归档方案](docs/plans/archive/README.md)。文档目录统一用 `README.md` 作入口，尊重总览中已有的目录顺序。方案包按 `specs/`、`design/`（按需）、`tasks/`、`validation/` 分工。
 - 本仓同样遵循[阶段交接指导](skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)：重大产品/架构变更在 `docs/plans/` 经人类确认后实施，关键技术选型可直接写在 `specs/`；阶段内自主推进。明确的局部修复、规则维护和仅诊断按自身范围处理，仅诊断不自动修复。
 - 知识真源使用纯 Markdown、离线 Mermaid 图解、5 色 GFM Alerts、结构化 `yaml lumine` 与默认展开的 `html lumine` 交互画布；所有文件与符号指纹统一保存在单一 `.lumine/wiki.lock.json`，运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve`）启动 **Lumine 阅读器**（`项目知识 | 方案与计划 | 变更透视`），运行 `./.lumine/cli verify` 执行一键客观验收。
 - `.lumine/wiki.lock.json`、`.lumine/wiki-navigation.json`、`.lumine/project-checks/` 是项目资产；`.lumine/local/` 含本机态与受保护私有材料，不能整体当作随意清理的缓存。

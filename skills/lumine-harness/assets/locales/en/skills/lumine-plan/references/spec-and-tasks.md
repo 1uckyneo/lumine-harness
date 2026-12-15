@@ -1,21 +1,26 @@
 # Plan Packages (`docs/plans/`) & Phased Task Blueprints
 
-## 1. Unified 4-Folder Plan Package (Consistent Growth Without Folder Churn)
+## 1. Overviews and reading order
 
-Every planned change that warrants human review, progress tracking, or layered acceptance uses the unified `docs/plans/<plan-name>/` directory structure—whether single-feature or multi-module (small scoped fixes, pure Q&A, and read-only diagnosis skip `docs/plans/` altogether):
-- `specs/`:
-  - `README.md` (thin 15–30 line overview: maintain package stage via Frontmatter `status:`; keep only overall goal, non-goals, and module spec index with an optional "Promotes to" column—never duplicate module spec prose).
-  - `<module-spec>.md` (detailed behavior, technical choices, design links, and observable `### AC-001` criteria; do not rely on numeric prefixes for ordering—Lumine Reader orders tabs by link order in `specs/README.md`).
-- `tasks/`:
-  - `README.md` (thin batch/phase index table—never duplicate `- [ ]` checkboxes).
-  - `<task-name>.md` (phased file-level blueprint, e.g., `01-core-api.md`; **Lumine Reader** aggregates checkbox progress across all task files automatically).
-- `design/` (optional): offline multi-board HTML prototypes (`*.html`) or [Open Artifacts](https://github.com/openartifactsai/open-artifacts) project folders (`design/open-artifacts/<name>/`).
-- `validation/` (optional): `README.md` layered acceptance record, optional extra `*.md` reports, screenshots (`.png/.jpg/.webp/.svg`), and logs/evidence (`.json/.txt/.log`).
+Write each overview freely. For reading order, the reader uses relative links in ordered lists, unordered lists and tables under the level-two heading shown below. The section ends at the next H1 or H2. Links in paragraphs, examples and other sections do not set the order.
+
+| Location | Heading | What to include |
+| --- | --- | --- |
+| `docs/plans/README.md` | `## Plan Index` | Keep the active overview. Link each new plan to `./<plan-name>/specs/README.md` |
+| `docs/plans/archive/README.md` | `## Plan Index` | Create after the first successful archive. Have `lumine-run` update both groups |
+| `specs/README.md` | `## Spec Index` | Link the module specs. Keep the plan stage in frontmatter `status` |
+| `design/README.md` | `## Design Index` | Add with the first design. Link prototypes, design projects or registered in-place previews in the specs |
+| `tasks/README.md` | `## Task Index` | List tasks and dependencies with plain links. Keep checkboxes in individual task files |
+| `validation/README.md` | `## Validation Index` | Keep the acceptance summary, link reports and save screenshots or logs as evidence |
+
+Preserve the existing order when updating progress, status or evidence. Place new items by group and dependency, appending if the position is unclear. Only reorder existing items at the user’s request or when execution dependencies change. Explain the reason briefly.
+
+The first valid link to each target sets its position. Unlisted items stay accessible. Check and fill in missing overviews or entries. Reordering does not change task progress or acceptance results. `plan check` flags duplicate, broken and out-of-scope index links. These warnings alone do not fail the check. It neither judges the phase order nor rewrites the overview.
 
 ## 2. Document Naming, Stage Status & Relative Links
 
 - **Naming & tab consistency**:
-  - `specs/`: keep the filename stem, document H1, and `specs/README.md` link text aligned; rely on `specs/README.md` link order rather than numeric filename prefixes.
+  - `specs/`: align the filename stem, document H1 and `specs/README.md` link text. The Spec Index sets the order.
   - `tasks/`: use numeric phase prefixes `NN-<core-name>.md` and an H1 containing that core name (e.g. `Milestone 0: <core-name>`).
   - Avoid volatile version strings (such as `v3.6.1`) in document titles; record versions in body prose. Mismatches between H1, filename stem, and overview link text trigger a non-blocking `PLAN_DOC_TITLE_MISMATCH` warning in `./.lumine/cli plan check`.
 - **Plan stage status (use only these 7, declared in `specs/README.md` Frontmatter `status:`)**: update as the plan advances instead of leaving it on `draft`; the reader shows meanings on hover, and the project's collaboration guide should carry this table alongside the acceptance table.

@@ -569,7 +569,7 @@ export function listDocuments(root: string, collections: Collection[] = ['wiki']
           if (collection === 'plan' && !options.includeHistorical && /^(completed|archived|history|historical)$/i.test(entry.name)) continue;
           visit(file); continue;
         }
-        if (entry.name.endsWith('.md') && statSync(file).isFile()) files.add(slash(path.relative(root, file)));
+        if (entry.name.endsWith('.md') && !/^index\.md$/i.test(entry.name) && statSync(file).isFile()) files.add(slash(path.relative(root, file)));
       }
     };
     if (existsSync(directory)) visit(directory);
@@ -577,7 +577,7 @@ export function listDocuments(root: string, collections: Collection[] = ['wiki']
       const absolute = containedPath(root, relative, false);
       if (!existsSync(absolute)) continue;
       const markdown = readFileSync(absolute, 'utf8');
-      if (collection === 'wiki' && !/^---\r?\n/.test(markdown) && /^(?:index|README)\.md$/i.test(path.basename(relative))) continue;
+      if (collection === 'wiki' && !/^---\r?\n/.test(markdown) && /^README\.md$/i.test(path.basename(relative))) continue;
       try {
         const key = `${path.resolve(root)}\0${collection}\0${relative}`, revision = hash(markdown);
         let cached = parsedDocuments.get(key);

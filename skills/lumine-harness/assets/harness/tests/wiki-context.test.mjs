@@ -5,7 +5,7 @@ import { parseDocument } from "../wiki/documents.mjs";
 import { checkWiki, mapKnowledge, queryKnowledge, relatedKnowledge, showKnowledge } from "../wiki/engine.mjs";
 import { contextKnowledge, impactKnowledge } from "../wiki/context.mjs";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import { fileURLToPath } from "node:url";

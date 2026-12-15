@@ -4,11 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { Button as AriaButton, Dialog, DialogTrigger, Popover } from 'react-aria-components';
 import { BookOpen, Copy, Download, LoaderCircle, Focus, GitCompareArrows, Layers, List, Menu, PanelLeftOpen, RefreshCw, Search, X } from 'lucide-react';
 import type { ChangeLensReport, CoverageMap, Diagram, EditorialNavigation, KnowledgeDocument, KnowledgeMap, Locale, WikiAuditSummary } from '../harness/wiki/types.ts';
-import type { LatestVerifySummary, PlanPackage } from '../harness/core/plans-manager.ts';
 import { coverageSummary, shouldResetProject, splitReference } from '../harness/wiki/reader-model.ts';
 import {
   api, copyText, decode, documentHref, documentMetaParts, download, evidenceHref, fetchDocumentData, fetchLensData, fetchPlansData, fetchRelatedData, homeHref, isOffline, isStaticMode, readerHref, readerUrl, loadStaticBootstrap, parseEvidence, pillarLabel, withoutEvidence, sourceTitle, formatDate, safeRead, safeWrite, translate, type BlueprintPayload, type Catalog,
-  type CatalogDocument, type ReaderBlueprint, type ReaderConfig, type RelatedResult, type EvidencePanel,
+  plansRoute, type PlanGroup, type PlansPayload, type CatalogDocument, type ReaderBlueprint, type ReaderConfig, type RelatedResult, type EvidencePanel,
 } from './reader-common.ts';
 import { MarkdownBody } from './reader-markdown.tsx';
 import { CodeReadingContext, type CodeReading } from './reader-code.tsx';
@@ -24,12 +23,12 @@ type Route =
   | { kind: 'topic'; id: string }
   | { kind: 'section'; id: string }
   | { kind: 'doc'; id: string; fragment: string }
-  | { kind: 'plans'; slug?: string }
+  | { kind: 'plans'; group?: PlanGroup; slug?: string }
   | { kind: 'lens' };
-type Bootstrap = {
+type Bootstrap = PlansPayload & {
   config: ReaderConfig; catalog: CatalogDocument[]; map: CoverageMap; navigation: EditorialNavigation;
   issues: NonNullable<Catalog['issues']>; blueprint?: ReaderBlueprint; auditSummary?: WikiAuditSummary;
-  plans: PlanPackage[]; latestVerify: LatestVerifySummary | null; lensSummary?: ChangeLensReport['summary'];
+  lensSummary?: ChangeLensReport['summary'];
 };
 type DocumentResponse = KnowledgeDocument & { canonicalReference?: string };
 
@@ -37,7 +36,10 @@ function parseRoute(): Route {
   const url = readerUrl(location.href);
   const params = url.searchParams;
   const view = params.get('view');
-  if (view === 'plans' || view === 'specs') return { kind: 'plans', slug: params.get('plan') ?? params.get('spec') ?? undefined };
+  if (view === 'plans' || view === 'specs') {
+    const group = params.get('group');
+    return { kind: 'plans', group: group === 'active' || group === 'archived' ? group : undefined, slug: params.get('plan') ?? params.get('spec') ?? undefined };
+  }
   if (view === 'lens') return { kind: 'lens' };
   const id = params.get('doc');
   if (id) return { kind: 'doc', id, fragment: decode(url.hash.slice(1)) };
@@ -414,7 +416,7 @@ function ReaderApp() {
   const onSection = useCallback((id: string) => navigate(sectionHref(id)), [navigate]);
   const onHome = useCallback(() => navigate(homeHref()), [navigate]);
   const onSearch = useCallback(() => navigate('?search=1'), [navigate]);
-  const onPlans = useCallback((slug?: string) => navigate(slug ? `?view=plans&plan=${encodeURIComponent(slug)}` : '?view=plans'), [navigate]);
+  const onPlans = useCallback((group?: PlanGroup, slug?: string) => navigate(plansRoute(group, slug)), [navigate]);
   const onLens = useCallback(() => navigate('?view=lens'), [navigate]);
   const openDiagram = useCallback((next: Diagram, walkthrough?: DiagramWalkthrough) => setDiagram({ diagram: next, walkthrough }), []);
   const onFragment = useCallback((fragment: string) => {
@@ -466,27 +468,25 @@ function ReaderApp() {
     setRefreshing(true); setBootstrapError('');
     try {
       let config: ReaderConfig, catalog: Catalog, map: KnowledgeMap, blueprint: ReaderBlueprint | undefined, auditSummary: WikiAuditSummary | undefined;
-      let plans: PlanPackage[] = [];
-      let latestVerify: LatestVerifySummary | null = null;
+      const plansRequest = fetchPlansData().catch((): PlansPayload => ({ plans: [], latestVerify: null }));
+      let plansData: PlansPayload;
       const staticMode = isStaticMode();
       if (staticMode) {
         const [boot, plansRes] = await Promise.all([
           loadStaticBootstrap(force),
-          fetchPlansData().catch(() => ({ plans: [], latestVerify: null })),
+          plansRequest,
         ]);
         config = boot.config; catalog = boot.catalog; map = boot.map; blueprint = boot.blueprint; auditSummary = boot.auditSummary;
-        plans = plansRes.plans ?? [];
-        latestVerify = plansRes.latestVerify ?? null;
+        plansData = plansRes;
       } else {
         const [cfg, cat, mp, plansRes] = await Promise.all([
           api<ReaderConfig>('/api/config'),
           api<Catalog>('/api/catalog'),
           api<KnowledgeMap>('/api/map'),
-          fetchPlansData().catch(() => ({ plans: [], latestVerify: null })),
+          plansRequest,
         ]);
         config = cfg; catalog = cat; map = mp;
-        plans = plansRes.plans ?? [];
-        latestVerify = plansRes.latestVerify ?? null;
+        plansData = plansRes;
       }
       const { navigation } = map;
       const previousProject = dataRef.current ? dataRef.current.config.projectId : safeRead('lumine:active-project') || null;
@@ -508,8 +508,9 @@ function ReaderApp() {
         issues: [...catalog.issues ?? [], ...navigation.issues],
         blueprint: blueprint ?? preserved?.blueprint,
         auditSummary: auditSummary ?? preserved?.auditSummary,
-        plans,
-        latestVerify,
+        plans: plansData.plans ?? [],
+        groups: plansData.groups,
+        latestVerify: plansData.latestVerify ?? null,
         lensSummary: preserved?.lensSummary,
       };
       const rev = ++bootstrapRevision.current;
@@ -709,7 +710,7 @@ function ReaderApp() {
             {projectNotice && <div className="status-panel" role="status">{projectNotice}<button onClick={() => setProjectNotice('')}>{t('close')}</button></div>}
             {bootstrapError && <div className="status-panel error" role="alert">{bootstrapError}<button onClick={() => void loadBootstrap()}>{t('retry')}</button></div>}
             {route.kind === 'home' && <HomeView data={data} projectId={projectId} locale={locale} onSection={onSection} onDocument={onDocument} onCopy={onCopy} />}
-            {route.kind === 'plans' && <PlansView plans={data.plans} latestVerify={data.latestVerify} selectedSlug={route.slug} locale={locale} onSelectSlug={onPlans} onDirectSource={onDirectSource} />}
+            {route.kind === 'plans' && <PlansView plans={data.plans} groups={data.groups} latestVerify={data.latestVerify} group={route.group} selectedSlug={route.slug} locale={locale} onSelect={onPlans} onDirectSource={onDirectSource} />}
             {route.kind === 'lens' && <LensView locale={locale} onDocument={onDocument} onDirectSource={onDirectSource} />}
             {route.kind === 'search' && <SearchView key={projectId ?? 'unregistered'} locale={locale} projectId={projectId} catalog={data.catalog} initialQuery={route.query} legacyCollection={route.legacyCollection} onDocument={onDocument} onCopy={onCopy} />}
             {route.kind === 'section' && <SectionView data={data} id={route.id} locale={locale} onDocument={onDocument} onHome={onHome} />}

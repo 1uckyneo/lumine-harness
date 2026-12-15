@@ -23,7 +23,14 @@ for(const name of names){for(const locale of ['zh-CN','en']){const base=locale==
 const sessionCtx=fs.readFileSync(path.join(root,'src/harness/core/session-context.ts'),'utf8');
 assert.doesNotMatch(sessionCtx,/三核|3-core/i,'Stale 3-core term in session-context.ts');
 for(const f of files(path.join(root,'src/browser')).filter(f=>/\.(?:tsx?|html)$/.test(f))){const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,/ · /,'Mechanical middle-dot separator in browser UI: '+path.relative(root,f));}
-for(const rel of ['SKILL.md','assets/root/AGENTS.md','assets/locales/en/root/AGENTS.md','assets/docs-seed/index.md','assets/locales/en/docs-seed/index.md',...files(path.join(root,'references')).map(f=>path.relative(root,f))]){const f=path.join(root,rel);const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+rel);assert.doesNotMatch(body,/\/(?:Users|home)\/[^/\s]+\//,'Private path in '+rel);}
+const seeds=[];
+for(const [base, heading] of [['assets/docs-seed','方案目录'],['assets/locales/en/docs-seed','Plan Index']]){
+  const dir=path.join(root,base);
+  assert.deepEqual(files(dir).map(file=>path.relative(dir,file).split(path.sep).join('/')).sort(),['README.md','plans/README.md'],'Unexpected documentation templates in '+base);
+  assert.ok(fs.readFileSync(path.join(dir,'plans/README.md'),'utf8').split(/\r?\n/).includes('## '+heading),'Missing plan index heading in '+base);
+  seeds.push(base+'/README.md',base+'/plans/README.md');
+}
+for(const rel of ['SKILL.md','assets/root/AGENTS.md','assets/locales/en/root/AGENTS.md',...seeds,...files(path.join(root,'references')).map(f=>path.relative(root,f))]){const f=path.join(root,rel);const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+rel);assert.doesNotMatch(body,/\/(?:Users|home)\/[^/\s]+\//,'Private path in '+rel);}
 for(const rel of ['README.md','README.zh-CN.md']){const f=path.join(repoRoot,rel);if(fs.existsSync(f)){const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+rel);}}
 const repowikiDir=path.join(repoRoot,'docs/repowiki');
 if(fs.existsSync(repowikiDir)){for(const f of files(repowikiDir)){assert.ok(f.endsWith('.md'),'docs/repowiki must stay 100% pure Markdown: '+path.relative(repoRoot,f));if(path.basename(f)==='架构演进与反膨胀宪章.md')continue;const body=fs.readFileSync(f,'utf8');assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+path.relative(repoRoot,f));}}

@@ -110,7 +110,7 @@ items:
 | 文件 | 职责 |
 | --- | --- |
 | [README.zh-CN.md](source://README.zh-CN.md) | 面向使用者的中文快速开始、自然对话示范与双源安装入口 |
-| [docs/index.md](source://docs/index.md) | 本仓资料职责导航与常用命令入口 |
+| [docs/README.md](source://docs/README.md) | 本仓资料职责导航与常用命令入口 |
 | [AGENTS.md](source://AGENTS.md) | Lumine Harness 源码仓库维护者协作约定 |
 | [reader.tsx#ReaderApp](source://skills/lumine-harness/src/browser/reader.tsx#ReaderApp) | Lumine 阅读器主界面入口 |
 | [reader-daemon.ts#manageWikiReader](source://skills/lumine-harness/src/harness/wiki/reader-daemon.ts#manageWikiReader) | Lumine 阅读器受控启停与端口冲突避让 |

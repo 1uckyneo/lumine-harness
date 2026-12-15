@@ -41,11 +41,17 @@ test("locale is pinned before proposal content; clean installation has four new 
 			const cfg = JSON.parse(readFileSync(path.join(f.root, ".lumine/project.json"), "utf8"));
 			assert.equal(cfg.locale, locale);
 			assert.equal(cfg.design.openArtifactDir, "docs/plans");
-			assert.equal(existsSync(path.join(f.root, cfg.design.openArtifactDir)), false);
+			const marker = JSON.parse(readFileSync(path.join(f.root, ".lumine/root.json"), "utf8"));
+			const distribution = JSON.parse(readFileSync(path.join(resolveSkillPackageRoot(import.meta.url), "assets/harness/root.json"), "utf8"));
+			assert.equal(marker.distributionVersion, distribution.distributionVersion);
 			const instructions = readFileSync(path.join(f.root, "AGENTS.md"), "utf8");
 			const [title] = instructions.split("\n");
 			assert.equal(title, locale === "zh-CN" ? "# 项目协作约定" : "# Project Collaboration Rules");
-			for (const rootDoc of ["AGENTS.md", "docs/index.md"]) assert.doesNotMatch(readFileSync(path.join(f.root, rootDoc), "utf8"), /\{\{[a-z_]+\}\}/);
+			for (const rootDoc of [
+				"AGENTS.md",
+				"docs/README.md",
+				"docs/plans/README.md"
+			]) assert.doesNotMatch(readFileSync(path.join(f.root, rootDoc), "utf8"), /\{\{[a-z_]+\}\}/);
 			for (const name of [
 				"plan",
 				"run",
@@ -53,7 +59,16 @@ test("locale is pinned before proposal content; clean installation has four new 
 				"design"
 			]) assert.ok(existsSync(path.join(f.root, ".agents/skills/lumine-" + name + "/SKILL.md")));
 			assert.equal(existsSync(path.join(f.root, "ARCHITECTURE.md")), false);
-			assert.equal(existsSync(path.join(f.root, "docs/index.md")), true);
+			assert.ok(instructions.includes("](docs/README.md)"));
+			assert.ok(readFileSync(path.join(f.root, "docs/README.md"), "utf8").includes("](./plans/README.md)"));
+			const plans = readFileSync(path.join(f.root, "docs/plans/README.md"), "utf8");
+			assert.ok(plans.split("\n").includes(locale === "zh-CN" ? "## 方案目录" : "## Plan Index"));
+			assert.doesNotMatch(plans, /\]\(.*specs\/README\.md\)/);
+			for (const rel of [
+				"docs/index.md",
+				"docs/references",
+				"docs/plans/archive"
+			]) assert.equal(existsSync(path.join(f.root, rel)), false);
 			assert.equal(existsSync(path.join(f.root, "docs/workflow-artifacts.md")), false);
 			assert.equal(existsSync(path.join(f.root, "docs/FRONTEND.md")), false);
 			assert.deepEqual(discoverSharedSkills(f.root).map((skill) => skill.name), [
@@ -173,7 +188,11 @@ test("adoption and upgrade preserve unreviewed document rules and a human-mainta
 				mode
 			});
 			for (const relative of Object.keys(bodies)) assert.equal(proposal.operations.find((operation) => operation.path === relative)?.action, "preserve");
-			for (const relative of ["docs/workflow-artifacts.md", "docs/FRONTEND.md"]) assert.ok(proposal.warnings.some((warning) => warning.includes(relative)));
+			for (const relative of [
+				"docs/index.md",
+				"docs/workflow-artifacts.md",
+				"docs/FRONTEND.md"
+			]) assert.ok(proposal.warnings.some((warning) => warning.includes(relative)));
 			applyProposal(f.save(proposal));
 			for (const [relative, body] of Object.entries(bodies)) assert.equal(readFileSync(path.join(f.root, relative), "utf8"), body);
 		} finally {
@@ -181,11 +200,50 @@ test("adoption and upgrade preserve unreviewed document rules and a human-mainta
 		}
 	}
 });
+test("upgrading a legacy docs entry adds missing indexes once and preserves subsequent edits", () => {
+	const f = fixture();
+	try {
+		const legacy = path.join(f.root, "docs/index.md");
+		const original = "# 站点首页\n保留已有站点入口。\n";
+		mkdirSync(path.dirname(legacy));
+		writeFileSync(legacy, original);
+		const proposal = createProposal(f.root, {
+			locale: "zh-CN",
+			mode: "upgrade"
+		});
+		assert.equal(proposal.operations.find((op) => op.path === "docs/index.md")?.action, "preserve");
+		assert.equal(existsSync(path.join(f.root, "docs/README.md")), false);
+		applyProposal(f.save(proposal));
+		const edited = {
+			"docs/README.md": "# 项目资料\n[站点首页](./index.md)\n",
+			"docs/plans/README.md": "# 方案与计划\n\n## 方案目录\n\n- [上线方案](./上线方案/specs/README.md)\n"
+		};
+		for (const [relative, body] of Object.entries(edited)) {
+			assert.ok(existsSync(path.join(f.root, relative)));
+			writeFileSync(path.join(f.root, relative), body);
+		}
+		for (const locale of ["zh-CN", "en"]) {
+			const next = createProposal(f.root, {
+				locale,
+				mode: "upgrade"
+			});
+			applyProposal(f.save(next));
+			for (const [relative, body] of Object.entries(edited)) {
+				assert.equal(next.operations.find((op) => op.path === relative)?.action, "preserve");
+				assert.equal(readFileSync(path.join(f.root, relative), "utf8"), body);
+			}
+			assert.equal(readFileSync(legacy, "utf8"), original);
+		}
+	} finally {
+		f.clean();
+	}
+});
 test("reviewed document retirement is explicit for old managed defaults and restores exact originals on rollback", () => {
 	const f = fixture();
 	try {
 		applyProposal(f.save(createProposal(f.root, { locale: "en" })));
 		const oldDefaults = {
+			"docs/index.md": "# Previous documentation\nPreserve the release checklist.\n",
 			"docs/workflow-artifacts.md": "# Work artifact responsibilities\nKeep one product proposal and one execution record.\n",
 			"docs/FRONTEND.md": "# Interface implementation conventions\nProvide accessible state feedback.\n"
 		};
@@ -204,22 +262,25 @@ test("reviewed document retirement is explicit for old managed defaults and rest
 			mode: "upgrade"
 		});
 		for (const relative of Object.keys(oldDefaults)) assert.equal(unreviewed.operations.find((operation) => operation.path === relative)?.action, "preserve");
-		const previousIndex = readFileSync(path.join(f.root, "docs/index.md"), "utf8");
-		const reconciledIndex = "# Project documentation\nApplicable artifact rules are linked here; interface rules are in the authorized engineering standard.\n";
+		const previousIndex = readFileSync(path.join(f.root, "docs/README.md"), "utf8");
+		const reconciledIndex = previousIndex + "\nPreserve the release checklist. Applicable artifact rules are linked here. Interface rules are in the authorized engineering standard.\n";
 		const proposal = createProposal(f.root, {
 			locale: "en",
 			mode: "upgrade",
 			reviewedRetirements: Object.keys(oldDefaults),
-			overrides: { "docs/index.md": Buffer.from(reconciledIndex).toString("base64") }
+			overrides: { "docs/README.md": Buffer.from(reconciledIndex).toString("base64") }
 		});
 		for (const relative of Object.keys(oldDefaults)) assert.equal(proposal.operations.find((operation) => operation.path === relative)?.action, "delete");
 		const proposalFile = f.save(proposal);
 		applyProposal(proposalFile);
 		for (const relative of Object.keys(oldDefaults)) assert.equal(existsSync(path.join(f.root, relative)), false);
-		assert.equal(readFileSync(path.join(f.root, "docs/index.md"), "utf8"), reconciledIndex);
+		assert.equal(readFileSync(path.join(f.root, "docs/README.md"), "utf8"), reconciledIndex);
+		const repeat = createProposal(f.root, { mode: "upgrade" });
+		assert.equal(repeat.operations.some((op) => op.path === "docs/index.md"), false);
+		assert.equal(repeat.operations.find((op) => op.path === "docs/README.md")?.action, "preserve");
 		assert.deepEqual(rollbackProposal(proposalFile).conflicts, []);
 		for (const [relative, body] of Object.entries(oldDefaults)) assert.equal(readFileSync(path.join(f.root, relative), "utf8"), body);
-		assert.equal(readFileSync(path.join(f.root, "docs/index.md"), "utf8"), previousIndex);
+		assert.equal(readFileSync(path.join(f.root, "docs/README.md"), "utf8"), previousIndex);
 	} finally {
 		f.clean();
 	}
@@ -274,7 +335,7 @@ test("root instructions use the configured Wiki and declare only existing standa
 			assert.doesNotMatch(initial, /\]\((?:<)?AGENTS\.md(?:>)?\)/);
 			assert.ok(!initial.includes("knowledge/engineering/README.md"));
 			assert.equal(existsSync(path.join(f.root, "knowledge/engineering/README.md")), false);
-			const initialIndex = document(pending, "docs/index.md");
+			const initialIndex = document(pending, "docs/README.md");
 			assert.ok(initialIndex.includes("](<../knowledge>)"));
 			assert.ok(!initialIndex.includes("repo-wiki/README.md"));
 			mkdirSync(path.join(f.root, "knowledge/engineering"), { recursive: true });
@@ -284,10 +345,33 @@ test("root instructions use the configured Wiki and declare only existing standa
 			const ready = instructions(readyProposal);
 			assert.ok(ready.includes("knowledge/engineering/README.md"));
 			assert.ok(ready.includes("](<knowledge/README.md>)"));
-			assert.ok(document(readyProposal, "docs/index.md").includes("](<../knowledge/README.md>)"));
+			assert.ok(document(readyProposal, "docs/README.md").includes("](<../knowledge/README.md>)"));
 		} finally {
 			f.clean();
 		}
+	}
+});
+test("a Wiki rooted at docs owns its README and cannot be replaced by a navigation template", () => {
+	const f = fixture();
+	try {
+		mkdirSync(path.join(f.root, "docs"));
+		const wiki = path.join(f.root, "docs/README.md");
+		const body = "# Project Wiki\nTeam-maintained overview.\n";
+		writeFileSync(wiki, body);
+		const config = {
+			schemaVersion: 2,
+			locale: "en",
+			wiki: { root: "docs" }
+		};
+		const proposal = createProposal(f.root, { overrides: { ".lumine/project.json": Buffer.from(JSON.stringify(config)).toString("base64") } });
+		assert.ok(!proposal.operations.some((op) => op.path === "docs/README.md"));
+		applyProposal(f.save(proposal));
+		assert.equal(readFileSync(wiki, "utf8"), body);
+		const instructions = readFileSync(path.join(f.root, "AGENTS.md"), "utf8");
+		assert.equal(instructions.match(/docs\/README\.md/g)?.length, 1);
+		assert.ok(!instructions.includes("docs/plans/README.md"));
+	} finally {
+		f.clean();
 	}
 });
 test("health checks declared standards routes while allowing pending Wiki content", () => {

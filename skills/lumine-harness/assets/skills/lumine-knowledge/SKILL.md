@@ -13,6 +13,7 @@ description: 构建与维护面向人类深度理解的 RepoWiki（docs/repowiki
 
 ## 目录结构与 `zh-CN` 命名规范
 
+- 从 `docs/README.md` 链接到 RepoWiki 总览和方案总览。仅在已有 `docs/references/` 时维护并链接其 `README.md`，说明资料来源、用途和访问限制。资料按需读取，保留原有隔离规则。
 - **`docs/repowiki/` 保持 100% 纯净 Markdown**（仅放 `.md`）：
   - `README.md`：项目总览、系统上下文图与阅读地图。
   - `features/`：已交付并升格的长期产品功能说明与业务规则。

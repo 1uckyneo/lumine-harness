@@ -71,12 +71,12 @@ flowchart LR
 | 读者关心的问题 | 唯一权威落点 | 严禁重复维护的内容 |
 | --- | --- | --- |
 | 为什么做、业务规则与验收标准是什么 | `docs/plans/<方案名称>/specs/`（`README.md` 薄总览 + `<模块规格名>.md`） | 详细文件级步骤与执行日志 |
-| 界面与交互最终长什么样 | `docs/plans/<方案名称>/design/`（离线 HTML 原型 / Open Artifacts 工程） | 把大段 HTML 交互稿粘贴进规格正文 |
-| 分几步改哪些文件、做到哪一步 | `docs/plans/<方案名称>/tasks/`（`README.md` 索引表 + `<任务名>.md` 蓝图与 `- [ ]`） | 在 `tasks/README.md` 重复复制复选框 |
+| 界面与交互最终长什么样 | `docs/plans/<方案名称>/design/`（首份设计附总览，支持 HTML 原型、Open Artifacts 工程和原位页面） | 把大段 HTML 交互稿粘贴进规格正文 |
+| 分几步改哪些文件、做到哪一步 | `docs/plans/<方案名称>/tasks/`（`README.md` 目录链接 + `<任务名>.md` 蓝图与 `- [ ]`） | 在 `tasks/README.md` 重复复制复选框 |
 | 实际测了什么、能否验收 | `docs/plans/<方案名称>/validation/`（`README.md` + 实机截图/日志） | 仅有“通过”字样而无命令或实机依据 |
 | 当前系统实际上怎样运行 | `docs/repowiki/`（含升格后的 `features/`、架构、ADR 与指南） | 把未落地的新方案冒充系统现状 |
 
-明确的小范围修复、规则维护、纯问答与只读诊断不建方案包，直接按授权完成；凡需要落盘审阅的方案统一进入 `docs/plans/<方案名称>/`。
+明确的小修、规则维护、问答与只读诊断可直接完成。需要落盘审阅的方案放在 `docs/plans/<方案名称>/`。建包时由 `lumine-plan` 登记在进行中总览，归档成功后由 `lumine-run` 更新两组目录。详见[方案总览与阅读顺序](../features/阅读器与规划闭环.md#plan-overviews)。
 
 ## 弹性把关、内置 Grilling 与四层验收
 

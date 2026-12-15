@@ -2,7 +2,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
-import { findPlanPackage, listPlanPackages, readLatestVerifySummary } from '../core/plans-manager.ts';
+import { findPlanPackage, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { containedPath, hash, isExcluded, readSource, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from './engine.ts';
 import { analyzeChangeLens } from './change-lens.ts';
@@ -92,7 +92,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
       }
       if (url.pathname === '/api/plans') {
         json(response, 200, {
-          plans: listPlanPackages(root, { includeArchived: true }),
+          ...readPlanView(root),
           latestVerify: readLatestVerifySummary(root)
         });
         return;

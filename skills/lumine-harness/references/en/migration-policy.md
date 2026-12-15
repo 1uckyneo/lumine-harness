@@ -26,4 +26,8 @@ Install selected adapters only, respecting host requirements for user configurat
 
 Map each existing artifact clearly in the proposal: active specs/designs/tasks/acceptance into `docs/plans/<plan-name>/{specs/,design/,tasks/,validation/}`, living architecture/features/decisions/guides into `docs/repowiki/`, delivered archives in `docs/plans/archive/`, and private originals in `.lumine/local/`.
 
-Do not generate root `ARCHITECTURE.md` or `docs/FRONTEND.md` by default. Migrate unique content to `docs/repowiki/` and repair active links before retiring legacy files through an authorized proposal; preserve and report anything unsafe to retire.
+Preserve `docs/index.md` by default, including unchanged managed copies. The Agent merges unique material into `docs/README.md`, preserving human-maintained navigation and custom Wiki home pages. Check root instructions, relative links, `source://` references, Wiki watch paths, and site builds. Keep the original and report any outstanding dependencies or unclear ownership. Assess nested indexes separately.
+
+Include reviewed content in the proposal through `--overrides`. Only add a path to `--reviewed-retirements` after verifying that removal is safe and authorized. Review files to keep, replace, and remove. Confirm that another upgrade does not recreate the retired entry. The Agent updates preserved Wiki pages and their lock file separately.
+
+Do not generate root `ARCHITECTURE.md` or `docs/FRONTEND.md` by default. Migrate unique content to `docs/repowiki/` and repair active links before retiring legacy files through an authorized proposal. Preserve and report anything unsafe to retire.

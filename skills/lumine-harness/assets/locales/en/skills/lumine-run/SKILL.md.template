@@ -31,5 +31,8 @@ description: Execute approved plans (docs/plans/ specs/ and tasks/) or scoped fi
    - **Runtime**: real browser/CLI runs and screenshots; mark `na` when not applicable.
    - **Knowledge**: affected `docs/repowiki/` pages verified and synced (including structure review notes).
    - **Human**: **never self-approve**; leave as `pending` for explicit human sign-off.
+   - Before delivery, check `tasks/README.md`, `validation/README.md` and, when designs exist, `design/README.md`. Fill gaps and preserve the index order when updating progress or evidence.
 6. **Promote by Content Type, Review Structure & Archive (after human sign-off)**:
    Promote lasting docs into `docs/repowiki/{features,architecture,decisions,guides}/`, complete a RepoWiki structure review (checking `wiki lens` uncovered modules and `wiki audit` `DOC_TOO_BROAD` signals), then run `./.lumine/cli plan archive <plan-name>` to archive the package under `docs/plans/archive/`.
+   - The archive command leaves both overviews untouched. On failure, leave entries in place. On success, create `docs/plans/archive/README.md` if needed. Move the plan from `## Plan Index` in `docs/plans/README.md` to the same heading in the archive overview, listing it once. Fix affected links in both files and preserve the order of other entries.
+   - After the last plan leaves the active group, keep its overview, note there are no active plans and link to `./archive/README.md` outside the index section.

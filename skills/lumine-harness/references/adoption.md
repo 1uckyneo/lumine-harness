@@ -28,7 +28,13 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 
 按 [迁移策略](migration-policy.md) 保护实际内容和恢复状态。安装维护的同一具体范围已有授权时不重复询问；新范围或不可安全决定的冲突再请求用户决定。用户级配置和外部动作遵守独立授权范围。
 
-采用与升级将旧 `AGENTS.md` 和有效规则逐项归位：保留基础边界与短路由（目标 ≤ 120 行，复杂多仓上限 ≤ 150 行），技术细则迁入 `docs/repowiki/guides/` 所属规范，独有规则先迁后删，框架维护解释和过期讨论表述删除或改写。资料导航优先复用人工维护的 `docs/index.md`；不默认生成根 `ARCHITECTURE.md` 或 `docs/FRONTEND.md`。
+采用与升级时，逐项核对旧 `AGENTS.md` 中的有效规则。保留基础边界与短路由（目标 ≤ 120 行，复杂多仓上限 ≤ 150 行），技术细则迁入项目 Wiki 所属规范，独有规则先迁后删。不默认生成根 `ARCHITECTURE.md` 或 `docs/FRONTEND.md`。
+
+安装器在首次采用和升级时补齐项目资料导航 `docs/README.md` 与方案目录 `docs/plans/README.md`。保留人工维护的入口。若有旧版 `docs/index.md`，由 Agent 按[迁移策略](migration-policy.md)核对内容、引用和站点用途，合并后再决定是否移除。
+
+- 在方案目录的 `## 方案目录` 下按阅读顺序列出真实方案，格式为 `- [名称](./方案名/specs/README.md)`。首次接入已有方案时补齐链接，新增、改名、归档时同步更新。
+- 首次有归档时，由 Agent 建立 `docs/plans/archive/README.md`。在 `docs/plans/README.md` 的「方案目录」小节外链接归档入口，避免把归档当作当前方案。已有归档时核对并补齐入口。
+- 项目有 `docs/references/` 时，由 Agent 维护其中的 `README.md`，说明现有参考资料的用途和访问边界，从项目资料导航链接过去。没有可列出的资料时，不创建空目录或占位页。
 
 <!-- LH-ADOPT-04 -->
 采用 [项目合同](harness-contract.md)，安装选定语言的四个日常 Skill、模板及 `.lumine/`，合并项目有效约束。按 [阶段交接指导](../assets/skills/lumine-plan/references/stage-handoff.md) 核对安装或升级后的根规则与日常 Skills：用户自然对话推进、Agent 自主路由 Skill、跨阶段弹性把关、阶段内自主推进。业务根规则保持宿主中立，所选 Adapter 的实际配置单独维护。安装后由当前 Agent 接续 `lumine-knowledge` 的 [建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)：先运行 `./.lumine/cli wiki blueprint --json`，按真实架构与业务能力规划 100% 纯 Markdown 的 `docs/repowiki/`（`zh-CN` 项目正文文件名默认简体中文，4 个分类子目录固定小写英文），默认深入覆盖主要模块并交付贴合本项目的自然对话协作指南（禁止教用户背诵内部目录口令，**且必须在项目的 `Lumine 协作指南` 中同时收录「方案包阶段状态 7 项」与「分层验收状态 6 项」两张速查表**）。升级仅处理本次受影响的规则、指南、模块和缺口，保留已有知识与人工修改，不重刷全库。

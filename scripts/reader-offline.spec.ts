@@ -51,7 +51,7 @@ test('live reader offers a ZIP, while the offline folder opens directly with no 
   await context.setOffline(true);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('requestfailed', request => errors.push(request.url()));
+  page.on('requestfailed', request => errors.push(request.url() + ' ' + request.failure()?.errorText));
   page.on('request', request => {
     if (/^https?:/.test(request.url()) || ['xhr', 'fetch'].includes(request.resourceType())) errors.push(request.url());
   });
@@ -123,6 +123,133 @@ test('live and offline readers distinguish Lumine fences from ordinary HTML and 
   await exportWikiSite(root, folder, { offline: true, assetsRoot });
   await context.setOffline(true);
   await checkReader(pathToFileURL(path.join(folder, 'index.html')).href);
+});
+
+test('plan overviews, ordered designs and addressable groups work live and offline', async ({ page, context }, info) => {
+  const root = info.outputPath('project');
+  const folder = info.outputPath('offline');
+  writeProject(root, '方案与计划');
+  const put = (file: string, markdown: string) => {
+    const destination = path.join(root, 'docs/plans', file);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    writeFileSync(destination, markdown);
+  };
+  put('README.md', [
+    '# 项目路线', '', '参见[其他方案](./next/)。', '', '## 方案目录', '',
+    '- [查看首版](./首版/specs/README.md)', '- [下一版](./next/)', '', '## 历史', '', '[往期记录](./archive/README.md)',
+  ].join('\n'));
+  put('首版/specs/README.md', [
+    '---', 'inPlace:', '  - label: 结算页面', '    routeUrl: /checkout', '---', '# 首版详情', '', '[设计说明](../design/README.md)',
+  ].join('\n'));
+  put('首版/design/README.md', [
+    '# 设计说明', '', '## 设计目录', '',
+    '- [打开结算](./checkout.html)', '- [原位页面](/checkout)', '- [打开购物车](./cart.html)', '', '[回到规格](../specs/README.md)',
+  ].join('\n'));
+  put('首版/design/checkout.html', '<p>结算原型</p>');
+  put('首版/design/cart.html', '<p>购物车原型</p>');
+  put('next/specs/README.md', '# 下一版详情\n\n[设计文档](../design/)');
+  put('next/design/README.md', '# 只有文字的设计\n\n[回到规格](../specs/README.md)');
+  put('archive/README.md', '# 历史版本\n\n## 方案目录\n\n| 名称 | 说明 |\n| --- | --- |\n| [查看旧版](./old/) | 历史记录 |');
+  put('archive/old/specs/README.md', '---\nid: shipped\n---\n# 已交付的旧版');
+
+  const prose = page.locator('.plan-prose');
+  const detail = page.locator('.spec-detail-header h2');
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const check = async (url: string) => {
+    const mode = url.startsWith('file:') ? 'offline' : 'live';
+    await page.goto(url + '?view=plans');
+    await expect(prose).toContainText('项目路线');
+    await expect(page.locator('.spec-list-head strong')).toHaveText(['首版详情', '下一版详情']);
+    await page.screenshot({ path: info.outputPath(`overview-${mode}.png`), fullPage: true });
+    await prose.getByRole('link', { name: '查看首版' }).click();
+    await expect(detail).toHaveText('首版详情');
+    await prose.getByRole('link', { name: /设计说明/ }).click();
+    await expect(page.locator('.spec-board-pill strong')).toHaveText(['设计总览', 'checkout', '结算页面', 'cart']);
+    await page.screenshot({ path: info.outputPath(`design-${mode}.png`), fullPage: true });
+    await prose.getByRole('link', { name: /打开结算/ }).click();
+    await expect(page.frameLocator('.spec-iframe-frame iframe').locator('p')).toHaveText('结算原型');
+    await page.getByRole('button', { name: /返回.*设计总览/ }).click();
+    await prose.getByRole('link', { name: /原位页面/ }).click();
+    await expect(page.locator('.spec-inplace-head h3')).toHaveText('结算页面');
+    await page.getByRole('tab', { name: '设计总览' }).click();
+    await prose.getByRole('link', { name: '回到规格' }).click();
+    await expect(page.locator('.spec-subtabs [aria-selected=true]')).toHaveText('规格');
+    await page.getByRole('button', { name: '进行中方案总览' }).click();
+    await prose.getByRole('link', { name: '下一版' }).click();
+    await prose.getByRole('link', { name: /设计文档/ }).click();
+    await expect(prose).toContainText('只有文字的设计');
+    await expect(page.locator('.spec-board-strip, .spec-iframe-frame')).toHaveCount(0);
+    await prose.getByRole('link', { name: '回到规格' }).click();
+    await expect(prose).toContainText('下一版详情');
+    await page.getByRole('button', { name: '返回总览', exact: true }).click();
+    await prose.getByRole('link', { name: '往期记录' }).click();
+    await expect(prose).toContainText('历史版本');
+    await prose.getByRole('link', { name: '查看旧版' }).click();
+    await expect(detail).toHaveText('已交付的旧版');
+    await expect(page.locator('.segmented-toggle [aria-pressed=true]')).toContainText('已归档');
+    await page.reload();
+    await expect(detail).toHaveText('已交付的旧版');
+    await page.getByRole('button', { name: '进行中 (2)' }).click();
+    await expect(prose).toContainText('项目路线');
+    await page.goBack();
+    await expect(detail).toHaveText('已交付的旧版');
+    await page.goForward();
+    await expect(prose).toContainText('项目路线');
+    await page.goto(url + '?view=plans&plan=old');
+    await expect(detail).toHaveText('已交付的旧版');
+    await page.getByRole('button', { name: '归档方案总览' }).click();
+    await expect(prose).toContainText('历史版本');
+    for (const ref of ['old', 'shipped']) {
+      await page.goto(url + '?view=plans&group=active&plan=' + ref);
+      await expect(detail).toHaveText('已交付的旧版');
+      await expect(page.locator('.segmented-toggle [aria-pressed=true]')).toContainText('已归档');
+      await page.getByRole('button', { name: '返回总览', exact: true }).click();
+      await expect(prose).toContainText('历史版本');
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try { await check(reader.url + '/'); }
+  finally { await reader.close(); }
+  await exportWikiSite(root, folder, { offline: true, assetsRoot });
+  await page.setViewportSize({ width: 360, height: 820 });
+  await context.setOffline(true);
+  page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()); });
+  await check(pathToFileURL(path.join(folder, 'index.html')).href);
+  expect(errors).toEqual([]);
+});
+
+test('plan overviews allow an empty group and older data without group metadata', async ({ page }, info) => {
+  const root = info.outputPath('single');
+  writeProject(root, '方案与计划');
+  const plans = path.join(root, 'docs/plans');
+  mkdirSync(path.join(plans, 'archive/old/specs'), { recursive: true });
+  writeFileSync(path.join(plans, 'README.md'), '# 暂无进行中的方案');
+  writeFileSync(path.join(plans, 'archive/old/specs/README.md'), '# 已完成的工作');
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await page.goto(reader.url + '/?view=plans');
+    await expect(page.locator('.plan-prose')).toContainText('暂无进行中的方案');
+    await expect(page.locator('.spec-detail-header')).toHaveCount(0);
+    await page.route('**/api/plans', async route => {
+      const { plans, latestVerify } = await (await route.fetch()).json();
+      await route.fulfill({ json: { plans, latestVerify } });
+    });
+    await page.reload();
+    await expect(page.locator('.spec-detail-header h2')).toHaveText('已完成的工作');
+    await expect(page.locator('.specs-list')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '返回总览' })).toHaveCount(0);
+    await page.getByRole('button', { name: '进行中 (0)' }).click();
+    await expect(page.locator('.specs-page .status-panel')).toContainText('尚未创建');
+    await expect(page.locator('.spec-detail-header')).toHaveCount(0);
+    mkdirSync(path.join(plans, 'old/specs'), { recursive: true });
+    writeFileSync(path.join(plans, 'old/specs/README.md'), '---\nid: newer\n---\n# 同名新方案');
+    await page.goto(reader.url + '/?view=plans&group=archived&plan=old');
+    await expect(page.locator('.spec-detail-header h2')).toHaveText('已完成的工作');
+    await page.goto(reader.url + '/?view=plans&group=active&plan=old');
+    await expect(page.locator('.spec-detail-header h2')).toHaveText('同名新方案');
+  } finally { await reader.close(); }
 });
 
 test('live and offline flowcharts keep right angles, title spacing and explicit curves', async ({ page, context }, info) => {

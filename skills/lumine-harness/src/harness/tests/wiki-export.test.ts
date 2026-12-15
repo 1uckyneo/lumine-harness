@@ -83,6 +83,13 @@ text: Fallback text.
 `);
     assert.equal(syncWiki(root, ['service-arch']).synced.length, 1);
 
+    mkdirSync(path.join(root, 'docs/plans/demo/specs'), { recursive: true });
+    writeFileSync(path.join(root, 'docs/plans/README.md'), '## Plan Index\n- [Demo](./demo/)\n\n[Reference](../references/private.md)');
+    writeFileSync(path.join(root, 'docs/plans/demo/specs/README.md'), '# Demo');
+    writeFileSync(path.join(root, 'docs/plans/demo/specs/index.md'), '# Excluded chapter');
+    writeFileSync(path.join(root, 'docs/repo-wiki/index.md'), '---\ntitle: Excluded Wiki entry\n---\n# Excluded');
+    mkdirSync(path.join(root, 'docs/references'));
+    writeFileSync(path.join(root, 'docs/references/private.md'), 'super-secret-value');
     const exported = await exportWikiSite(root, out, { assetsRoot: assets });
     assert.equal(exported.documents, 1);
     assert.ok(exported.sources >= 1);
@@ -93,6 +100,10 @@ text: Fallback text.
     assert.match(html, /href="\.\/styles\.css"/);
     assert.match(html, /src="\.\/reader\.js"/);
 
+    const view = JSON.parse(readFileSync(path.join(out, 'data/plans.json'), 'utf8'));
+    assert.equal(view.groups.active.path, 'docs/plans/README.md');
+    assert.equal(view.plans[0].specDocs.length, 1);
+    assert.doesNotMatch(JSON.stringify(view), /super-secret-value|Excluded chapter/);
     const bootstrap = JSON.parse(readFileSync(path.join(out, 'data/bootstrap.json'), 'utf8'));
     assert.equal(bootstrap.mode, 'static');
     assert.equal(bootstrap.config.staticMode, true);
@@ -133,7 +144,8 @@ text: Fallback text.
     assert.deepEqual(files['data/search-index.json'], searchIndex);
     assert.equal(files[symSourcePath].text, srcPayload.text);
     assert.match(files[bootstrap.explainerFiles['service-arch:demo-exp']], /Content-Security-Policy.*Demo/s);
-    assert.ok(files['data/plans.json'] && files['data/lens.json']);
+    assert.ok(files['data/lens.json']);
+    assert.deepEqual(files['data/plans.json'], view);
     await assert.rejects(exportWikiSite(root, folder, { offline: true, assetsRoot: assets }), /EXPORT_OUT_EXISTS/);
     assert.equal(readFileSync(path.join(folder, 'assets/content.js'), 'utf8'), script);
 

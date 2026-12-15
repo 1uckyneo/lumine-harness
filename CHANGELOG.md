@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.9.0 - 2026-12-15
+
+- **Upgrade notice.** Lumine now uses `README.md` as the only directory entry under `docs/`. It ignores `index.md` in navigation, task counts and acceptance records. After updating the global Skill, review each project’s upgrade proposal, preserve unique content from older files and repair links. Keep existing site entry points intact.
+- Open the active or archived plan overview first, follow direct links into any plan and return to its group. Each plan tab opens its own overview when available. Add `design/README.md` with the first design.
+- Order plans and their documents with lists or tables in the corresponding README index section. Unlisted items stay accessible. `plan check` warns about duplicate, broken and out-of-scope index links without changing the order or blocking on these warnings alone.
+
 ## 3.8.0 - 2026-12-15
 
 - Use `yaml lumine` for structured views and `html lumine` for interactive canvases. Existing `lumine-view` and `lumine-html` blocks keep working alongside the new syntax. Plain YAML and HTML code samples stay inert.

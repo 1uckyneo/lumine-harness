@@ -2,7 +2,7 @@
 // Source: skills/lumine-harness/src/harness/wiki/export.ts
 import { loadProjectConfig, resolveProjectPath } from "../core/project-config.mjs";
 import { parseViewBlock, viewFences, viewMarkdownText } from "./view-blocks.mjs";
-import { listPlanPackages, readLatestVerifySummary } from "../core/plans-manager.mjs";
+import { readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
 import { hash, inside, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from "./files.mjs";
 import { parseDocument, parseSourceSpecifier, readDocumentAliases } from "./documents.mjs";
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";
@@ -71,7 +71,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 	const audit = auditKnowledge(root);
 	const aliases = readDocumentAliases(root);
 	const lens = analyzeChangeLens(root);
-	const plans = listPlanPackages(root, { includeArchived: true });
+	const { plans, groups } = readPlanView(root);
 	const latestVerify = readLatestVerifySummary(root);
 	const exportedAt = new Date().toISOString();
 	const snapshotId = hash(JSON.stringify(allDocs.map((d) => [
@@ -324,6 +324,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 	});
 	saveJson("data/plans.json", {
 		plans: exportedPlans,
+		groups,
 		latestVerify
 	});
 	saveJson("data/lens.json", lens);
