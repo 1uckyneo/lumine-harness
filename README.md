@@ -2,27 +2,31 @@
 
 English | [简体中文](README.zh-CN.md) | **v3.10.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
-Lumine Harness helps you work with a coding agent. Revise requirements, try a prototype and agree on the scope before coding starts. After a change, see what it affects, which checks passed and what still needs your review.
+Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
-Plans, tasks and project knowledge live in Markdown alongside the code. When someone takes over or starts a new session, they can see why the team made a decision.
+Whether you use Codex, Antigravity, Trae, Qoder, OpenCode, or DeepSeek Harness, Lumine keeps your specs, prototypes, phased task plans, and verification gates in the repository. RepoWiki records how the project works and why the team made key decisions in plain Markdown. Anyone picking up the work in a new session can see where things stand.
 
-[Getting started](#getting-started) | [Working with an agent](#working-with-an-agent) | [Lumine Reader](#lumine-reader) | [Versions and upgrades](#versions-and-upgrades)
+The bundled **Lumine Reader** (also called RepoWiki Reader) has three views — RepoWiki, Project Plans, and Change Lens. It runs locally without extra dependencies and supports offline reading.
+
+**Clarify specs (`specs/`) → Review designs as needed (`design/` and update `specs/`) → Plan tasks (`tasks/`) → Build, verify, and document the result in RepoWiki**
+
+[Getting started](#getting-started) | [Working with an agent](#working-with-an-agent) | [Files and Skills](#project-files-and-skill-roles) | [Lumine Reader](#lumine-reader) | [Versions and upgrades](#versions-and-upgrades) | [Collaboration guide](#walkthrough-and-project-examples)
 
 ## Getting started
 
-Use a stable release of **Node.js 22.18.0 or later**. If your application uses a different version, set `LUMINE_NODE` to the absolute path of a supported Node executable for Lumine. [Runtime requirements](docs/adapter-compatibility.md#runtime-environment)
+Use a stable release of **Node.js 22.18.0 or later**. If your application uses a different version, set `LUMINE_NODE` to the absolute path of a supported Node executable for the Lumine CLI and external Hooks. [Runtime requirements](docs/adapter-compatibility.md#runtime-environment)
 
 ### 1. Install in a terminal
 
 Choose one source. Installing the global `lumine-harness` Skill does not touch your project.
 
-**GitHub**
+**GitHub (skills.sh)**
 
 ```bash
 npx skills add 1uckyneo/lumine-harness -g
 ```
 
-**Gitee (recommended in mainland China)**
+**Gitee (recommended in mainland China, no GitHub access required)**
 
 ```bash
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g
@@ -30,45 +34,185 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g
 
 ### 2. Set up your project
 
-In your coding agent, open an empty directory for a new project or the root of an existing repository. For multiple repositories, open their common parent directory. The parent can be outside Git.
+In your coding agent, open an empty directory for a new project or the root of an existing repository. If your frontend and backend live in separate repositories, open their common parent directory. The parent can be outside Git.
 
 Send this message in chat.
 
 > Use lumine-harness to inspect this project. Write the docs in English. Show me which files you would create, replace, keep and back up, and how I could undo the changes. Wait for my approval before editing.
 
-The agent inspects the project and prepares a Migration Proposal. Check how it preserves your existing standards, which files have conflicts and whether your coding tool needs extra setup. **The agent changes project files only after you approve the proposal.**
+The agent inspects your project and prepares a Migration Proposal. Check the documentation language and the adapters for your coding tools. Review how the proposal handles existing conventions, file conflicts, and any manual setup.
 
-Once setup is complete, open `docs/README.md` to find project knowledge and plans. For an example, explore [Lumine Harness’s own Wiki (Chinese)](docs/repowiki/README.md).
+If the agent finds existing test or build commands, it can suggest which ones to include in `verify.commands`. If it detects a frontend, backend, or worker, it can also offer to generate a `dev-servers` Skill to manage those local services.
+
+**The agent changes project files only after you approve the proposal.** After setup, open `docs/README.md` to find project knowledge and plans. The agent also adds the Lumine Collaboration Guide to the project’s RepoWiki. [Setup, upgrades, and recovery (Chinese)](docs/repowiki/architecture/接入升级与迁移机制.md)
 
 ## Working with an agent
 
-Describe your goal and how far you want to go today.
+You can go from the first idea to final acceptance in one conversation. **You don’t need to memorize paths, commands, or Skill names.** Tell the agent what you want to do and how far to go. It uses your request and the current state of the project to select a Skill and decide where to record the results.
 
-> I want people to be able to join a waitlist when an event is full. Help me work out the registration rules. What decisions do you need from me? Hold off on coding.
+### 1. Start with what you have
 
-Revise the spec as needed, try a prototype if there are interaction decisions, then ask the agent to break the work into tasks. Once you approve implementation, the agent works through those tasks, records verification results and updates the Wiki with lasting decisions.
+**You know some of the rules**
 
-When someone cancels, who gets the spot, and for how long? The [Lumine Collaboration Guide](skills/lumine-harness/references/en/collaboration-guide.md) follows those decisions through spec revisions, prototype review, planning and acceptance.
+> I want to export orders to Excel. Members can export their own orders, and managers can export orders from their department. I’m not sure what to do with more than 10,000 rows. Check the current code, flesh out the proposal, and ask me about the open decisions.
 
-The agent selects `lumine-plan`, `lumine-design`, `lumine-run` and `lumine-knowledge` as needed. You can also use [Open Artifacts](https://open-artifacts.ai/) for design. [Skill roles and file locations (Chinese)](docs/repowiki/architecture/Skill体系与工作流.md)
+The agent checks how permissions work in the code and RepoWiki, then identifies the decisions that need your input. If you just want to talk, add “Don’t create any files yet.”
+
+**You have a one-line request and want a full draft**
+
+> I’d like an audit log for user actions. Draft a complete proposal based on the current project, and we’ll work through the details together.
+
+The agent looks at the architecture and what it can reuse, then covers typical scenarios, edge cases, and implementation options. If you have no code or technology choices yet, start with who will use the feature, what they need to do, and how you’ll know it works.
+
+**You have a draft or meeting notes**
+
+> Read `docs/references/approval-draft.md` and the attached `approval-meeting-notes.md`. Compare both with the current implementation and flag any conflicts or missing details. Leave the originals alone.
+
+Replace the example path and attachment name with your own. You can also point to files outside the repository. The agent keeps the originals intact and records agreed rules in the specs. Absolute paths to local files outside the project stay out of shared docs.
+
+### 2. Discuss and revise the specs
+
+Suppose a manager oversees two departments. Can they export both departments’ orders in a single file? When a choice affects scope or acceptance criteria, the agent uses Lumine’s [built-in grilling process](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/grill.md) to ask focused questions and explain the consequences.
+
+> Let the manager select one department per export. Allow exactly 10,000 rows. Even one row over the limit should prompt the user to narrow the filters. Don’t silently export the first 10,000. Add both cases and their acceptance criteria to the spec.
+
+Revise the spec as often as needed. In `specs/`, the agent keeps agreed rules separate from open questions. You can also edit the document yourself and ask the agent to reread it. **Before development, confirm the latest scope, key rules, technical choices, and acceptance criteria.**
+
+### 3. Try a prototype when you need to compare interactions
+
+> Design two clickable versions of the export flow. In one, export directly from the list. In the other, let managers confirm the department and row count first. I want to try choosing the wrong department, getting no results, and exceeding the limit.
+
+The agent can create a multi-page offline HTML prototype or an [Open Artifacts](https://open-artifacts.ai/) project. If you already have a frontend, you can also try the design in the app itself.
+
+> Build the export page using our components and theme. Use mock data and leave the API disconnected for now.
+
+Open **Project Plans** in Lumine Reader and select **Design Preview**. Once you agree on the interactions, the agent records the rules, screen states, and preview links in `specs/`. If trying the prototype changes a rule, the agent updates the affected acceptance criteria too.
+
+### 4. Review tasks and decide when to start
+
+For complex, cross-module, or high-risk changes, you’ll usually review the specs, any relevant designs, and the tasks separately.
+
+| What you can say | What the agent does |
+| --- | --- |
+| “I approve the spec. Show me which files need to change, in what order, and how you’ll check each step. Wait for me to review the list.” | Breaks the work down in `tasks/`, records dependencies, file changes, and checks, then waits for feedback. |
+| “Do the permission checks and tests first. Move the export page to a later step.” | Updates the order and dependencies so you can review the revised plan. |
+| “I’ve reviewed the proposal and prototype. Go ahead and build this version.” | Records the tasks, then starts implementation if no new risks emerge. If the scope needs to grow or a new risk appears, it checks with you first. |
+
+### 5. Verify the result and archive the plan after sign-off
+
+After editing the code, the agent runs `./.lumine/cli verify` and checks affected docs in Change Lens. In `validation/`, it records automated checks, runtime observations, documentation updates, and human acceptance separately, along with test reports or screenshots.
+
+> After a manager switches departments, does the export still contain orders from the previous department? Show me what the tests covered, which files you actually exported, and what I still need to check.
+
+**Only you can sign off on human acceptance.** Once you’ve checked the files, you can tell the agent how to finish the work.
+
+> The exports look right. I approve this change. Update RepoWiki and archive the plan.
+
+The agent records lasting feature behavior and business rules in `docs/repowiki/features/` and moves the complete plan to `docs/plans/archive/`.
+
+### 6. Make a small fix, investigate a problem, or resume work
+
+Small, well-defined fixes, questions, and read-only investigations don’t need a new plan. In a new session, the agent can pick up from the existing specs, tasks, and recent changes.
+
+| Goal | What you can say |
+| --- | --- |
+| Investigate only | Login returns HTTP 500. Find the cause and show me the relevant code. Don’t edit anything yet. |
+| Make a small fix | Change the “Export” button label to “Export report”. Leave everything else alone and run the tests. |
+| Resume work | Let’s pick up the department export feature. Tell me where we left off and what’s still open. |
+
+### Walkthrough and project examples
+
+The [Lumine Collaboration Guide](skills/lumine-harness/references/en/collaboration-guide.md) follows an event registration and waitlist feature from the first conversation through spec revisions, prototype review, tasks, and acceptance. See [Stage handoff and confirmation](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/stage-handoff.md) for when the agent waits for approval.
+
+For a real example from this repository, follow the Lumine v3 [plan overview](docs/plans/archive/lumine-workbench-v3/specs/README.md), [reader prototype](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html), [Change Lens prototype](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html), [phased tasks](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md), and [acceptance records and screenshots](docs/plans/archive/lumine-workbench-v3/validation/README.md). The [RepoWiki feature guide](docs/repowiki/features/阅读器与规划闭环.md) describes the delivered behavior. These project documents are in Chinese.
+
+## Project files and Skill roles
+
+Open `docs/README.md` to find project knowledge, active plans, archived plans, and shared references. For a working example, explore [the Lumine Harness RepoWiki (Chinese)](docs/repowiki/README.md).
+
+```text
+docs/
+├── README.md                 # Project documentation index
+├── references/               # Optional. If present, document sources, uses, and access limits in README.md
+├── repowiki/                 # Current project knowledge in plain Markdown
+│   ├── README.md             # Project overview, architecture diagram, and reading guide
+│   ├── features/             # Delivered features and business rules
+│   ├── architecture/         # System architecture, module relationships, and data flows
+│   ├── decisions/            # Technology choices and architecture decision records (ADRs)
+│   └── guides/               # Development, collaboration, operations, and engineering standards
+└── plans/                    # One directory per plan
+    ├── README.md             # Active plans overview
+    ├── <plan-name>/
+    │   ├── specs/            # README.md links to individual module specs
+    │   ├── design/           # Add README.md with the first prototype, design project, or in-app preview
+    │   ├── tasks/            # README.md links to task files. Keep checkboxes in those files
+    │   └── validation/       # README.md summarizes acceptance, with reports, screenshots, or logs
+    └── archive/              # Add README.md the first time you archive a plan
+```
+
+Projects using `zh-CN` default to Simplified Chinese filenames for new RepoWiki articles, keeping `README.md` and necessary technical names intact.
+
+The agent selects from four everyday Skills.
+
+| Task | Skill | What the agent does |
+| --- | --- | --- |
+| Discuss requirements and plan tasks | `lumine-plan` | Clarifies rules, models the domain and its relationships, and writes `specs/` and phased `tasks/`. |
+| Design screens and compare interactions | `lumine-design` | Organizes links to HTML prototypes, Open Artifacts projects, or in-app previews in `design/` and updates the specs with agreed behavior. |
+| Implement, investigate, and verify | `lumine-run` | Works within the approved scope, runs `./.lumine/cli verify`, and records verification results in `validation/`. |
+| Read and maintain project knowledge | `lumine-knowledge` | Maintains `docs/repowiki/`, documents delivered features, checks change impact, and manages or exports the reader. |
+
+Projects with local services can also opt into `dev-servers`. The agent generates it during setup only when the project has services to manage. [Skill roles and workflow (Chinese)](docs/repowiki/architecture/Skill体系与工作流.md)
 
 ## Lumine Reader
 
-Run this command from the project root and open the local URL it prints.
+Ask the agent to “Start Lumine Reader” or run the following command from the project root and open the local URL it prints.
 
 ```bash
 ./.lumine/cli wiki reader start
 ```
 
-- **RepoWiki** lets you search articles, explore diagrams and inspect source code.
-- **Project Plans** lets you review specs, try prototypes and track tasks and acceptance.
-- **Change Lens** shows which articles a code change may affect.
+Replace `start` with `status`, `restart`, or `stop` to check, restart, or stop the reader. Use `./.lumine/cli wiki serve` to run it in the foreground. Projects share the installed Skill’s reader assets by default, so each repository can avoid storing a separate copy.
 
-For offline reading, export from the top right of the reader, extract the ZIP and open `index.html`. [Reader commands (Chinese)](docs/repowiki/guides/常用指令与阅读器.md)
+### RepoWiki
+
+Search articles, explore architecture diagrams, and inspect code. Follow a `source://path#symbol` link to open the relevant code in the source drawer. Lumine keeps file and symbol fingerprints in `.lumine/wiki.lock.json`. Run `./.lumine/cli wiki audit` to check documentation coverage, links, and source references.
+
+- **Mermaid diagrams** work offline. Flowcharts favor straight lines and right-angle turns with space around group titles. Use curves where they make branches or loops easier to follow. Zoom in to highlight nodes step by step.
+- **Built-in views** use `yaml lumine` for code maps, decision cards, and other structured content.
+- **Custom interactions** use `html lumine` for embedded demos that open by default. Plain `yaml` and `html` blocks display source code. The reader still supports `lumine-view` and `lumine-html` in existing docs.
+
+### Project Plans
+
+Choose **Active** or **Archived** to see the group’s **Overview**. Each card on the left shows only the title and status. Opening a plan or following a direct link hides the list and gives the details the full available width. Choose **Back to overview** to return to the same group.
+
+**Specs**, **Design Preview**, **Tasks**, and **Acceptance** each open their own overview when available. Jump from a spec to a prototype, view it full screen, and return to your place. Check task progress and inspect verification records and screenshots.
+
+The order of relative links in each `README.md` sets the reading order. Use `## Plan Index` for both groups and `## Spec Index`, `## Design Index`, `## Task Index`, and `## Validation Index` within a plan.
+
+Put the links in lists or tables. Other sections do not affect the order. Unlisted items remain accessible. `./.lumine/cli plan check` warns about duplicate, broken, and out-of-scope links. These warnings alone do not fail the check.
+
+### Change Lens
+
+Inspect uncommitted edits, the last pull (`ORIG_HEAD..HEAD`), or the last one or five Git commits. See which exported functions, types, and other symbols changed and which RepoWiki pages need review.
+
+### Offline reading and export
+
+Say “Export an offline copy of Lumine Reader” or “Export an offline copy of RepoWiki Reader”. By default, the agent saves it in a new folder in Downloads. In the running reader, you can also select **Export offline reader** at the top right and extract the ZIP. **Keep the folder intact and double-click `index.html` to read and search.** Offline reading requires no Node.js installation or local server.
+
+> [!TIP]
+> Use “Lumine Reader” or “RepoWiki Reader” when asking the agent to manage or export the reader. This avoids confusion with a knowledge base in your own application.
+
+To export from the terminal, choose a new directory. **The export includes readable source code referenced by the docs by default.** Review the contents before sharing, or add `--no-sources` to omit that source code.
+
+```bash
+./.lumine/cli wiki export --offline --out reader-offline
+```
+
+For a static site served over HTTP, run `./.lumine/cli wiki export --out dist`. [More reader commands (Chinese)](docs/repowiki/guides/常用指令与阅读器.md)
 
 ## Versions and upgrades
 
-Run `./.lumine/cli version` at the project root to see the project version and any global Skill version detected locally. Add `--json` for structured output. This command reads local files only and does not check for new releases online.
+Since v3.8.0, you can run `./.lumine/cli version` at the project root to see the project version and any global Skill version detected locally. Add `--json` for scripts. The command reads local files only and does not check for new releases online. On older projects without this command, check `distributionVersion` in `.lumine/root.json`.
 
 Update the global Skill using the command for your original source.
 
@@ -78,14 +222,25 @@ Update the global Skill using the command for your original source.
 npx skills update lumine-harness -g -y
 ```
 
-**Gitee**
+**Gitee (reinstall directly without the GitHub API)**
 
 ```bash
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
 
-**Upgrade each existing project separately.** Ask the agent to inspect the project and propose an upgrade. Check local edits and backups before approving it. Check the version again afterwards. If the reader is running, run `./.lumine/cli wiki reader restart` and refresh the page.
+**After updating the global Skill, upgrade each project separately.** Ask the agent to check the version and propose an upgrade. Upgrades preserve the existing RepoWiki and recovery records. If manual edits conflict with an update, keep the originals, review the differences and planned backups, and agree on a resolution before applying it. Check the version again afterwards.
 
-Automation varies by host. The agent reports configuration presence, static checks, and actual host operation separately.
+- If you’re upgrading from before v3.9.0, ask the agent to check the directory entries under `docs/`. The reader recognizes only `README.md` and ignores `index.md`, including its tasks and acceptance records. Preserve originals and site homepages, merge unique content into the corresponding `README.md`, repair links, and add missing plan overviews.
+- If the reader is running after an upgrade, run `./.lumine/cli wiki reader restart` and refresh the page. To use the v3.9.1 plan layout or later changes offline, export a fresh copy to a new directory.
 
-[Host compatibility](docs/adapter-compatibility.md) | [Changelog](CHANGELOG.md) | [Maintainer notes (Chinese)](AGENTS.md) | [MIT license](LICENSE)
+## Supported agents and compatibility
+
+Codex, Antigravity, Trae, Qoder, OpenCode, and DeepSeek Harness share the project rules and four everyday Skills. Automation varies by host.
+
+- **Trae** requires you to enable project instructions, shared Skills, and Hooks first.
+- **OpenCode** has no equivalent pre-stop check. If work remains, you need to start another turn.
+- **DeepSeek Harness** is a developer preview and requires separate authorization and plugin installation.
+
+Lumine records runtime observations automatically when the host triggers a Hook. The agent reports configuration presence, static checks, and actual host operation separately. [Host setup and limitations](docs/adapter-compatibility.md)
+
+[Changelog](CHANGELOG.md) | [Project docs index (Chinese)](docs/README.md) | [Maintainer guide (Chinese)](AGENTS.md) | [Anti-bloat design charter (Chinese)](docs/repowiki/guides/架构演进与反膨胀宪章.md) | [MIT license](LICENSE)
