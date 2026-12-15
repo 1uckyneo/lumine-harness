@@ -1,8 +1,8 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v3.9.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v3.9.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
-Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than humans can inspect line by line, it solves three core bottlenecks: **aligning specs and architecture before coding, reviewing change impact quickly after edits, and keeping living project knowledge in sync with the codebase**. Across Codex, Antigravity, Trae, Qoder, OpenCode, and DeepSeek Harness, it keeps 100% pure-Markdown RepoWiki docs, pre-code specs and prototypes, phased task blueprints, and objective verification gates inside your repository—paired with a zero-dependency offline **RepoWiki Reader** (combining RepoWiki, Plans & Tasks, and Change Lens in one local view, also called Lumine Reader).
+Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than humans can inspect line by line, it solves three core bottlenecks: **aligning specs and architecture before coding, reviewing change impact quickly after edits, and keeping living project knowledge in sync with the codebase**. Across Codex, Antigravity, Trae, Qoder, OpenCode, and DeepSeek Harness, it keeps 100% pure-Markdown RepoWiki docs, pre-code specs and prototypes, phased task blueprints, and objective verification gates inside your repository—paired with a zero-dependency offline **Lumine Reader** (also called RepoWiki Reader) where you can switch between RepoWiki, Project Plans and Change Lens.
 
 **Clarify Specs (`specs/`) → Optional Design (`design/`, written back to `specs/`) → Task Blueprints (`tasks/`) → Build, Verify & Promote to RepoWiki**
 
@@ -57,13 +57,13 @@ docs/
 │   ├── decisions/                         # Key technical decisions (ADRs)
 │   └── guides/                            # Development, collaboration, operations & standards guides
 └── plans/                                 # Unified 4-folder pre-coding plan packages (small fixes skip docs/plans/)
-    ├── README.md                          # Active plans overview
+    ├── README.md                          # Overview for the Active group
     ├── <plan-name>/                       # One package per plan
     │   ├── specs/                         # README.md overview and module specs
     │   ├── design/                        # Add README.md with the first prototype, design project or in-place preview
     │   ├── tasks/                         # README.md links to task files. Keep checkboxes in the task files
     │   └── validation/                    # README.md for acceptance, plus reports, screenshots or logs
-    └── archive/                           # Add README.md after the first successful archive
+    └── archive/                           # Archived Plans. Add README.md after the first successful archive
 ```
 
 | Stage / Need | Auto-selected Skill | Responsibility & Output |
@@ -87,7 +87,8 @@ From the command line, use `./.lumine/cli wiki export --offline --out reader-off
 
 - **RepoWiki** uses plain Markdown, a `source://path#symbol` code drawer, and a single symbol lockfile (`.lumine/wiki.lock.json`). Offline **Mermaid** flowcharts favor straight lines and right-angle turns, with room around group titles. Curves are available where they make a path easier to follow. Highlight steps in the zoom dialog. Use `wiki audit` to check quality.
   - In new documents, use `yaml lumine` for structured views such as code maps and decision cards, and `html lumine` for interactive canvases that open by default. Plain `yaml` and `html` blocks display source code. The reader still accepts `lumine-view` and `lumine-html` for existing documents.
-- **Plans & Tasks** opens the active or archived group overview. Direct links open a plan, and you can return to its group overview. Specs, design previews, tasks and validation each open their own overview when available. View prototypes full screen and return, track task progress and inspect verification receipts and screenshots.
+- In **Project Plans**, choose **Active** or **Archived** to see the group’s **Overview**. Each card on the left shows only the plan title and status. Selecting a plan or following a direct link hides the list and opens the details in the full space available. Choose **Back to overview** to return to the same group.
+  - Specs, Design Preview, Tasks and Acceptance each open their own overview when available. View prototypes full screen and return to your place, track task progress and inspect verification receipts and screenshots.
   - Set reading order with relative links in lists or tables under `## Plan Index` in both groups and under `## Spec Index`, `## Design Index`, `## Task Index` and `## Validation Index` inside a plan. Write the rest of each overview freely. Unlisted items remain accessible. `./.lumine/cli plan check` warns about duplicate, broken and out-of-scope index links. These warnings alone do not fail the check.
 - **Change Lens**: inspect uncommitted edits, the last `git pull` (`ORIG_HEAD..HEAD`), or the last 1 / 5 Git commits—mapping changed symbols directly to affected RepoWiki pages. Reader assets are shared externally from the installed Skill package by default to keep target repositories lean.
 
@@ -132,7 +133,9 @@ npx skills update lumine-harness -g -y
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
 
-**Upgrading to v3.9.0.** Under `docs/`, Lumine recognizes only `README.md` as a directory entry. The reader ignores `index.md`, including its tasks and acceptance records. Ask the agent to compare both files in each project, carry over unique content, repair links and add missing plan overviews. Preserve originals and site homepages. Review the migration proposal before applying it. If the reader is running, run `./.lumine/cli wiki reader restart` and refresh the page.
+**Upgrading to v3.9.1.** If Lumine Reader is running, run `./.lumine/cli wiki reader restart` and refresh the page. To use the new layout offline, export a fresh copy to a new directory.
+
+**Upgrading to v3.9.0.** Under `docs/`, Lumine recognizes only `README.md` as a directory entry. The reader ignores `index.md`, including its tasks and acceptance records. Ask the agent to compare both files in each project, carry over unique content, repair links and add missing plan overviews. Preserve originals and site homepages. Review the migration proposal before applying it.
 
 Starting with v3.8.0, run `./.lumine/cli version` in the project root to see the project and global Skill versions. Add `--json` for scripts. This reads local files only. Updating the global Skill leaves the project on its installed version until you upgrade it separately. On older projects, check `distributionVersion` in `.lumine/root.json` instead.
 

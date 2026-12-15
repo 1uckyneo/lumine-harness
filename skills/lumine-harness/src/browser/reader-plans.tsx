@@ -734,19 +734,10 @@ export function PlansView({
   const filter = requested ? (requested.archived ? 'archived' : 'active') : group ?? (onlyArchived ? 'archived' : 'active');
   const visible = filter === 'active' ? activePlans : archivedPlans;
   const overview = groups?.[filter];
-  const overviewLabel = t(filter === 'active' ? 'plansOverview' : 'plansArchiveOverview');
-  const selected = requested ?? (overview ? null : visible[0]);
-  const list = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const container = list.current;
-    if (!container || container.scrollHeight <= container.clientHeight) return;
-    const current = container.querySelector('[aria-current]');
-    if (!current) return;
-    const bounds = container.getBoundingClientRect(), card = current.getBoundingClientRect();
-    if (card.top < bounds.top) container.scrollTop += card.top - bounds.top;
-    if (card.bottom > bounds.bottom) container.scrollTop += card.bottom - bounds.bottom;
-  }, [filter, selected?.id]);
+  const overviewLabel = t('plansOverview');
+  // Older snapshots without an overview still need a picker when several plans exist.
+  const selected = requested ?? (!overview && visible.length === 1 ? visible[0] : null);
+  const showList = !selected && visible.length > 0;
 
   function groupLink(path: string, children: ReactNode) {
     const pkg = plans.find((p) => path === p.rootPath || path === p.specPath || path === p.rootPath + '/specs');
@@ -808,8 +799,6 @@ export function PlansView({
   const imageAssets = selected?.validationAssets.filter((a) => a.kind === 'image') ?? [];
   const evidenceAssets = selected?.validationAssets.filter((a) => a.kind === 'evidence') ?? [];
 
-  const showList = visible.length > 1 || (!!overview && visible.length > 0);
-
   return (
     <div className="workbench-page specs-page">
       <header className="workbench-header">
@@ -830,42 +819,23 @@ export function PlansView({
       {!visible.length && !overview ? (
         <div className="status-panel"><p>{t(filter === 'archived' ? 'plansArchiveEmpty' : 'plansEmpty')}</p></div>
       ) : (
-        <div className={showList ? 'specs-layout' : 'specs-layout specs-layout--single'}>
+        <div className={showList && overview ? 'specs-layout' : 'specs-layout specs-layout--single'}>
           {showList && (
-          <aside className="specs-list" ref={list} aria-label={t('tabPlans')}>
-            {overview && (
-              <button type="button" className="spec-list-card" aria-current={!selected ? 'true' : undefined} onClick={() => onSelect(filter)}>
-                <strong>{overviewLabel}</strong>
-              </button>
-            )}
-            {visible.map((item) => {
-              const isCurrent = selected?.id === item.id;
-              const passedCount = item.acceptance.filter((a) => a.automated === 'passed' || a.human === 'approved').length;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="spec-list-card"
-                  aria-current={isCurrent ? 'true' : undefined}
-                  onClick={() => onSelect(filter, item.slug)}
-                >
-                  <div className="spec-list-head">
+            <aside key={filter} className="specs-list" aria-label={t('tabPlans')}>
+              {overview && (
+                <button type="button" className="spec-list-card" aria-current="true" onClick={() => onSelect(filter)}>
+                  <strong>{overviewLabel}</strong>
+                </button>
+              )}
+              {visible.map((item) => (
+                <button key={item.id} type="button" className="spec-list-card" onClick={() => onSelect(filter, item.slug)}>
+                  <span className="spec-list-head">
                     <strong>{item.title}</strong>
                     <span className="spec-status-pill" data-status={item.status} title={statusBadgeMeaning(item.status, locale)}>{statusBadgeLabel(item.status, locale)}</span>
-                  </div>
-                  {item.summary && <p><InlineMarkdown text={item.summary} locale={locale} /></p>}
-                  <div className="spec-list-meta">
-                    {normalizedSpecDocs(item).length > 1 && <span>{normalizedSpecDocs(item).length} {locale === 'zh-CN' ? '份规格' : 'specs'}</span>}
-                    {normalizedTaskDocs(item).length > 1 && <span>{normalizedTaskDocs(item).length} {locale === 'zh-CN' ? '份任务' : 'task files'}</span>}
-                    <span>{item.designBoards.length} {locale === 'zh-CN' ? '个设计面' : 'boards'}</span>
-                    {item.tasksSummary && <span>{locale === 'zh-CN' ? '任务' : 'Tasks'} {item.tasksSummary.done}/{item.tasksSummary.total}</span>}
-                    {!!item.acceptance.length && <span>{locale === 'zh-CN' ? '验收' : 'AC'} {passedCount}/{item.acceptance.length}</span>}
-                    <span>{formatDate(locale, item.updatedAt)}</span>
-                  </div>
+                  </span>
                 </button>
-              );
-            })}
-          </aside>
+              ))}
+            </aside>
           )}
 
           {!selected && overview && (
@@ -887,9 +857,9 @@ export function PlansView({
               <header className="spec-detail-header">
                 <div>
                   <div className="spec-detail-badges">
-                    {overview && (
+                    {(overview || visible.length > 1) && (
                       <button type="button" className="plan-return-btn" onClick={() => onSelect(filter)}>
-                        <span aria-hidden="true">←</span>{t('returnToOverview')}
+                        <span aria-hidden="true">←</span>{t(overview ? 'returnToOverview' : 'returnToPlanList')}
                       </button>
                     )}
                     <span className="spec-status-pill" data-status={selected.status} title={statusBadgeMeaning(selected.status, locale)}>{statusBadgeLabel(selected.status, locale)}</span>

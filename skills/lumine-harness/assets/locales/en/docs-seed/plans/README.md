@@ -1,4 +1,4 @@
-# Plans and Tasks
+# Project Plans
 
 Start with each plan’s `specs/README.md` and any related designs. Follow the implementation steps in `tasks/` and review acceptance records in `validation/`.
 

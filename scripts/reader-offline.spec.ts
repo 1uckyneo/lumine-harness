@@ -128,7 +128,8 @@ test('live and offline readers distinguish Lumine fences from ordinary HTML and 
 test('plan overviews, ordered designs and addressable groups work live and offline', async ({ page, context }, info) => {
   const root = info.outputPath('project');
   const folder = info.outputPath('offline');
-  writeProject(root, '方案与计划');
+  writeProject(root, '项目方案');
+  const nextTitle = '下一版详情与跨模块兼容性验证计划（CrossModuleCompatibilityReview）';
   const put = (file: string, markdown: string) => {
     const destination = path.join(root, 'docs/plans', file);
     mkdirSync(path.dirname(destination), { recursive: true });
@@ -139,7 +140,7 @@ test('plan overviews, ordered designs and addressable groups work live and offli
     '- [查看首版](./首版/specs/README.md)', '- [下一版](./next/)', '', '## 历史', '', '[往期记录](./archive/README.md)',
   ].join('\n'));
   put('首版/specs/README.md', [
-    '---', 'inPlace:', '  - label: 结算页面', '    routeUrl: /checkout', '---', '# 首版详情', '', '[设计说明](../design/README.md)',
+    '---', 'status: in-progress', 'inPlace:', '  - label: 结算页面', '    routeUrl: /checkout', '---', '# 首版详情', '', '[设计说明](../design/README.md)',
   ].join('\n'));
   put('首版/design/README.md', [
     '# 设计说明', '', '## 设计目录', '',
@@ -147,27 +148,47 @@ test('plan overviews, ordered designs and addressable groups work live and offli
   ].join('\n'));
   put('首版/design/checkout.html', '<p>结算原型</p>');
   put('首版/design/cart.html', '<p>购物车原型</p>');
-  put('next/specs/README.md', '# 下一版详情\n\n[设计文档](../design/)');
+  put('next/specs/README.md', `# ${nextTitle}\n\n[设计文档](../design/)`);
   put('next/design/README.md', '# 只有文字的设计\n\n[回到规格](../specs/README.md)');
   put('archive/README.md', '# 历史版本\n\n## 方案目录\n\n| 名称 | 说明 |\n| --- | --- |\n| [查看旧版](./old/) | 历史记录 |');
-  put('archive/old/specs/README.md', '---\nid: shipped\n---\n# 已交付的旧版');
+  put('archive/old/specs/README.md', '---\nid: shipped\nsummary: 归档说明\n---\n# 已交付的旧版');
 
   const prose = page.locator('.plan-prose');
   const detail = page.locator('.spec-detail-header h2');
+  const cards = page.locator('.spec-list-card');
+  const back = page.getByRole('button', { name: '返回总览', exact: true });
+  const title = page.locator('.workbench-header h1');
+  const tab = page.locator('.workbench-tabs [aria-current=page]');
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const check = async (url: string) => {
     const mode = url.startsWith('file:') ? 'offline' : 'live';
     await page.goto(url + '?view=plans');
     await expect(prose).toContainText('项目路线');
-    await expect(page.locator('.spec-list-head strong')).toHaveText(['首版详情', '下一版详情']);
+    await expect(title).toHaveText('项目方案');
+    await expect(tab).toContainText('项目方案');
+    await expect(cards).toHaveText(['总览', '首版详情实施中', nextTitle + '草稿']);
+    await expect(cards.locator('.spec-status-pill')).toHaveText(['实施中', '草稿']);
+    expect(await cards.last().evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    const bounds = (element: Locator) => element.evaluate(node => {
+      const { left, right } = node.getBoundingClientRect();
+      return { left, right };
+    });
+    const frame = await bounds(page.locator('.workbench-header'));
     await page.screenshot({ path: info.outputPath(`overview-${mode}.png`), fullPage: true });
     await prose.getByRole('link', { name: '查看首版' }).click();
     await expect(detail).toHaveText('首版详情');
+    await expect(page.locator('.specs-list')).toHaveCount(0);
+    expect(await bounds(page.locator('.spec-detail'))).toEqual(frame);
     await prose.getByRole('link', { name: /设计说明/ }).click();
     await expect(page.locator('.spec-board-pill strong')).toHaveText(['设计总览', 'checkout', '结算页面', 'cart']);
     await page.screenshot({ path: info.outputPath(`design-${mode}.png`), fullPage: true });
     await prose.getByRole('link', { name: /打开结算/ }).click();
+    await expect(page.frameLocator('.spec-iframe-frame iframe').locator('p')).toHaveText('结算原型');
+    await page.getByRole('button', { name: '全屏预览', exact: true }).click();
+    await expect(page.locator('.spec-design-workbench.is-fullscreen')).toBeVisible();
+    await page.getByRole('button', { name: '退出全屏', exact: true }).click();
+    await expect(page.locator('.spec-design-workbench.is-fullscreen, .specs-list')).toHaveCount(0);
     await expect(page.frameLocator('.spec-iframe-frame iframe').locator('p')).toHaveText('结算原型');
     await page.getByRole('button', { name: /返回.*设计总览/ }).click();
     await prose.getByRole('link', { name: /原位页面/ }).click();
@@ -175,16 +196,19 @@ test('plan overviews, ordered designs and addressable groups work live and offli
     await page.getByRole('tab', { name: '设计总览' }).click();
     await prose.getByRole('link', { name: '回到规格' }).click();
     await expect(page.locator('.spec-subtabs [aria-selected=true]')).toHaveText('规格');
-    await page.getByRole('button', { name: '进行中方案总览' }).click();
-    await prose.getByRole('link', { name: '下一版' }).click();
+    await back.click();
+    await cards.filter({ hasText: nextTitle }).click();
+    await expect(detail).toHaveText(nextTitle);
     await prose.getByRole('link', { name: /设计文档/ }).click();
     await expect(prose).toContainText('只有文字的设计');
     await expect(page.locator('.spec-board-strip, .spec-iframe-frame')).toHaveCount(0);
     await prose.getByRole('link', { name: '回到规格' }).click();
     await expect(prose).toContainText('下一版详情');
-    await page.getByRole('button', { name: '返回总览', exact: true }).click();
+    await back.click();
     await prose.getByRole('link', { name: '往期记录' }).click();
     await expect(prose).toContainText('历史版本');
+    await expect(cards).toHaveText(['总览', '已交付的旧版已归档']);
+    await expect(cards.locator('.spec-status-pill')).toHaveText('已归档');
     await prose.getByRole('link', { name: '查看旧版' }).click();
     await expect(detail).toHaveText('已交付的旧版');
     await expect(page.locator('.segmented-toggle [aria-pressed=true]')).toContainText('已归档');
@@ -198,17 +222,28 @@ test('plan overviews, ordered designs and addressable groups work live and offli
     await expect(prose).toContainText('项目路线');
     await page.goto(url + '?view=plans&plan=old');
     await expect(detail).toHaveText('已交付的旧版');
-    await page.getByRole('button', { name: '归档方案总览' }).click();
+    await expect(page.locator('.specs-list')).toHaveCount(0);
+    await back.click();
     await expect(prose).toContainText('历史版本');
     for (const ref of ['old', 'shipped']) {
       await page.goto(url + '?view=plans&group=active&plan=' + ref);
       await expect(detail).toHaveText('已交付的旧版');
       await expect(page.locator('.segmented-toggle [aria-pressed=true]')).toContainText('已归档');
-      await page.getByRole('button', { name: '返回总览', exact: true }).click();
+      await back.click();
       await expect(prose).toContainText('历史版本');
+    }
+    if (mode === 'live') {
+      await page.getByRole('button', { name: /English/ }).click();
+      await expect(title).toHaveText('Project Plans');
+      await expect(tab).toContainText('Project Plans');
+      await expect(cards).toHaveText(['Overview', '已交付的旧版Archived']);
+      await page.getByRole('button', { name: 'Active (2)' }).click();
+      await expect(cards).toHaveText(['Overview', '首版详情In Progress', nextTitle + 'Draft']);
+      await page.getByRole('button', { name: /Switch interface language/ }).click();
     }
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   };
+  await page.setViewportSize({ width: 1600, height: 900 });
   const reader = await serveWiki(root, { port: 0, assetsRoot });
   try { await check(reader.url + '/'); }
   finally { await reader.close(); }
@@ -222,7 +257,7 @@ test('plan overviews, ordered designs and addressable groups work live and offli
 
 test('plan overviews allow an empty group and older data without group metadata', async ({ page }, info) => {
   const root = info.outputPath('single');
-  writeProject(root, '方案与计划');
+  writeProject(root, '项目方案');
   const plans = path.join(root, 'docs/plans');
   mkdirSync(path.join(plans, 'archive/old/specs'), { recursive: true });
   writeFileSync(path.join(plans, 'README.md'), '# 暂无进行中的方案');
@@ -239,7 +274,7 @@ test('plan overviews allow an empty group and older data without group metadata'
     await page.reload();
     await expect(page.locator('.spec-detail-header h2')).toHaveText('已完成的工作');
     await expect(page.locator('.specs-list')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '返回总览' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /返回总览|返回列表/ })).toHaveCount(0);
     await page.getByRole('button', { name: '进行中 (0)' }).click();
     await expect(page.locator('.specs-page .status-panel')).toContainText('尚未创建');
     await expect(page.locator('.spec-detail-header')).toHaveCount(0);
@@ -248,6 +283,18 @@ test('plan overviews allow an empty group and older data without group metadata'
     await page.goto(reader.url + '/?view=plans&group=archived&plan=old');
     await expect(page.locator('.spec-detail-header h2')).toHaveText('已完成的工作');
     await page.goto(reader.url + '/?view=plans&group=active&plan=old');
+    await expect(page.locator('.spec-detail-header h2')).toHaveText('同名新方案');
+    mkdirSync(path.join(plans, 'another/specs'), { recursive: true });
+    writeFileSync(path.join(plans, 'another/specs/README.md'), '# 另一份方案');
+    await page.goto(reader.url + '/?view=plans&group=active');
+    const cards = page.locator('.spec-list-card');
+    await expect(cards).toHaveCount(2);
+    await expect(page.locator('.spec-detail')).toHaveCount(0);
+    await cards.filter({ hasText: '另一份方案' }).click();
+    await expect(page.locator('.spec-detail-header h2')).toHaveText('另一份方案');
+    await expect(page.locator('.specs-list')).toHaveCount(0);
+    await page.getByRole('button', { name: '返回列表', exact: true }).click();
+    await cards.filter({ hasText: '同名新方案' }).click();
     await expect(page.locator('.spec-detail-header h2')).toHaveText('同名新方案');
   } finally { await reader.close(); }
 });

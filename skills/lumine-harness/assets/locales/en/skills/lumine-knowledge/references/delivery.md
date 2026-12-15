@@ -14,6 +14,6 @@ Use this checklist for initial adoption and upgrades. Installing tooling is neve
 ## 2. Layered Acceptance Criteria
 
 1. **Installation & Health**: Distribution, root resolution, config, `.gitignore` hygiene, and selected host configs pass `./.lumine/cli verify`.
-2. **Content & Visual Clarity**: Pages navigate cleanly in **Lumine Reader** (`RepoWiki | Plans & Tasks | Change Lens`), diagrams respect layered authoring rules (zero dense-unlayered spaghetti), and rules have no conflicting authority.
+2. **Content & Visual Clarity**: Pages navigate cleanly in **Lumine Reader** (`RepoWiki | Project Plans | Change Lens`), diagrams respect layered authoring rules (zero dense-unlayered spaghetti), and rules have no conflicting authority.
 3. **Cold-Start & Live Checks**: A fresh Agent starting from `AGENTS.md` routes cleanly to standards and Skills; Lumine Reader navigation, offline Mermaid diagrams, and source drawers work; any generated `dev-servers` lifecycle is live-tested. Report host Hooks from passive observed runtime evidence only.
 4. **Human Acceptance**: Explicit human sign-off; AI never self-approves human acceptance.

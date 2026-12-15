@@ -7,7 +7,7 @@ description: Produce human-reviewable offline visual and interaction designs sup
 
 ## Three First-Class Design Modes
 
-Do not lock designs to a single `prototype.html`. Choose or combine any of the three modes natively supported by **Lumine Reader** (`./.lumine/cli wiki reader start` -> `Plans & Tasks` -> `Design Preview`):
+Do not lock designs to a single `prototype.html`. Choose or combine any of the three modes natively supported by **Lumine Reader** (`./.lumine/cli wiki reader start` -> `Project Plans` -> `Design Preview`):
 
 1. **Multi-Board Offline HTML Prototypes (default, zero external plugin dependency)**
    - Store any number of `.html` files under `docs/plans/<plan-name>/design/` (e.g., `01-overview.html`, `02-drawer.html`, `03-empty-and-error.html`), including standalone single-file `.html` exports from external tools.

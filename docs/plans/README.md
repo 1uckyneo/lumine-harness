@@ -4,6 +4,6 @@
 
 - [v3.9.0 文档入口与方案排序](./文档入口与方案排序/specs/README.md)
 
-## 历史方案
+## 相关入口
 
-查看[已归档的方案](./archive/README.md)。
+[归档方案](./archive/README.md)

@@ -48,7 +48,7 @@ items:
     source: skills/lumine-harness/src/harness/core/phase-router.ts#suggestHarnessPhases
   - label: Lumine 阅读器
     value: "3 核心视图"
-    hint: 项目知识 / 方案与计划 / 变更透视（离线 Mermaid 图解）
+    hint: 项目知识 / 项目方案 / 变更透视（离线 Mermaid 图解）
     tone: good
     source: skills/lumine-harness/src/browser/reader.tsx#ReaderApp
   - label: 支持宿主
@@ -88,7 +88,7 @@ title: 核心子系统源码入口
 type: codemap
 items:
   - layer: Lumine 阅读器
-    role: 项目知识、方案与计划、变更透视 React 浏览器入口与受控生命周期
+    role: 项目知识、项目方案、变更透视 React 浏览器入口与受控生命周期
     source: skills/lumine-harness/src/browser/reader.tsx
     symbol: ReaderApp
   - layer: RepoWiki 与变更透视

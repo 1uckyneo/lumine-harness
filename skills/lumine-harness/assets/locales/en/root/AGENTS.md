@@ -19,7 +19,7 @@ Before editing code, tests, or engineering rules, read the declared standards en
 - [README](README.md): project setup and usage.
 - [Project RepoWiki](<{{wiki_entry}}>): pure-Markdown living truth covering delivered features (`features/`), architecture (`architecture/`), decisions (`decisions/`), and guides (`guides/`).
 - [Project documentation](docs/README.md) links to the main resources. Update the [plan index](docs/plans/README.md) when adding, renaming, or archiving a plan.
-- **Lumine Reader**: run `./.lumine/cli wiki reader start` (`status | restart | stop`, or foreground `wiki serve` / offline export with `wiki export --offline --out <new-dir>`) to browse `RepoWiki | Plans & Tasks | Change Lens`.
+- **Lumine Reader**: run `./.lumine/cli wiki reader start` (`status | restart | stop`, or foreground `wiki serve` / offline export with `wiki export --offline --out <new-dir>`) to browse `RepoWiki | Project Plans | Change Lens`.
 
 Users normally describe goals, share internal/external draft files, and move work forward in plain language without naming Skills, internal folders, or CLI commands. Determine the active stage from conversation context, read the matching Skill file directly, and transition smoothly within a single conversation:
 

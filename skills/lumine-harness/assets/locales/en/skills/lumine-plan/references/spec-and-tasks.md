@@ -6,8 +6,8 @@ Write each overview freely. For reading order, the reader uses relative links in
 
 | Location | Heading | What to include |
 | --- | --- | --- |
-| `docs/plans/README.md` | `## Plan Index` | Keep the active overview. Link each new plan to `./<plan-name>/specs/README.md` |
-| `docs/plans/archive/README.md` | `## Plan Index` | Create after the first successful archive. Have `lumine-run` update both groups |
+| `docs/plans/README.md` | `## Plan Index` | Keep the active overview. Its default title is **Project Plans**. Link each new plan to `./<plan-name>/specs/README.md` |
+| `docs/plans/archive/README.md` | `## Plan Index` | Create after the first successful archive with the default title **Archived Plans**. Have `lumine-run` update both groups |
 | `specs/README.md` | `## Spec Index` | Link the module specs. Keep the plan stage in frontmatter `status` |
 | `design/README.md` | `## Design Index` | Add with the first design. Link prototypes, design projects or registered in-place previews in the specs |
 | `tasks/README.md` | `## Task Index` | List tasks and dependencies with plain links. Keep checkboxes in individual task files |

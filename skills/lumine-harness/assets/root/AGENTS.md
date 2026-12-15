@@ -19,7 +19,7 @@
 - [README](README.md)：项目启动与使用。
 - [项目知识（RepoWiki）](<{{wiki_entry}}>)：100% 纯 Markdown 项目现状真源，包含系统全景、已交付功能（`features/`）、系统架构（`architecture/`）、长期决定（`decisions/`）与指南（`guides/`）。
 - [项目资料导航](docs/README.md) 汇总资料入口。[方案目录](docs/plans/README.md) 列出当前方案，新增、改名或归档时同步更新。
-- **Lumine 阅读器**：运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve` / 离线导出 `wiki export --offline --out <新目录>`）浏览 `项目知识 | 方案与计划 | 变更透视`。
+- **Lumine 阅读器**：运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve` / 离线导出 `wiki export --offline --out <新目录>`）浏览 `项目知识 | 项目方案 | 变更透视`。
 
 用户通常直接用自然语言聊需求、给出项目内外初稿路径或推进开发，不必手动提及 Skill 名称、内部目录名或 CLI 命令。Agent 应根据当前对话意图和任务阶段**自主判断并完整读取**适用 Skill 文件（不以名称命中代替读取），在同一对话内平滑衔接：
 

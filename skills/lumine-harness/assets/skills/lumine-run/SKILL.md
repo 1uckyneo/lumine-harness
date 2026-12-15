@@ -34,5 +34,5 @@ description: 按已确认方案（docs/plans/ 的 specs/ 与 tasks/）或明确�
    - 交付前核对 `tasks/README.md`、`validation/README.md` 及已有设计产物的 `design/README.md`，补齐遗漏的链接。更新进度与证据时保留目录顺序。
 6. **按内容类型升格、结构复核与整包归档（交付确认后）**：
    人类确认交付后，先按内容类型将长期文档升格到 `docs/repowiki/{features,architecture,decisions,guides}/` 并完成 RepoWiki 结构复核（结合 `wiki lens` 未覆盖模块信号与 `wiki audit` 过宽文档提示判断是否增删拆合改名），再执行 `./.lumine/cli plan archive <方案名称>` 将方案包整包归档至 `docs/plans/archive/`。
-   - 归档命令不改写总览。失败时保留原条目。成功后创建或更新 `docs/plans/archive/README.md`，将方案从 `docs/plans/README.md` 的 `## 方案目录` 移到归档总览的同名小节，只登记一次。修复两份总览中的相关链接，保留其他条目的顺序。
-   - 最后一个方案归档后，保留进行中总览，注明当前无进行中方案，并在目录小节外链接 `./archive/README.md`。
+   - 归档命令不改写总览。失败时保留原条目。成功后创建或更新 `docs/plans/archive/README.md`，新建时用 `# 归档方案`。将方案从 `docs/plans/README.md` 的 `## 方案目录` 移到归档总览的同名小节，只登记一次。修复两份总览中的相关链接，保留项目自定的标题、说明和其他条目的顺序。
+   - 在进行中总览的目录小节外保留 `[归档方案](./archive/README.md)` 链接。最后一个方案归档后，仍保留进行中总览并注明当前无进行中方案。

@@ -9,7 +9,7 @@
 | 日常协作上手 | [Lumine 协作开发指南](repowiki/guides/Lumine协作开发指南.md) | 改造后的项目怎么在 Agent 里自然对话使用：3 类需求起手式、单对话自动选 Skill、弹性把关、小修与换会话接续。 |
 | RepoWiki 总览 | [知识入口](repowiki/README.md) | 100% 纯 Markdown、符号锚定的系统现状真源：上手指南、已交付功能（`features/`）、系统架构、门禁机制与反膨胀宪章；指纹保存在 `.lumine/wiki.lock.json`，导航编排在 `.lumine/wiki-navigation.json`。 |
 | 演进宪章（必读规范） | [架构演进与反膨胀宪章](repowiki/guides/架构演进与反膨胀宪章.md) | 沉淀 8 大历史反模式、6 条 v3 核心机制、6 条 HTML 表现力底线与 `AGENTS.md` 地图原则，修改 Core/Skill/阅读器前必读。 |
-| 方案与计划 | [进行中](plans/README.md) / [已归档](plans/archive/README.md) | 从分组总览进入具体方案，按规格、设计、任务与验收查看详情。小范围修复可直接处理。 |
+| 项目方案 | [进行中](plans/README.md) / [已归档](plans/archive/README.md) | 从分组总览进入具体方案，按规格、设计、任务与验收查看详情。小范围修复可直接处理。 |
 | 宿主兼容性 | [adapter-compatibility.zh-CN.md](adapter-compatibility.zh-CN.md) / [adapter-compatibility.md](adapter-compatibility.md) | 6 大宿主协议边界、配置开关、被动观察证据与限制说明。 |
 
 ## 常用阅读器与验证命令

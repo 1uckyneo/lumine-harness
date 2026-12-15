@@ -1,7 +1,7 @@
 # Project Documentation Index
 
 - [Project RepoWiki](<{{wiki_docs_entry}}>) covers shipped features, architecture, long-term decisions, and development and operations guides. Use Lumine Reader to explore diagrams, interactive canvases, and linked source code.
-- [Plans and tasks](./plans/README.md) lists current plans. Review specifications, designs, and tasks there and track implementation and acceptance.
+- Open [Project Plans](./plans/README.md) to review specifications, designs and tasks, track progress and check acceptance records.
 
 ## Essential Reader & Verification Commands
 

@@ -6,8 +6,8 @@
 
 | README 位置 | 二级标题 | 维护方式 |
 | --- | --- | --- |
-| `docs/plans/README.md` | `## 方案目录` | 保留进行中总览，新增方案时链接 `./<方案名称>/specs/README.md` |
-| `docs/plans/archive/README.md` | `## 方案目录` | 首次归档成功后创建，后续由 `lumine-run` 同步两组总览 |
+| `docs/plans/README.md` | `## 方案目录` | 保留进行中总览，默认标题为「项目方案」。新增方案时链接 `./<方案名称>/specs/README.md` |
+| `docs/plans/archive/README.md` | `## 方案目录` | 首次归档成功后创建，默认标题为「归档方案」。由 `lumine-run` 同步两组总览 |
 | `specs/README.md` | `## 规格目录` | 链接各模块规格。用 Frontmatter 的 `status` 记录方案阶段 |
 | `design/README.md` | `## 设计目录` | 随首份设计创建，链接原型、设计工程或规格里登记的原位页面 |
 | `tasks/README.md` | `## 任务目录` | 用普通链接列出任务与依赖，复选框只写在具体任务文档中 |

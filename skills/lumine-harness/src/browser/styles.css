@@ -484,8 +484,7 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .spec-list-card:hover { border-color: #c8bca8; }
 .spec-list-card[aria-current="true"] { border-color: var(--accent); background: #fdf8f4; box-shadow: 0 2px 8px rgba(154,71,47,0.08); }
 .spec-list-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
-.spec-list-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.spec-list-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted); }
+.spec-list-head strong { min-width: 0; overflow-wrap: anywhere; }
 .spec-status-pill { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #ebe5d9; color: #473f35; font-weight: 500; cursor: help; }
 .spec-status-pill[data-status="verified"] { background: #e1f1e4; color: #225c31; }
 .spec-status-pill[data-status="in-progress"], .spec-status-pill[data-status="design-review"] { background: #f8ebd3; color: #7a4e0c; }
@@ -737,7 +736,6 @@ abbr.status-term > code { padding: 0; border-radius: 0; background: transparent;
   .specs-list { max-height: 32dvh; overflow-y: auto; gap: 6px; padding: 2px; }
   .spec-list-card { flex: none; padding: 10px 12px; font-size: 14px; }
   .spec-list-card:focus-visible { outline-offset: -3px; }
-  .spec-list-card p, .spec-list-meta { display: none; }
   .lens-symbol-row { grid-template-columns: 74px minmax(0, 1fr); }
   .workbench-tabs { display: none; }
 }

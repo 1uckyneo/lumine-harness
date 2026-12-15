@@ -33,7 +33,7 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 安装器在首次采用和升级时补齐项目资料导航 `docs/README.md` 与方案目录 `docs/plans/README.md`。保留人工维护的入口。若有旧版 `docs/index.md`，由 Agent 按[迁移策略](migration-policy.md)核对内容、引用和站点用途，合并后再决定是否移除。
 
 - 在方案目录的 `## 方案目录` 下按阅读顺序列出真实方案，格式为 `- [名称](./方案名/specs/README.md)`。首次接入已有方案时补齐链接，新增、改名、归档时同步更新。
-- 首次有归档时，由 Agent 建立 `docs/plans/archive/README.md`。在 `docs/plans/README.md` 的「方案目录」小节外链接归档入口，避免把归档当作当前方案。已有归档时核对并补齐入口。
+- 新建总览时，`docs/plans/README.md` 默认用「项目方案」作标题，首次归档成功后创建的 `docs/plans/archive/README.md` 用「归档方案」。在进行中总览的「方案目录」小节外链接「归档方案」。升级时核对并补齐已有归档的入口，保留项目自定的标题、说明和目录顺序。
 - 项目有 `docs/references/` 时，由 Agent 维护其中的 `README.md`，说明现有参考资料的用途和访问边界，从项目资料导航链接过去。没有可列出的资料时，不创建空目录或占位页。
 
 <!-- LH-ADOPT-04 -->

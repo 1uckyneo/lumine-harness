@@ -31,7 +31,7 @@ Follow the [migration policy](migration-policy.md) to protect existing edits and
 Adoption and upgrades supply missing documentation and plan indexes at `docs/README.md` and `docs/plans/README.md`. Preserve human-maintained entries. If `docs/index.md` exists, the Agent reviews its content, links, and site dependencies under the [migration policy](migration-policy.md) before merging the material and deciding whether to retire it.
 
 - Under `## Plan Index`, list real plans in reading order using `- [Name](./plan-name/specs/README.md)`. Include existing plans during adoption and update links when adding, renaming, or archiving plans.
-- At the first archive, the Agent creates `docs/plans/archive/README.md`. Link to it from `docs/plans/README.md` outside the Plan Index section so the archive stays separate from active plans. Check any existing archives for missing links.
+- Use **Project Plans** as the default title for `docs/plans/README.md`. After the first successful archive, create `docs/plans/archive/README.md` with the title **Archived Plans**. Link to **Archived Plans** outside the active Plan Index section. On upgrade, restore missing archive links and preserve custom headings, descriptions and reading order.
 - If the project uses `docs/references/`, the Agent maintains its `README.md` to describe the available material and access boundaries. Link it from the project documentation index. Avoid empty folders or placeholder pages.
 
 <!-- LH-ADOPT-04 -->

@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.9.1 - 2026-12-15
+
+- Rename the reader view to **Project Plans**. Both Active and Archived open **Overview**. Each plan card shows just the title and status. Opening a plan hides the list and gives the details the full row. **Back to overview** returns to the same group.
+- Use **Project Plans** and **Archived Plans** as default README titles. Guide agents to keep custom headings, descriptions and reading order when upgrading a project.
+- Restart a running reader and refresh the page after upgrading. Export a new copy to use the updated layout offline.
+
 ## 3.9.0 - 2026-12-15
 
 - **Upgrade notice.** Lumine now uses `README.md` as the only directory entry under `docs/`. It ignores `index.md` in navigation, task counts and acceptance records. After updating the global Skill, review each project’s upgrade proposal, preserve unique content from older files and repair links. Keep existing site entry points intact.
