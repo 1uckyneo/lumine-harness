@@ -12,7 +12,7 @@
 - `skills/lumine-harness/src/`：Harness Runtime、Adapter、CLI 和运行测试的 TypeScript 唯一源码。
 - `skills/lumine-harness/assets/harness/**/*.mjs`、`skills/lumine-harness/assets/opencode/plugins/harness.mjs`、`skills/lumine-harness/scripts/harness-manager.mjs`：由 TypeScript 构建生成的可分发运行产物，禁止直接编辑。
 - `skills/lumine-harness/src/adapter-launchers/`：宿主内联启动器的 TypeScript 与协议模板；`assets/codex/hooks.json`、`assets/antigravity/hooks.json`、`assets/qoder/settings.json`、`assets/trae/hooks.json`、`assets/harness/adapters/deepseek-harness/hooks.json` 由 Runtime 构建生成，禁止直接编辑。
-- `scripts/check-repo-sync.sh`：检查规范 Skill、名称口径、版本号一致性和公开说明没有漂移。
+- `scripts/check-repo-sync.sh`：校验规范 Skill、名称、版本号和公开说明。改动本仓 `.lumine/root.json` 后，须同步更新 `.lumine/managed.json` 中该文件的 SHA-256 指纹。
 - `README.md`、`README.zh-CN.md`：面向使用者的英文和简体中文说明，关键能力、命令和限制必须保持一致。
 - `docs/adapter-compatibility.md`、`docs/adapter-compatibility.zh-CN.md`：Adapter 协议、静态就绪、运行证据、成熟度和失败模式的详细说明。
 - `SECURITY.md`：安全问题报告和目标工程迁移安全边界。

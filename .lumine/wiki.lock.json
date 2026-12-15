@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-15T04:11:13.670Z",
+  "updatedAt": "2026-12-15T04:29:25.139Z",
   "documents": {
     "lumine-adapters": {
       "path": "docs/repowiki/architecture/宿主适配与能力边界.md",
       "docHash": "e83762cd390e5de90feeffe807a8a6b07ab5abb92d0047081d15013ac3947246",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:docs/adapter-compatibility.zh-CN.md": {
           "repoId": "project",
@@ -104,7 +104,7 @@
     "lumine-adoption": {
       "path": "docs/repowiki/architecture/接入升级与迁移机制.md",
       "docHash": "90bcfcf050d49193d46b8d95784c48ed850a601a93fc3c3279a374b51435b1a5",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -171,12 +171,12 @@
     "lumine-anti-bloat-charter": {
       "path": "docs/repowiki/guides/架构演进与反膨胀宪章.md",
       "docHash": "4a93ee882c3aa445a8356bce49dcacc42c3da19ebafa4a3ca150dda976ae7ef9",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
           "path": "AGENTS.md",
-          "fileHash": "849738d669b1bd2eddd69488bca676d23d2643572a57c9f693275679ad037a71"
+          "fileHash": "6aa34720d88b99eae252a9c23fd311a6a8a6a148fbd05dbc13043138e24d0e3d"
         },
         "project:skills/lumine-harness/src/browser/reader-diagrams.tsx#drawMermaid": {
           "repoId": "project",
@@ -217,13 +217,13 @@
     },
     "lumine-architecture": {
       "path": "docs/repowiki/architecture/构建分发与多仓架构.md",
-      "docHash": "dd32e296119c0acb35bb148af7210d9e0bf79da15d7fb22932675280f7ee7232",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "docHash": "99883bccbb1fa779781c38b2ed6c877ada5a9360b97b6fb51ec8e4ef2abcb7b0",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
           "path": "AGENTS.md",
-          "fileHash": "849738d669b1bd2eddd69488bca676d23d2643572a57c9f693275679ad037a71"
+          "fileHash": "6aa34720d88b99eae252a9c23fd311a6a8a6a148fbd05dbc13043138e24d0e3d"
         },
         "project:package.json": {
           "repoId": "project",
@@ -257,7 +257,7 @@
         "project:scripts/check-repo-sync.sh": {
           "repoId": "project",
           "path": "scripts/check-repo-sync.sh",
-          "fileHash": "a47c84295087e6965a9676d167567a45bebbbed5df414cddc6c158995d8e88ce"
+          "fileHash": "ab34a7a536bb9ff44dcb817b44e6e55eb4fb2409c8fc7fa4bd613350da39802b"
         },
         "project:scripts/runtime-artifacts.ts#runtimeArtifacts": {
           "repoId": "project",
@@ -319,7 +319,7 @@
     "lumine-collaboration-guide": {
       "path": "docs/repowiki/guides/Lumine协作开发指南.md",
       "docHash": "19ee23cf9202d054d7785e32aa4a5d5f67ed41f8b0e319da9f09b50f474afb82",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -372,7 +372,7 @@
     "lumine-command-guide": {
       "path": "docs/repowiki/guides/常用指令与阅读器.md",
       "docHash": "9c4b737e9ba3becaca9e629340c52852ac8c1c3ea9fb415926b3026080326d42",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md": {
           "repoId": "project",
@@ -420,12 +420,12 @@
     "lumine-project-overview": {
       "path": "docs/repowiki/README.md",
       "docHash": "7d1ec6db5be37713f0c6cf8996de6183e55bbc34e0b533df172ef156694b7a79",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
           "path": "AGENTS.md",
-          "fileHash": "849738d669b1bd2eddd69488bca676d23d2643572a57c9f693275679ad037a71"
+          "fileHash": "6aa34720d88b99eae252a9c23fd311a6a8a6a148fbd05dbc13043138e24d0e3d"
         },
         "project:README.zh-CN.md": {
           "repoId": "project",
@@ -501,7 +501,7 @@
     "lumine-task-check": {
       "path": "docs/repowiki/architecture/无状态验收与停止门禁.md",
       "docHash": "eca4e2cc8af02b8551de25d02ddd7780ee0fb2470e553f9175ab0ab4e3d90ad8",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/src/harness/check-main.ts#runChecks": {
           "repoId": "project",
@@ -550,7 +550,7 @@
     "lumine-wiki": {
       "path": "docs/repowiki/architecture/知识引擎与阅读器架构.md",
       "docHash": "56a4a46ab3a8f495fa65c71811a2a0251d4df4219630fd73e91b09ce5eb984b6",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/src/browser/reader-alerts.tsx#renderGfmBlockquote": {
           "repoId": "project",
@@ -711,7 +711,7 @@
     "lumine-workbench-and-planning-loop": {
       "path": "docs/repowiki/features/阅读器与规划闭环.md",
       "docHash": "d6c781103a2e3de9e568738f4517f6ec37b022df1e521154147f95edf8eb2ec8",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/src/browser/reader-alerts.tsx#statusTerm": {
           "repoId": "project",
@@ -774,7 +774,7 @@
     "lumine-workflow": {
       "path": "docs/repowiki/architecture/Skill体系与工作流.md",
       "docHash": "91aa79af8c13ebb0bb2e8b5fab55362478bfde556bc09a46168202008332aa17",
-      "syncedAt": "2026-12-15T04:11:13.670Z",
+      "syncedAt": "2026-12-15T04:29:25.139Z",
       "sources": {
         "project:skills/lumine-harness/assets/skills/lumine-design/SKILL.md": {
           "repoId": "project",

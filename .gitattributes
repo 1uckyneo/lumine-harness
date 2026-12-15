@@ -1,3 +1,5 @@
+# Keep the managed SHA-256 of the source repository's root marker stable on checkout.
+/.lumine/root.json text eol=lf
 # Preserve generated bundles, license text and captured validation bytes.
 skills/lumine-harness/assets/wiki-reader/** linguist-generated=true -whitespace
 plugins/lumine-harness/skills/lumine-harness/assets/wiki-reader/** linguist-generated=true -whitespace

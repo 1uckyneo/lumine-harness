@@ -32,6 +32,7 @@ node --input-type=module - "$repo_root" <<'JS'
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const root = process.argv[2];
 const managerSrc = fs.readFileSync(path.join(root, 'skills/lumine-harness/src/scripts/harness-manager-main.ts'), 'utf8');
@@ -42,8 +43,17 @@ const ver = match[1];
 const assetRoot = JSON.parse(fs.readFileSync(path.join(root, 'skills/lumine-harness/assets/harness/root.json'), 'utf8'));
 assert.equal(assetRoot.distributionVersion, ver, `assets/harness/root.json version (${assetRoot.distributionVersion}) != ${ver}`);
 
-const ownRoot = JSON.parse(fs.readFileSync(path.join(root, '.lumine/root.json'), 'utf8'));
+const marker = '.lumine/root.json';
+const markerBytes = fs.readFileSync(path.join(root, marker));
+const ownRoot = JSON.parse(markerBytes.toString('utf8'));
 assert.equal(ownRoot.distributionVersion, ver, `.lumine/root.json version (${ownRoot.distributionVersion}) != ${ver}`);
+
+const managed = JSON.parse(fs.readFileSync(path.join(root, '.lumine/managed.json'), 'utf8'));
+const expectedHash = createHash('sha256').update(markerBytes).digest('hex');
+if (managed.files?.[marker]?.hash !== expectedHash) {
+  console.error(`Missing or stale SHA-256 for ${marker}. Review the changes, then set .lumine/managed.json files["${marker}"].hash to ${expectedHash}.`);
+  process.exit(1);
+}
 
 for (const readme of ['README.md', 'README.zh-CN.md']) {
   const head = fs.readFileSync(path.join(root, readme), 'utf8').split(/\r?\n/).slice(0, 12).join('\n');
@@ -52,4 +62,4 @@ for (const readme of ['README.md', 'README.zh-CN.md']) {
 console.log(`Version parity verified across source, assets, .lumine/root.json and READMEs: v${ver}`);
 JS
 
-echo "Canonical Skill, naming conventions, and version metadata are in sync."
+echo "Canonical Skill, naming conventions, version metadata and .lumine/root.json SHA-256 are in sync."
