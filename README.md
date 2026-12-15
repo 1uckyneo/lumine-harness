@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v3.7.2** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v3.8.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than humans can inspect line by line, it solves three core bottlenecks: **aligning specs and architecture before coding, reviewing change impact quickly after edits, and keeping living project knowledge in sync with the codebase**. Across Codex, Antigravity, Trae, Qoder, OpenCode, and DeepSeek Harness, it keeps 100% pure-Markdown RepoWiki docs, pre-code specs and prototypes, phased task blueprints, and objective verification gates inside your repository—paired with a zero-dependency offline **RepoWiki Reader** (combining RepoWiki, Plans & Tasks, and Change Lens in one local view, also called Lumine Reader).
 
@@ -82,7 +82,8 @@ From the command line, use `./.lumine/cli wiki export --offline --out reader-off
 > [!TIP]
 > Reader commands are the one place to use the explicit brand name **Lumine Reader** (or **RepoWiki Reader**), so generic business domain phrases like “knowledge base” are never hijacked. Every other development task works with plain natural language.
 
-- **RepoWiki** uses plain Markdown, a `source://path#symbol` code drawer, and a single symbol lockfile (`.lumine/wiki.lock.json`). Offline **Mermaid** flowcharts favor straight lines and right-angle turns, with room around group titles. Curves are available where they make a path easier to follow. The reader also offers step highlighting in the zoom dialog, open-by-default `lumine-html` canvases, `codemap` swimlanes, ADR `decision` cards, and quality audits (`wiki audit`).
+- **RepoWiki** uses plain Markdown, a `source://path#symbol` code drawer, and a single symbol lockfile (`.lumine/wiki.lock.json`). Offline **Mermaid** flowcharts favor straight lines and right-angle turns, with room around group titles. Curves are available where they make a path easier to follow. Highlight steps in the zoom dialog. Use `wiki audit` to check quality.
+  - In new documents, use `yaml lumine` for structured views such as code maps and decision cards, and `html lumine` for interactive canvases that open by default. Plain `yaml` and `html` blocks display source code. The reader still accepts `lumine-view` and `lumine-html` for existing documents.
 - **Plans & Tasks**: multi-document switchers for `specs/`, `tasks/` (with per-file progress badges and aggregated progress bar), and `validation/`, native 5-color GFM Alerts and `[NEW]/[MODIFY]/[DELETE]` badges; clicking `../design/...` links opens the full-width Interactive Design Stage (source view, open in new tab, fullscreen, and `← Return`); the Acceptance tab surfaces the live `cli verify` receipt, pending human sign-off banner, and screenshot gallery.
 - **Change Lens**: inspect uncommitted edits, the last `git pull` (`ORIG_HEAD..HEAD`), or the last 1 / 5 Git commits—mapping changed symbols directly to affected RepoWiki pages. Reader assets are shared externally from the installed Skill package by default to keep target repositories lean.
 
@@ -126,5 +127,7 @@ npx skills update lumine-harness -g -y
 # Gitee (reinstall latest directly without GitHub API)
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
+
+Starting with v3.8.0, run `./.lumine/cli version` in the project root to see the project and global Skill versions. Add `--json` for scripts. This reads local files only. Updating the global Skill leaves the project on its installed version until you upgrade it separately. On older projects, check `distributionVersion` in `.lumine/root.json` instead.
 
 [Explore Lumine’s RepoWiki (in Chinese)](docs/repowiki/README.md) | [Maintainer guide (in Chinese)](AGENTS.md) | [Project docs index (in Chinese)](docs/index.md) | [Anti-bloat design charter (in Chinese)](docs/repowiki/guides/架构演进与反膨胀宪章.md) | [MIT license](LICENSE)

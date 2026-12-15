@@ -3,7 +3,7 @@ import path from 'node:path';
 import { analyzeWikiBlueprint } from './blueprint.ts';
 import { mermaidStatements, parseSourceSpecifier } from './documents.ts';
 import { locateSourceSymbol, sourcePath, wikiConfig, type SourceIgnoreCache } from './files.ts';
-import { htmlFences, parseViewBlock, viewFences, type ViewBlock } from './view-blocks.ts';
+import { htmlFences, lumineFenceKind, markdownFences, parseViewBlock, viewFences, type ViewBlock } from './view-blocks.ts';
 import type { CheckIssue, KnowledgeDocument, SourceRef, WikiAuditResult, WikiBlueprint, WikiConfig } from './types.ts';
 
 const CODE_DOC_TYPES = new Set(['architecture', 'mechanism', 'structure', 'features', 'business']);
@@ -76,22 +76,23 @@ export function extractMermaidNodeIds(code: string): Set<string> {
   return ids;
 }
 
-function stripFences(markdown: string): string {
-  return markdown.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1\s*$/gm, '');
-}
-
-function hasVisualBreak(sectionBody: string): boolean {
-  return /^#{3,6}\s/m.test(sectionBody) || /^```(?:mermaid|lumine-view|lumine-html)/m.test(sectionBody) || /^\|.+\|\s*$/m.test(sectionBody);
-}
-
 function isWallOfTextSection(sectionBody: string): boolean {
   const withoutHeading = sectionBody.replace(/^#{1,6}\s+.*\n?/, '').replace(/^<a\s+id="[^"]+"><\/a>\s*\n?/gm, '').trim();
-  const plain = stripFences(withoutHeading).trim();
-  if (plain.length > 1200 && !hasVisualBreak(withoutHeading)) return true;
-  // Also catch dense runs of plain prose even when a diagram or view block appears later in the same section.
-  const segments = withoutHeading.split(/^```(?:mermaid|lumine-view)[^\n]*\n[\s\S]*?^```\s*$/gm);
+  // Ignore ordinary code. Only a real diagram or Lumine block breaks a run of prose.
+  const lines = withoutHeading.split('\n');
+  const segments: string[] = [];
+  let start = 0;
+  for (const { info, line, endLine } of markdownFences(withoutHeading)) {
+    lines.fill('', line - 1, endLine);
+    if (lumineFenceKind(info) || /^mermaid(?:\s|$)/.test(info)) {
+      segments.push(lines.slice(start, line - 1).join('\n'));
+      start = endLine;
+    }
+  }
+  segments.push(lines.slice(start).join('\n'));
+  if (segments.length === 1 && segments[0].trim().length > 1200 && !/^#{3,6}\s|^\|.+\|\s*$/m.test(segments[0])) return true;
   for (const seg of segments) {
-    const segPlain = stripFences(seg).trim();
+    const segPlain = seg.trim();
     if (!segPlain) continue;
     const blocks = segPlain.split(/\n{2,}/).map((item) => item.trim()).filter(Boolean);
     let consecutiveLongProse = 0;
@@ -397,7 +398,7 @@ export function buildWikiAuditReport(
         code: 'SOURCE_ORPHAN',
         severity: 'warning',
         document: doc.id,
-        message: `${orphanCount} registered source(s) are not bound to any section, diagram, or lumine-view block.`
+        message: `${orphanCount} registered source(s) are not bound to any section, diagram, or YAML view block.`
       });
     }
 
@@ -436,7 +437,7 @@ export function buildWikiAuditReport(
           code: 'WALL_OF_TEXT',
           severity: 'warning',
           document: doc.id,
-          message: `Section "${section.title}" (#${section.id}) is a dense text wall; break it with subheadings, diagrams, tables, or lumine-view blocks.`
+          message: `Section "${section.title}" (#${section.id}) is a dense text wall; break it with subheadings, diagrams, tables, or \`yaml lumine\` blocks.`
         });
       }
     }
@@ -458,7 +459,7 @@ export function buildWikiAuditReport(
         code: 'ARCHITECTURE_MISSING_CODEMAP',
         severity: 'warning',
         document: doc.id,
-        message: 'Add a lumine-view codemap (with symbol anchors) or structured code-entry table so readers can jump from architecture to code.'
+        message: 'Add a `yaml lumine` codemap (with symbol anchors) or structured code-entry table so readers can jump from architecture to code.'
       });
     }
 
@@ -470,7 +471,7 @@ export function buildWikiAuditReport(
         code: 'ARCHITECTURE_MISSING_DECISION',
         severity: 'warning',
         document: doc.id,
-        message: 'Document key trade-offs and design rationale using a lumine-view decision block.'
+        message: 'Document key trade-offs and design rationale using a `yaml lumine` decision block.'
       });
     }
   }

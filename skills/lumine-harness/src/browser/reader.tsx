@@ -500,7 +500,9 @@ function ReaderApp() {
       const preserved = !changed && dataRef.current ? dataRef.current : null;
       const next: Bootstrap = {
         config,
-        catalog: catalog.documents,
+        // Only a full refresh replaces the catalog. Background summaries must
+        // not reload the open document and reset its interactive canvases.
+        catalog: catalog.documents.slice(),
         map,
         navigation,
         issues: [...catalog.issues ?? [], ...navigation.issues],
@@ -586,7 +588,7 @@ function ReaderApp() {
       } })
       .catch(() => { if (!controller.signal.aborted && revision === bootstrapRevision.current) setDocState((previous) => ({ ...previous, pending: false, error: translate(locale, 'loadError') })); });
     return () => controller.abort();
-  }, [route.kind === 'doc' ? route.id : '', data, docRetry]);
+  }, [route.kind === 'doc' ? route.id : '', data?.catalog, docRetry]);
   useEffect(() => {
     if (route.kind !== 'doc' || docState.value?.id !== route.id) return;
     const key = projectKey(projectId, `scroll:${route.id}`);

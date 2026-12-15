@@ -30,7 +30,7 @@ relations:
 
 AI 编码越来越快，但开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀——Lumine Harness 把**项目现状知识（`docs/repowiki/`）**、**开工前方案与原型（`docs/plans/`）**以及**客观验证闭环（`./.lumine/cli verify`）**留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（本地也称 **Lumine 阅读器**）。
 
-```lumine-view
+```yaml lumine
 version: 1
 id: lumine-overview-metrics
 title: 核心协作边界速览
@@ -81,7 +81,7 @@ flowchart LR
 
 `specs/` 记清楚产品做成什么样，`design/` 让界面先看再做，`tasks/` 记清楚分几步改哪些文件，`validation/` 保留实测证据，`docs/repowiki/`（`features/`、`architecture/`、`decisions/`、`guides/`）按分工沉淀今天系统如何工作与为何这样选型。机制细节见 [Skill 体系与工作流](architecture/Skill体系与工作流.md) 与 [无状态验收与停止门禁](architecture/无状态验收与停止门禁.md)。
 
-```lumine-view
+```yaml lumine
 version: 1
 id: lumine-overview-codemap
 title: 核心子系统源码入口

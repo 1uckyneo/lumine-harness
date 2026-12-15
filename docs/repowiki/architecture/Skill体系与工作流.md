@@ -84,7 +84,7 @@ flowchart LR
 2. **弹性把关**：复杂、跨模块或高风险需求默认在 `specs/`（+ 按需 `design/`）和 `tasks/` 各经人类确认一次；若用户看完方案/原型后明确授权直接开工，且拆解 `tasks/` 无超预期范围或隐藏风险，Agent 补齐 `tasks/` 蓝图落盘后即可顺滑进入 `lumine-run`。
 3. **四层独立验收与先升格后归档**：`validation/README.md` 分别记录自动化（Automated）、运行/实机（Runtime）、知识同步（Knowledge）与人工验收（Human），不适用项标 `na`；`checkPlanPackages` 对未归档方案包擅自标 `human: approved` 报 `HUMAN_ACCEPTANCE_PREMATURE`。人类确认交付后，先将长期产品能力写入 `docs/repowiki/features/`，再运行 `./.lumine/cli plan archive <方案名称>` 归档。
 
-```lumine-view
+```yaml lumine
 version: 1
 id: flexible-handoff-decision
 title: 为什么采用“弹性把关”而不是死板三道硬停
@@ -99,7 +99,7 @@ basis: documented
 source: skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md
 ```
 
-```lumine-view
+```yaml lumine
 version: 1
 id: workflow-v3-codemap
 title: 方案包管理、自然路由与客观验收代码落点
@@ -110,7 +110,7 @@ items:
     source: skills/lumine-harness/src/harness/core/plans-manager.ts
     symbol: listPlanPackages
   - layer: 工作流命令
-    role: 提供 ./.lumine/cli verify 与 ./.lumine/cli plan <list|new|show|check|archive>
+    role: 提供 ./.lumine/cli version、./.lumine/cli verify 与 ./.lumine/cli plan <list|new|show|check|archive>
     source: skills/lumine-harness/src/harness/core/workflow-cli-main.ts
     symbol: runWorkflowCommand
   - layer: 自然意图路由

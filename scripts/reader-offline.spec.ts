@@ -69,6 +69,62 @@ test('live reader offers a ZIP, while the offline folder opens directly with no 
   expect(errors).toEqual([]);
 });
 
+test('live and offline readers distinguish Lumine fences from ordinary HTML and YAML examples', async ({ page, context }, info) => {
+  const root = info.outputPath('project');
+  const folder = info.outputPath('offline');
+  const examples = [
+    '```yaml', 'server: demo', '```', '',
+    '```yaml lumine', 'version: 1', 'type: callout', 'id: preferred', 'tone: note', 'body: 新写法', '```', '',
+    '```html', '<button>示例</button>', '```', '',
+    '```html lumine-demo', '<button>普通代码</button>', '```', '',
+    '```html lumine id="new-demo" title="交互演示" height="260"', '<button onclick="this.textContent=42">计算</button>', '```', '',
+    '```yaml lumine-demo', 'value: example', '```', '',
+    '```lumine-view', 'version: 1', 'type: callout', 'id: legacy', 'tone: note', 'body: 旧写法', '```', '',
+    '```lumine-html id="old-demo" title="旧画布"', '<p>兼容内容</p>', '```',
+  ].join('\n');
+  writeProject(root, examples);
+  const specs = path.join(root, 'docs/plans/demo/specs');
+  mkdirSync(specs, { recursive: true });
+  writeFileSync(path.join(specs, 'README.md'), '# 演示方案\n\n' + examples);
+
+  const checkViews = async () => {
+    await expect(page.locator('main .prose #preferred')).toContainText('新写法');
+    await expect(page.locator('main .prose #legacy')).toContainText('旧写法');
+  };
+  let documentLoads = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/document') documentLoads++;
+  });
+  const checkReader = async (url: string) => {
+    await page.goto(url + '?doc=overview');
+    await checkViews();
+    await expect(page.locator('main .article-code')).toHaveCount(4);
+    await expect(page.locator('main iframe')).toHaveCount(2);
+    await expect(page.locator('#new-demo iframe')).toHaveAttribute('sandbox', 'allow-scripts');
+    await expect(page.locator('#new-demo [role="status"]')).toHaveCount(0);
+    const button = page.frameLocator('#new-demo iframe').getByRole('button');
+    // Chromium can target the parent iframe until its first surface is painted.
+    await expect.poll(async () => {
+      await button.hover();
+      return button.evaluate(node => node.matches(':hover'));
+    }).toBe(true);
+    await button.click();
+    await expect(button).toHaveText('42');
+    await expect(page.frameLocator('#old-demo iframe').locator('p')).toHaveText('兼容内容');
+    expect(documentLoads).toBe(1);
+    await page.goto(url + '?view=plans&plan=demo');
+    await checkViews();
+    await expect(page.locator('.plan-prose .article-code')).toHaveCount(6);
+    await expect(page.locator('.plan-prose iframe')).toHaveCount(0);
+  };
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try { await checkReader(reader.url + '/'); }
+  finally { await reader.close(); }
+  await exportWikiSite(root, folder, { offline: true, assetsRoot });
+  await context.setOffline(true);
+  await checkReader(pathToFileURL(path.join(folder, 'index.html')).href);
+});
+
 test('live and offline flowcharts keep right angles, title spacing and explicit curves', async ({ page, context }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 2200 });

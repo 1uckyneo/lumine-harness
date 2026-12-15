@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v3.7.2** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v3.8.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。无论你使用 Codex、Antigravity、Trae、Qoder、OpenCode 还是 DeepSeek Harness，它都会把 100% 纯 Markdown 的 RepoWiki 项目现状、开工前方案与原型、分阶段任务蓝图和客观验证门禁留在仓库里，并配套一套零依赖、本地离线的 **RepoWiki 阅读器**（内置项目知识、方案与计划、代码变更透视三视图，本地也称 Lumine 阅读器）。
 
@@ -82,7 +82,8 @@ docs/
 > [!TIP]
 > 启停或导出时请说出“**Lumine 阅读器**”“卢米安阅读器”或“RepoWiki 阅读器”，以免与业务项目中的“知识库”功能混淆。
 
-- **项目知识（RepoWiki）**使用纯 Markdown，支持通过 `source://path#symbol` 打开源码抽屉，符号指纹统一保存在 `.lumine/wiki.lock.json`。离线 **Mermaid** 流程图优先使用直线和直角折线，分组标题上下留白。如果分支或回路用曲线更清楚，也可以单独调整。阅读器还支持在放大弹窗中高亮步骤、默认展开的 `lumine-html` 交互画布、泳道式 `codemap`、ADR 决策卡和质量审计（`wiki audit`）。
+- **项目知识（RepoWiki）**使用纯 Markdown，支持通过 `source://path#symbol` 打开源码抽屉，符号指纹统一保存在 `.lumine/wiki.lock.json`。离线 **Mermaid** 流程图优先使用直线和直角折线，分组标题上下留白。如果分支或回路用曲线更清楚，也可以单独调整。在放大弹窗中可逐步高亮节点。运行 `wiki audit` 检查知识库质量。
+  - 新文档用 `yaml lumine` 编写代码地图、决策卡等结构化视图，用 `html lumine` 嵌入默认展开的交互画布。普通 `yaml` 和 `html` 只展示源码。已有文档里的 `lumine-view` 和 `lumine-html` 仍能正常显示。
 - **方案与计划（Plans & Tasks）**：切换阅读 `specs/`、`tasks/`（自动汇总多文件进度）与 `validation/`，原生渲染 5 色 GFM Alerts 与 `[NEW]/[MODIFY]/[DELETE]` 文件徽章；点 `../design/...` 链接一键跳入铺满宽度的互动设计舞台（查看源码、新标签页打开、全屏与「← 返回」）；「分层验收」页实时展示最近一次 `cli verify` 回执与实机截图画廊。
 - **变更透视（Change Lens）**：查看「未提交改动 / 上次拉取（`ORIG_HEAD..HEAD`）/ 最近 1 或 5 个 Commit」动了哪些导出符号、波及哪几篇 RepoWiki，告别 AI 黑盒改代码。阅读器静态资源默认由 Skill 包外置共享，不增加业务仓库体积。
 
@@ -126,5 +127,7 @@ npx skills update lumine-harness -g -y
 # Gitee（覆盖重装，不依赖 GitHub API）
 npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
+
+从 v3.8.0 起，在项目根目录运行 `./.lumine/cli version` 可查看项目和全局 Skill 各自的版本。加上 `--json` 可供脚本读取。命令只读取本机文件，不查询远端。全局更新只安装工具，项目仍需单独升级。旧项目升级前没有此命令，可查看 `.lumine/root.json` 的 `distributionVersion`。
 
 Lumine 中文写作“[卢米安](https://www.zhihu.com/people/thrulife2gether)”。[浏览本仓 RepoWiki](docs/repowiki/README.md) | [维护者约定](AGENTS.md) | [项目资料导航](docs/index.md) | [反膨胀设计宪章](docs/repowiki/guides/架构演进与反膨胀宪章.md) | [MIT 许可证](LICENSE)

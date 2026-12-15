@@ -163,7 +163,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     const sourceFiles: Record<string, string> = {};
     const codemapSymbols: { sourceId: string; symbol: string }[] = [];
 
-    // Export zero-ceremony inline ```lumine-html blocks
+    // Export zero-ceremony inline ```html lumine blocks
     for (const inline of (doc as KnowledgeDocument).inlineHtmlBlocks ?? []) {
       try {
         const { html } = readExplainer(root, doc.id, `inline:${inline.id}`, doc as KnowledgeDocument);

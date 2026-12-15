@@ -181,7 +181,7 @@ export function renderCleanWikiMarkdown(doc: KnowledgeDocument, originalMarkdown
     return `${open}source://${toUriPath(src)}${close}`;
   });
 
-  // Rewrite legacy source IDs inside ```lumine-view blocks into direct path references
+  // Rewrite legacy source IDs inside ```yaml lumine blocks into direct path references
   const fences = viewFences(body);
   if (fences.length) {
     const lines = body.split('\n');
@@ -380,7 +380,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
     if (section.sources.some((sourceId) => !meta.sources.some((source) => source.id === sourceId))) throw new Error('SECTION_SOURCE_UNKNOWN');
   }
 
-  // Helper to resolve or auto-register inline source references from Markdown body and lumine-view blocks
+  // Helper to resolve or auto-register inline source references from Markdown body and yaml lumine blocks
   const ensureSource = (rawSpec: string, fallbackTitle?: string, explicitSymbol?: string): string | null => {
     const existing = meta.sources.find((s) => s.id === rawSpec);
     if (existing) {
@@ -439,7 +439,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
     }
   }
 
-  // Auto-extract sources from lumine-view blocks and bind to enclosing section
+  // Auto-extract sources from yaml lumine blocks and bind to enclosing section
   for (const fence of viewFences(body)) {
     let block: ReturnType<typeof parseViewBlock>;
     try { block = parseViewBlock(fence.value); } catch { continue; }
@@ -468,7 +468,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
 
   if (!meta.repositories.length) meta.repositories = [...new Set(meta.sources.map((source) => source.repoId))];
 
-  // Extract inline ```lumine-html interactive HTML canvases
+  // Extract inline ```html lumine interactive HTML canvases
   const inlineHtmlBlocks: InlineHtmlBlock[] = htmlFences(body).map((fence) => ({
     id: fence.id,
     title: fence.title,

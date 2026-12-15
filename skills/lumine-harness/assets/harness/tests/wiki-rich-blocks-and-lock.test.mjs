@@ -126,7 +126,7 @@ test("wiki.lock.json symbolHash is immune to unrelated edits in the same source 
 			"",
 			"Token validation lives in [verifyToken](source://src/auth.ts#verifyToken).",
 			"",
-			"```lumine-html title=\"Live Simulator\" height=\"300\"",
+			"```html lumine title=\"Live Simulator\" height=\"300\"",
 			"<div id=\"app\">Token Simulator</div>",
 			"```"
 		].join("\n"));

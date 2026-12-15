@@ -2,7 +2,7 @@
 
 ## 1. Single Source of Truth & Persistence Boundaries
 
-- **100% Pure Markdown `docs/repowiki/`**: Only `.md` files with minimal Frontmatter, inline `[label](source://path#symbol)` links, offline Mermaid diagrams, `lumine-view` blocks, and open-by-default `lumine-html` canvases.
+- **100% Pure Markdown `docs/repowiki/`**: Only `.md` files with minimal Frontmatter, inline `[label](source://path#symbol)` links, offline Mermaid diagrams, `yaml lumine` blocks, and open-by-default `html lumine` canvases.
 - **Single Lockfile**: All file and symbol fingerprints live in `.lumine/wiki.lock.json` (unrelated edits in the same file do not falsely mark symbol-anchored pages stale).
 - **Externalized Navigation**: Optional reader navigation lives in `.lumine/wiki-navigation.json`.
 - **Privacy**: Respect `.gitignore` and exclusions; never copy secrets, private absolute paths, or `.lumine/local/` machine state into shared RepoWiki pages.
@@ -32,6 +32,8 @@ Safety rules: bind only `127.0.0.1`; serialize transitions with `.lumine/local/w
 `wiki export --offline --out "<new directory>"` creates a folder. The top-right action in the live reader downloads a ZIP. Extract it fully and double-click `index.html`. Both capture a snapshot including available source code referenced by the docs. Export again after updates. Add `--no-sources` only when requested. The text of the documents stays intact.
 
 ## 3. Incremental Sync & Audit Loop
+
+Run `./.lumine/cli version` at the project root to check the project version and any globally installed Skill version detected locally. It works offline. Older projects may lack this command. Check `distributionVersion` in `.lumine/root.json` instead. After updating the global Skill, upgrade each existing project separately.
 
 ```bash
 ./.lumine/cli wiki blueprint --json        # Topology, stack, and 9 documentation topic gap scan

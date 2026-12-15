@@ -114,7 +114,7 @@ test('CLI exposes localized task context, JSON impact and the exact public help'
 test('explicit views are searchable as explanations; invalid references report their exact page and line', () => {
   const f = fixture(); try {
     const original = f.read('docs/repo-wiki/auth.md');
-    const block = '\n\n```lumine-view\nversion: 1\ntype: comparison\nid: comparison\ncolumns:\n  - id: cached\n    title: 缓存命中\n  - id: missing\n    title: 未命中\nrows:\n  - label: 极光索引\n    values: [必须核对有效期, 读取数据库后核对有效期]\n```\n';
+    const block = '\n\n```yaml lumine\nversion: 1\ntype: comparison\nid: comparison\ncolumns:\n  - id: cached\n    title: 缓存命中\n  - id: missing\n    title: 未命中\nrows:\n  - label: 极光索引\n    values: [必须核对有效期, 读取数据库后核对有效期]\n```\n';
     f.put('docs/repo-wiki/auth.md', original + block);
     const results = queryKnowledge(f.root, '极光索引');
     assert.ok(results.cards[0].matches.some(match => match.excerpt.includes('必须核对有效期')));

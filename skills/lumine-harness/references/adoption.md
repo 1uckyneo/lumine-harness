@@ -14,7 +14,9 @@ node scripts/harness-manager.mjs proposal <target-root> --locale zh-CN --adapter
 node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 ```
 
-已有项目使用 `upgrade --plan <target-root> --locale zh-CN --output <proposal.json>`，再用 `upgrade --apply --proposal <proposal.json>`。路径含空格时正确引用；不要把命令中的占位符当实际目标。
+已有项目可在项目根目录运行 `./.lumine/cli version`，查看项目使用的 Lumine 版本和本机检测到的全局 Skill 版本。该命令只读本地文件，不联网检查最新版本。旧项目若还没有此命令，可查看项目 `.lumine/root.json` 和全局 Skill 目录下 `assets/harness/root.json` 的 `distributionVersion` 字段。
+
+更新全局 Skill 后，已有项目仍需单独升级。使用 `upgrade --plan <target-root> --locale zh-CN --output <proposal.json>` 生成提案，核对并确认后再用 `upgrade --apply --proposal <proposal.json>` 应用。路径含空格时加引号，执行前替换命令中的占位符。
 
 团队如使用 [Open Artifacts](https://github.com/openartifactsai/open-artifacts) 共享设计，推荐按方案包放入 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`（如需单独指定历史父目录，可传 `--open-artifact-dir <目录>`；升级省略此项时保留项目已有 `.lumine/project.json` 设置）。Lumine 对 Open Artifacts 零强依赖且不维护宿主兼容表：若用户在改造中询问本机是否兼容 Open Artifacts，请由当前 Agent 自行查阅 `https://github.com/openartifactsai/open-artifacts` 最新文档并告知，绝不自动安装。
 

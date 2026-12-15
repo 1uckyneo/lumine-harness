@@ -150,7 +150,7 @@ Lumine 采用**弹性把关**，不强迫你每次背三段式口令：
 | `approved` | 已验收 | 人类已确认验收并留下日期或备注，只用于人工验收，AI 不得代填 |
 | `na` | 不适用 | 本次变更不涉及该维度，需要写明原因 |
 
-```lumine-view
+```yaml lumine
 version: 1
 id: collaboration-guide-codemap
 title: 协作流程对应的核心源码入口

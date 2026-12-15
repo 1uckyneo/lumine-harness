@@ -2,7 +2,7 @@
 
 ## 一、唯一真源与持久化边界
 
-- **100% 纯净 Markdown 目录**：`docs/repowiki/` 下只放 `.md` 文件，极简 Frontmatter + 行内 `[标签](source://path#symbol)` + `mermaid`（离线 dagre 层次图解）+ `lumine-view` + 默认展开的 `lumine-html`。
+- **纯 Markdown 目录**。在 `docs/repowiki/` 下只放 `.md` 文件。正文可使用精简的 Frontmatter、行内 `[标签](source://path#symbol)`、离线 Mermaid 图解、`yaml lumine` 结构化视图和默认展开的 `html lumine` 交互画布。
 - **单一锁文件**：所有文件与符号级指纹统一保存在 `.lumine/wiki.lock.json`；同一源码文件修改无关函数时不误触发过期。
 - **可选导航配置**：`.lumine/wiki-navigation.json` 定义首页 `overview`、三大阅读分区（`understand` / `operate` / `reference`）与 AGENTS 授权规范列表 `norms`（兼容回退读取旧路径，新建一律写入 `.lumine/wiki-navigation.json`）。
 - **隐私与边界**：严守 `.gitignore` 与排除规则，绝不把凭据、密钥、私有路径或 `.lumine/local/` 中的本机态写入共享 RepoWiki。
@@ -39,6 +39,8 @@ Lumine Runtime 原生提供受控后台生命周期命令（状态记录在 `.lu
 `wiki export --offline --out "<新目录>"` 直接生成文件夹。本机运行的阅读器还可从右上角下载 ZIP，完整解压后双击 `index.html`。两种方式都保留导出时的内容和文档引用的可读源码，更新后需重新导出。用户明确要求排除源码时才加 `--no-sources`，文档正文仍按原样保留。
 
 ## 三、日常维护与增量同步命令
+
+项目根目录的 `./.lumine/cli version` 可离线查看当前项目与本机全局 Skill 的安装版本。旧版项目可能尚无此命令，可查看 `.lumine/root.json` 中的 `distributionVersion`。更新全局 Skill 后，已有项目仍需单独升级。
 
 ```bash
 ./.lumine/cli wiki blueprint --json        # 扫描拓扑、技术栈与 9 类文档主题覆盖缺口

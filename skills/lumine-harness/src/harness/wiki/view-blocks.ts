@@ -267,19 +267,39 @@ export function viewBlockText(block: ViewBlock): string {
   }
 }
 
-export function viewFences(markdown: string): { line: number; endLine: number; value: string }[] {
-  const lines = markdown.split('\n'), result: { line: number; endLine: number; value: string }[] = [];
-  let fence: { char: string; size: number; start: number; view: boolean } | null = null;
-  for (let index = 0; index < lines.length; index++) {
+// The language alone always denotes a code sample. Both the reader and the
+// document scanner must see the same explicit opt-in before rendering a block.
+export function lumineFenceKind(info: string): 'view' | 'html' | undefined {
+  const label = info.trim();
+  if (label === 'lumine-view' || /^yaml[ \t]+lumine$/.test(label)) return 'view';
+  if (/^(?:html[ \t]+lumine|lumine-html)(?:[ \t]|$)/i.test(label)) return 'html';
+  return undefined;
+}
+
+/** Keep nested examples inside longer code fences inert. Lines are one-based. */
+export function* markdownFences(markdown: string) {
+  const lines = markdown.split('\n');
+  let fence: { marker: string; start: number; info: string } | undefined;
+  for (const [index, line] of lines.entries()) {
     if (!fence) {
-      const open = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(lines[index]);
-      if (open) fence = { char: open[1][0], size: open[1].length, start: index, view: open[2].trim() === 'lumine-view' };
-    } else {
-      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lines[index]);
-      if (!close || close[1][0] !== fence.char || close[1].length < fence.size) continue;
-      if (fence.view) result.push({ line: fence.start + 1, endLine: index + 1, value: lines.slice(fence.start + 1, index).join('\n') });
-      fence = null;
+      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.trimEnd());
+      if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+        fence = { marker: open[1], start: index, info: open[2].trim() };
+      }
+      continue;
     }
+    const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+    if (!close || !close[1].startsWith(fence.marker)) continue;
+    const { start, info } = fence;
+    yield { info, line: start + 1, endLine: index + 1, value: lines.slice(start + 1, index).join('\n') };
+    fence = undefined;
+  }
+}
+
+export function viewFences(markdown: string): { line: number; endLine: number; value: string }[] {
+  const result = [];
+  for (const { info, ...block } of markdownFences(markdown)) {
+    if (lumineFenceKind(info) === 'view') result.push(block);
   }
   return result;
 }
@@ -312,8 +332,7 @@ export function stripHtmlToText(html: string): string {
 
 export function parseHtmlFenceAttrs(info: string, fallbackIndex: number): { id: string; title: string; height?: number; src?: string } {
   const attrs: Record<string, string> = {};
-  const rest = info.replace(/^lumine-html\b/i, '').trim();
-  for (const match of rest.matchAll(/([a-zA-Z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/g)) {
+  for (const match of info.matchAll(/([a-zA-Z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/g)) {
     attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
   }
   const blockId = attrs.id && /^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(attrs.id) ? attrs.id : `html-${fallbackIndex}`;
@@ -324,34 +343,14 @@ export function parseHtmlFenceAttrs(info: string, fallbackIndex: number): { id: 
   return { id: blockId, title, ...(height ? { height } : {}), ...(src ? { src } : {}) };
 }
 
-/** Extracts zero-ceremony ```lumine-html interactive HTML blocks directly from Markdown. */
+/** Extract explicitly marked HTML canvases in document order. */
 export function htmlFences(markdown: string): HtmlFenceBlock[] {
-  const lines = markdown.split('\n');
   const result: HtmlFenceBlock[] = [];
-  let fence: { char: string; size: number; start: number; info: string; isHtml: boolean } | null = null;
-  for (let index = 0; index < lines.length; index++) {
-    if (!fence) {
-      const open = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(lines[index]);
-      if (open) {
-        const info = open[2].trim();
-        fence = { char: open[1][0], size: open[1].length, start: index, info, isHtml: /^lumine-html(?:\s|$)/i.test(info) };
-      }
-    } else {
-      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lines[index]);
-      if (!close || close[1][0] !== fence.char || close[1].length < fence.size) continue;
-      if (fence.isHtml) {
-        const html = lines.slice(fence.start + 1, index).join('\n').trim();
-        const meta = parseHtmlFenceAttrs(fence.info, result.length + 1);
-        result.push({
-          ...meta,
-          html,
-          text: stripHtmlToText(html) || meta.title,
-          line: fence.start + 1,
-          endLine: index + 1
-        });
-      }
-      fence = null;
-    }
+  for (const { info, value, line, endLine } of markdownFences(markdown)) {
+    if (lumineFenceKind(info) !== 'html') continue;
+    const html = value.trim();
+    const meta = parseHtmlFenceAttrs(info, result.length + 1);
+    result.push({ ...meta, html, text: stripHtmlToText(html) || meta.title, line, endLine });
   }
   return result;
 }

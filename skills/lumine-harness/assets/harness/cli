@@ -6,15 +6,17 @@ LUMINE_NODE_EXECUTABLE="${LUMINE_NODE:-node}"
 case "${1:-}" in
  check) shift; exec "$LUMINE_NODE_EXECUTABLE" "$LUMINE_RUNTIME/check.mjs" "$@" ;;
  wiki) shift; exec "$LUMINE_NODE_EXECUTABLE" "$LUMINE_RUNTIME/wiki.mjs" "$@" ;;
- verify|plan) exec "$LUMINE_NODE_EXECUTABLE" "$LUMINE_RUNTIME/core/workflow-cli.mjs" "$@" ;;
+ verify|plan|version|--version) exec "$LUMINE_NODE_EXECUTABLE" "$LUMINE_RUNTIME/core/workflow-cli.mjs" "$@" ;;
  adapter|skills) exec "$LUMINE_NODE_EXECUTABLE" "$LUMINE_RUNTIME/adapter-cli.mjs" "$@" ;;
  help|--help|-h|"")
   LUMINE_LOCALE="$("$LUMINE_NODE_EXECUTABLE" -e 'try { const fs=require("node:fs"),p=require("node:path");let r=process.cwd();while(!fs.existsSync(p.join(r,".lumine/project.json"))&&p.dirname(r)!==r)r=p.dirname(r);const f=fs.existsSync(p.join(r,".lumine/project.json"))?p.join(r,".lumine/project.json"):process.argv[1];process.stdout.write(JSON.parse(fs.readFileSync(f,"utf8")).locale||"en") } catch {}' "$LUMINE_RUNTIME/project.json")"
   if [[ "$LUMINE_LOCALE" == "zh-CN" ]]; then
    echo "Lumine：verify 一键验收 | plan 方案与任务包 | wiki 知识与变更透视 | check 结构检查 | skills 技能 | adapter 宿主适配"
+   echo "version [--json] 查看项目和全局 Skill 的版本"
    echo "Lumine 阅读器：wiki reader start|stop|restart|status | wiki serve | wiki lens（变更透视）| wiki blueprint/audit/sync/export/migrate；一键验收：verify"
   else
    echo "Lumine: verify | plan | wiki | check | skills | adapter"
+   echo "version [--json] Show project and global Skill versions"
    echo "Lumine Reader: wiki reader start|stop|restart|status / wiki serve / lens / blueprint / audit / sync / export / migrate; Verification: verify"
   fi ;;
  *) echo "Unknown command / 未知命令: $1" >&2; exit 2 ;;

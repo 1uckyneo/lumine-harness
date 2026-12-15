@@ -18,7 +18,7 @@ description: 为涉及界面、交互或视觉体验的变更制作离线可审�
    - **已安装 Open Artifacts 时**：创建、编辑、校验与导出 **100% 遵循本机已安装的 Open Artifacts 自身 `SKILL.md` 与工具动态返回的 `instructions`**，切勿套用过时格式。
    - **未安装 Open Artifacts 时**：常规界面设计直接采用第 1 种离线 HTML 原型或第 3 种原位前端页面；仅当用户明确要求创建或实时编辑 Open Artifacts 产物时，查阅官方仓库 `https://github.com/openartifactsai/open-artifacts` 最新文档核对当前宿主兼容方式并告知用户，**绝不静默安装**。
 3. **原位前端页面（推荐用于已有成熟组件库与路由的业务前端）**
-   - 直接在业务前端工程内编写/调整真实页面组件与路由，并在 `specs/<模块规格名>.md` 中用 `lumine-view` `design-showcase`（`kind: in-place`）登记 `label`、`routeUrl`、`componentPath`、`states`（如 `default` / `loading` / `empty` / `error`）。
+   - 直接在业务前端工程内编写/调整真实页面组件与路由，并在 `specs/<模块规格名>.md` 中用 `yaml lumine` 块（`type: design-showcase`，`kind: in-place`）登记 `label`、`routeUrl`、`componentPath`、`states`（如 `default` / `loading` / `empty` / `error`）。
    - 阅读器将其渲染为原位预览卡片，支持一键打开本地开发路由及一键跳转查看组件源码。
 
 ## 设计质量与回写规范

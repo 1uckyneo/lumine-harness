@@ -36,7 +36,7 @@ Users rarely name `lumine-plan` or recite internal folders like `docs/plans/` an
    - For complex entities, state machines, or cross-module invariants, follow `vendor/domain-modeling/`.
 2. **Author Specs (`specs/README.md` + `specs/<module-spec>.md`)**:
    - Keep `specs/README.md` concise (overall goal, scope/non-goals, module spec table).
-   - Write user flows, business rules, key technical decisions (`lumine-view` `decision` / `comparison` / `callout`), and observable acceptance criteria (`### AC-001: ...`) inside `specs/<module-spec>.md`. Mark non-applicable verification layers `na`.
+   - Write user flows, business rules, key technical decisions (use `decision`, `comparison`, or `callout` in a `yaml lumine` block or a GFM alert), and observable acceptance criteria (`### AC-001: ...`) inside `specs/<module-spec>.md`. Mark non-applicable verification layers `na`.
 3. **Optional Design & write-back to Specs**:
    - When UI/interaction trade-offs matter, transition smoothly to `lumine-design` in the same conversation to create offline multi-board HTML prototypes, [Open Artifacts](https://github.com/openartifactsai/open-artifacts) folders (`design/open-artifacts/<name>/`), or in-place UI under `docs/plans/<plan-name>/design/`.
    - After human design confirmation, write finalized relative links back into `specs/<module-spec>.md` (from `specs/`, link up one level: `[Overview Prototype](../design/01-overview.html)`) so reviewers can inspect prototypes or folder files inside **Lumine Reader**.

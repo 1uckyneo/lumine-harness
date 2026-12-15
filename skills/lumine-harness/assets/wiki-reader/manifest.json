@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "files": {
-    "THIRD-PARTY-LICENSES.txt": "8c504776c6fed0ed3f409f2c714d8b3d949d9c1da9ca93acd472a221bdf50266",
+    "THIRD-PARTY-LICENSES.txt": "1e3ed2806ed7909a4863581c3869ced43860db0b8015511dc4e47c9e965d0abc",
     "brand.svg": "ec592050968476dcd471e9dc830ccf2dfca0dbfb9979d42c653f4dbfe0af6d13",
     "chunks/abnfDiagram-N423BO3Z-JBWMFYZ2.js": "d61f28a356045f26832960995653b8883c69813eec550a579fac3d1cb727ce1a",
     "chunks/architecture-7GRP2DOG-7S4KPJW7.js": "14844bcbd50b3582661b1fd6868d53969bccc019a819ac9770d93633d52f23dc",
@@ -333,9 +333,9 @@
     "fonts/noto-serif-sc-latin-wght-normal-EBQPYAHZ.woff2": "be8c3c315592fbeda0f6acbe9914a0b4c1da1b7e30889ddab5e145d346ae4928",
     "fonts/noto-serif-sc-vietnamese-wght-normal-6URJQIIV.woff2": "9826143bb6278155de4f76910fd6ec34fe450385dd0d85df10e4497bb174eac7",
     "index.html": "b7c750a676981bd2c64c1e44c32963abf5464e03feb73dc1babb97b5eeac25eb",
-    "reader-offline.js": "11b765fcfa50f368aa96036c67a7361bb5b91cac3681b0b4b54b16c8c674e0b1",
+    "reader-offline.js": "c9e78bab3498f6351829553117ceaa29641a3315301572b8354fb9d292db3d54",
     "reader.css": "de703227b8e4a04f7f8bbfc0050964c942de023d55eb7a115c34d3747194661d",
-    "reader.js": "4610b4d392edb6b8cbc64f305f158031c95081acdee6302c9f48d4b7fc950071",
+    "reader.js": "a5a5a7f6b51169917d7f63151835faa0311bb611fb0848c4f76bcd78093638b7",
     "reader.js.LEGAL.txt": "545015593ed73aed1b421833eb462ccc6ba2ae0179ebd64909ec13ea499ed07c",
     "styles.css": "06a7f09231396ae0bb42ef9b71c6806b4bcb565af2120c111ca2af20f90e8a71"
   }

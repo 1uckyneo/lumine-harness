@@ -5,6 +5,7 @@ import type { Components, ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import type { Diagram, InlineHtmlBlock, KnowledgeDocument, Locale, Section } from '../harness/wiki/types.ts';
+import { lumineFenceKind } from '../harness/wiki/view-blocks.ts';
 import { decode, documentHref, evidenceHref, isOffline, sourceTitle, translate, type CatalogDocument } from './reader-common.ts';
 import { DIAGRAM_OPEN_EVENT, drawMermaid, type DiagramWalkthrough } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet, InlineHtmlCanvas } from './reader-article.tsx';
@@ -14,7 +15,8 @@ type AstNode = {
   type: string;
   name?: string;
   depth?: number;
-  lang?: string;
+  lang?: string | null;
+  meta?: string | null;
   value?: string;
   children?: AstNode[];
   attributes?: Record<string, string | null>;
@@ -24,9 +26,10 @@ type AstNode = {
 
 function editorialMarkup(sections: Section[], diagrams: Diagram[] = [], htmlBlocks: InlineHtmlBlock[] = [], lineOffset?: number) {
   const sectionByLine = new Map(sections.map((section) => [section.startLine, section]));
+  // A shared reader may receive a document from an older runtime that only indexed legacy canvases.
+  const htmlByLine = new Map(htmlBlocks.map((block) => [block.startLine, block]));
   return () => (tree: AstNode) => {
     let nextDiagram = 0;
-    let nextHtml = 0;
     const visit = (node: AstNode) => {
       if (node.type === 'heading') {
         const section = sectionByLine.get(node.position?.start.line ?? 0);
@@ -47,14 +50,16 @@ function editorialMarkup(sections: Section[], diagrams: Diagram[] = [], htmlBloc
           node.type = 'containerDirective';
           delete node.value;
         }
-      } else if (node.type === 'code' && node.lang === 'lumine-view') {
-        node.data = { hName: 'div', hProperties: { 'data-wiki-component': 'view', 'data-wiki-value': node.value ?? '' } };
-        node.type = 'lumineView';
-        node.children = [];
-        delete node.value;
-      } else if (node.type === 'code' && node.lang === 'lumine-html') {
-        const block = htmlBlocks[nextHtml++];
-        if (block) {
+      } else if (node.type === 'code' && node.lang) {
+        const kind = lumineFenceKind(node.meta ? `${node.lang} ${node.meta}` : node.lang);
+        if (kind === 'view') {
+          node.data = { hName: 'div', hProperties: { 'data-wiki-component': 'view', 'data-wiki-value': node.value ?? '' } };
+          node.type = 'lumineView';
+          node.children = [];
+          delete node.value;
+        } else if (kind === 'html') {
+          const block = htmlByLine.get(node.position?.start.line ?? 0);
+          if (!block) return;
           node.data = { hName: 'div', hProperties: { 'data-wiki-component': 'inline-html', 'data-wiki-id': block.id } };
           node.type = 'lumineHtml';
           node.children = [];

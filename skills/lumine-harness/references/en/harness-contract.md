@@ -32,4 +32,4 @@
 
 ## Knowledge and visual presentation
 
-- Markdown and Mermaid text are the single source of truth. **Lumine Reader** (`./.lumine/cli wiki reader start`) renders Mermaid offline. Flowcharts favor straight lines and right-angle turns, with curves where helpful. The reader supports five-color GFM Alerts, `[NEW]/[MODIFY]/[DELETE]` badges, structured `lumine-view` blocks, open-by-default offline `lumine-html` canvases, text search, copying, and offline export (`wiki export --offline`).
+- Markdown and Mermaid text are the single source of truth. **Lumine Reader** (`./.lumine/cli wiki reader start`) renders Mermaid offline. Flowcharts favor straight lines and right-angle turns, with curves where helpful. The reader supports five-color GFM Alerts, `[NEW]/[MODIFY]/[DELETE]` badges, structured `yaml lumine` blocks, open-by-default offline `html lumine` canvases, text search, copying, and offline export (`wiki export --offline`).

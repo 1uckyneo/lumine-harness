@@ -72,7 +72,7 @@ locale: zh-CN
 <a id="map"></a>
 ## 代码落点
 
-\`\`\`lumine-view
+\`\`\`yaml lumine
 version: 1
 type: codemap
 id: svc-map

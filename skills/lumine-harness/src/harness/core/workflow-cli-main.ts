@@ -1,7 +1,32 @@
-import { requireHarnessRoot } from "./root-resolver.ts";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { readRootManifest, requireHarnessRoot } from "./root-resolver.ts";
+import { globalSkillAssetRoots } from "./runtime-layout.ts";
 import { commandLocale, formatCommandError, formatHumanIssue } from "./messages.ts";
 import { archivePlanPackage, checkPlanPackages, createPlanPackage, findPlanPackage, listPlanPackages } from "./plans-manager.ts";
 import { runVerify } from "./verify-runner.ts";
+
+function distributionVersion(value: unknown): string | null {
+  return typeof value === "string" && /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(value) ? value : null;
+}
+
+function globalSkillVersion(): string | null {
+  try {
+    const assets = globalSkillAssetRoots().find((directory) => existsSync(path.join(directory, "harness/root.json")));
+    if (!assets) return null;
+    const manifest = JSON.parse(readFileSync(path.join(assets, "harness/root.json"), "utf8"));
+    return manifest?.kind === "lumine-root" ? distributionVersion(manifest.distributionVersion) : null;
+  } catch {
+    return null;
+  }
+}
+
+function versions(root: string) {
+  return {
+    projectVersion: distributionVersion(readRootManifest(root).distributionVersion),
+    globalVersion: globalSkillVersion()
+  };
+}
 
 function flagValue(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -14,6 +39,8 @@ export function runWorkflowCommand(args: string[]): unknown {
   const rootArg = flagValue(args, "--root");
   const root = requireHarnessRoot({ root: rootArg });
   const command = args[0] ?? "help";
+
+  if (command === "version" || command === "--version") return versions(root);
 
   if (command === "verify") {
     const skipCommands = args.includes("--skip-commands");
@@ -56,7 +83,7 @@ export function runWorkflowCommand(args: string[]): unknown {
     throw new Error("Usage: plan <list|new|show|check|archive> [slug] [--title ...] [--multi] [--archived] [--json]");
   }
 
-  throw new Error("Usage: verify [--skip-commands] [--design <path>] [--json] | plan <list|new|show|check|archive> ...");
+  throw new Error("Usage: version [--json] | verify [--skip-commands] [--design <path>] [--json] | plan <list|new|show|check|archive> ...");
 }
 
 export function runWorkflowCli(): void {
@@ -71,6 +98,13 @@ export function runWorkflowCli(): void {
       if (result && typeof result === "object" && "ok" in result && (result as { ok: boolean }).ok === false) {
         process.exitCode = 1;
       }
+      return;
+    }
+    if (argv[0] === "version" || argv[0] === "--version") {
+      const { projectVersion, globalVersion } = result as ReturnType<typeof versions>;
+      const unknown = zh ? "未知" : "unknown";
+      console.log(`${zh ? "项目版本" : "Project version"}  ${projectVersion ?? unknown}`);
+      console.log(`${zh ? "全局 Skill 版本" : "Global Skill version"}  ${globalVersion ?? unknown}`);
       return;
     }
     if (argv[0] === "verify") {

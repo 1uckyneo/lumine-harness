@@ -160,7 +160,7 @@ flowchart LR
   Start[开始] --> End[结束]
 \`\`\`
 
-\`\`\`lumine-view
+\`\`\`yaml lumine
 version: 1
 type: steps
 id: bad-steps

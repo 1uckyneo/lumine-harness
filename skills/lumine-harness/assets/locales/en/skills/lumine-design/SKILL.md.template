@@ -18,7 +18,7 @@ Do not lock designs to a single `prototype.html`. Choose or combine any of the t
    - **When Open Artifacts is installed**: follow the installed Open Artifacts `SKILL.md` and live tool `instructions` 100% for authoring, checking, and exporting—never rely on frozen third-party format details.
    - **When Open Artifacts is not installed**: use offline HTML prototypes or in-place UI for regular design work; only when the user explicitly asks to create or live-edit an Open Artifacts project, inspect `https://github.com/openartifactsai/open-artifacts` latest docs for the current host and never auto-install.
 3. **In-Place Frontend UI**
-   - Build or update real components/routes directly in the frontend app and register them in `specs/<module-spec>.md` using `lumine-view` `design-showcase` (`kind: in-place`) with `label`, `routeUrl`, `componentPath`, and `states`.
+   - Build or update real components/routes directly in the frontend app and register them in `specs/<module-spec>.md` using a `yaml lumine` block (`type: design-showcase`, `kind: in-place`) with `label`, `routeUrl`, `componentPath`, and `states`.
 
 ## Quality & Write-Back Rules
 

@@ -861,7 +861,7 @@ summary: 明确产品目标、核心业务规则、关键技术选型与可观�
 
 ## 场景规则与关键技术选型
 
-可直接在此记录影响体验或数据契约的关键技术选型（推荐用 \`lumine-view\` 的 \`decision\` / \`comparison\` / \`callout\` 块），并在界面定稿后以相对链接回写原型（例如 \`[概览原型](../design/01-overview.html)\`）。
+可直接在此记录影响体验或数据契约的关键技术选型（推荐用 \`yaml lumine\` 的 \`decision\` / \`comparison\` / \`callout\` 块），并在界面定稿后以相对链接回写原型（例如 \`[概览原型](../design/01-overview.html)\`）。
 
 ## 验收标准
 

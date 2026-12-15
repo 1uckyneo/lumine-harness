@@ -2,6 +2,7 @@
 // Source: skills/lumine-harness/src/harness/core/runtime-layout.ts
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 //#region skills/lumine-harness/src/harness/core/runtime-layout.ts
@@ -23,6 +24,16 @@ function resolveSkillAssetsRoot(moduleUrl) {
 	if (!skillRoot) throw new Error("Cannot locate the Lumine Harness Skill package root.");
 	return path.join(skillRoot, "assets");
 }
+/** Global installation paths only. A bundled runtime or project reader hint is not a global install. */
+function globalSkillAssetRoots() {
+	const home = homedir();
+	return [
+		".agents/skills",
+		".gemini/antigravity/skills",
+		".codex/skills",
+		".codex/plugins/lumine-harness/skills"
+	].map((directory) => path.join(home, directory, "lumine-harness/assets"));
+}
 function resolveHarnessRuntimeRoot(moduleUrl) {
 	const start = path.dirname(fileURLToPath(moduleUrl));
 	const harnessDirectory = findAncestor(start, (directory) => {
@@ -37,4 +48,4 @@ function resolveHarnessRuntimeRoot(moduleUrl) {
 }
 
 //#endregion
-export { resolveHarnessRuntimeRoot, resolveSkillAssetsRoot, resolveSkillPackageRoot };
+export { globalSkillAssetRoots, resolveHarnessRuntimeRoot, resolveSkillAssetsRoot, resolveSkillPackageRoot };

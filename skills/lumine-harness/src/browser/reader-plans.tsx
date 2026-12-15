@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import type { Diagram, Locale, Section } from '../harness/wiki/types.ts';
 import { parseSections } from '../harness/wiki/sections.ts';
+import { lumineFenceKind } from '../harness/wiki/view-blocks.ts';
 import type {
   AcceptanceDimStatus,
   HumanAcceptanceStatus,
@@ -390,14 +391,15 @@ function PlanMarkdownArticle({
       },
       pre: ({ children }) => {
         const child = Array.isArray(children) ? children[0] : children;
-        if (isValidElement<{ className?: string; children?: ReactNode }>(child)) {
+        if (isValidElement<ExtraProps & { className?: string; children?: ReactNode }>(child)) {
           const language = /(?:^|\s)language-([^\s]+)/.exec(child.props.className ?? '')?.[1] ?? 'text';
           const code = typeof child.props.children === 'string' ? child.props.children.replace(/\n$/, '') : undefined;
           if (code !== undefined) {
             if (language === 'mermaid') {
               return <PlanMermaidBlock code={code} index={++mermaidCounter} locale={locale} />;
             }
-            if (language === 'lumine-view') {
+            const meta = child.props.node?.data?.meta;
+            if (lumineFenceKind(meta ? `${language} ${meta}` : language) === 'view') {
               return (
                 <ArticleView
                   value={code}

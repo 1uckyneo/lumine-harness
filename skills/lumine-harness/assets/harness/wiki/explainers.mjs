@@ -16,7 +16,7 @@ function wrapHtmlFragment(html, title, assetId) {
 	}
 	return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/</g, "&lt;")}</title><style data-lumine-canvas-ui>${LUMINE_CANVAS_UI_CSS}</style></head><body>${trimmed}${resizeScript}</body></html>`;
 }
-/** Reads an interactive HTML explainer from inline ```lumine-html blocks, direct relative .html files under wiki root, or legacy assets/registry.json. */
+/** Reads an interactive HTML explainer from inline ```html lumine blocks, direct relative .html files under wiki root, or legacy assets/registry.json. */
 function readExplainer(root, documentId, id, doc) {
 	const wikiRoot = wikiConfig(root).root;
 	if (doc?.inlineHtmlBlocks?.length) {

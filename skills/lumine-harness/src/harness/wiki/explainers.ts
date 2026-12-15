@@ -18,10 +18,10 @@ export function wrapHtmlFragment(html: string, title: string, assetId: string): 
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/</g, '&lt;')}</title><style data-lumine-canvas-ui>${LUMINE_CANVAS_UI_CSS}</style></head><body>${trimmed}${resizeScript}</body></html>`;
 }
 
-/** Reads an interactive HTML explainer from inline ```lumine-html blocks, direct relative .html files under wiki root, or legacy assets/registry.json. */
+/** Reads an interactive HTML explainer from inline ```html lumine blocks, direct relative .html files under wiki root, or legacy assets/registry.json. */
 export function readExplainer(root: string, documentId: string, id: string, doc?: KnowledgeDocument): { asset: ExplainerAsset; html: string } {
   const wikiRoot = wikiConfig(root).root;
-  // 1. Check inline ```lumine-html blocks on the document
+  // 1. Check inline ```html lumine blocks on the document
   if (doc?.inlineHtmlBlocks?.length) {
     const cleanId = id.startsWith('inline:') ? id.slice(7) : id;
     const inline = doc.inlineHtmlBlocks.find((item) => item.id === cleanId);

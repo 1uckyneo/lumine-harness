@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 3.8.0 - 2026-12-15
+
+- Use `yaml lumine` for structured views and `html lumine` for interactive canvases. Existing `lumine-view` and `lumine-html` blocks keep working alongside the new syntax. Plain YAML and HTML code samples stay inert.
+- Keep the open document and canvas state intact when background summaries finish loading.
+- Run `./.lumine/cli version` to see the project and global Skill versions without a network request. Use `--json` for scripts.
+
 ## 3.7.2 - 2026-12-14
 
 - Correct upward branch arrowheads that ran along a box border. Test all four directions in live and offline diagrams and SVG downloads.

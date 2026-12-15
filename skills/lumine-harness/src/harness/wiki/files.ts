@@ -1,11 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync, openSync, closeSync, unlinkSync, readdirSync, statSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import ignore, { type Ignore } from 'ignore';
 import { loadProjectConfig } from '../core/project-config.ts';
-import { resolveHarnessRuntimeRoot } from '../core/runtime-layout.ts';
+import { globalSkillAssetRoots, resolveHarnessRuntimeRoot } from '../core/runtime-layout.ts';
 import type { SourceRef, SourceSnapshot, WatchScope, WikiConfig } from './types.ts';
 
 export const hash = (value: string | Buffer): string => createHash('sha256').update(value).digest('hex');
@@ -602,13 +601,7 @@ export function resolveWikiReaderDir(root: string, runtimeUrl?: string): string 
       candidates.push(path.join(runtime, 'wiki-reader'), path.join(runtime, '..', 'wiki-reader'));
     } catch { /* ignore */ }
   }
-  const home = os.homedir();
-  candidates.push(
-    path.join(home, '.agents/skills/lumine-harness/assets/wiki-reader'),
-    path.join(home, '.gemini/antigravity/skills/lumine-harness/assets/wiki-reader'),
-    path.join(home, '.codex/skills/lumine-harness/assets/wiki-reader'),
-    path.join(home, '.codex/plugins/lumine-harness/skills/lumine-harness/assets/wiki-reader')
-  );
+  for (const assets of globalSkillAssetRoots()) candidates.push(path.join(assets, 'wiki-reader'));
   for (const dir of candidates) {
     if (existsSync(path.join(dir, 'index.html'))) return dir;
   }

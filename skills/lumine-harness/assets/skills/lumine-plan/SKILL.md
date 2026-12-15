@@ -37,7 +37,7 @@ description: 规划产品或技术方案，承接自然对话中的零散需求�
    - 涉及复杂业务实体、状态流转或跨模块不变量时，按 `vendor/domain-modeling/` 梳理领域模型。
 2. **编写规格（`specs/README.md` + `specs/<模块规格名>.md`）**：
    - `specs/README.md` 只保留总目标、模块导航表与全局非目标（15–30 行）。
-   - `specs/<模块规格名>.md` 写清场景、业务规则、关键技术选型（优先用 `lumine-view` 的 `decision` / `comparison` / `callout` 或原生 GFM Alert）以及可观察验收标准（`### AC-001：...`），不适用维度标为 `na`。
+   - `specs/<模块规格名>.md` 写清场景、业务规则、关键技术选型（优先用 `yaml lumine` 的 `decision` / `comparison` / `callout` 或原生 GFM Alert）以及可观察验收标准（`### AC-001：...`），不适用维度标为 `na`。
 3. **按需衔接设计并回写规格**：
    - 涉及界面、交互或视觉取舍时，在同一对话中自然转入 `lumine-design`，在 `docs/plans/<方案名称>/design/` 生成离线多板 HTML 原型、[Open Artifacts](https://github.com/openartifactsai/open-artifacts) 设计工程目录（`design/open-artifacts/<名称>/`）或原位前端页面。
    - 设计确认后，用相对链接把最终原型/工程目录与交互结论回写进 `specs/<模块规格名>.md`（注意相对路径从 `specs/` 向上一层，例如 `[工作台原型](../design/01-overview.html)`），在 **Lumine 阅读器**中点击可直接查看设计预览或工程文件并一键返回原规格。

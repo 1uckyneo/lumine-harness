@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseViewBlock, viewBlockText, viewFences, viewMarkdownText } from '../wiki/view-blocks.ts';
+import { htmlFences, parseViewBlock, viewBlockText, viewFences, viewMarkdownText } from '../wiki/view-blocks.ts';
 
 test('explicit view blocks retain paragraph, code and line-reference text exactly', () => {
   const value = parseViewBlock(`version: 1
@@ -69,4 +69,40 @@ test('search projection recognizes only explicit complete fences, preserving oth
   assert.equal(viewFences(markdown).length, 1);
   assert.equal(viewMarkdownText(markdown), `普通（s2:22-32、s18）\n\n${code}\n\n发布版本：发布时固定的内容。`);
   assert.equal(viewMarkdownText('```lumine-view\ninvalid'), '```lumine-view\ninvalid');
+});
+
+test('language-first fences and legacy fences produce identical views, canvas metadata and search text', () => {
+  const body = [
+    '~~~yaml lumine', 'version: 1', 'type: term', 'id: example', 'term: 术语', 'meaning: 解释', '~~~~',
+    '```html lumine id="demo" title="交互 示例" height="280"', '<p>结论</p><script>ignored()</script>', '```',
+    '```html lumine src="diagram.html"', '```',
+  ].join('\r\n');
+  const old = body.replace('yaml lumine', 'lumine-view').replaceAll('html lumine', 'lumine-html');
+  assert.deepEqual(viewFences(body), viewFences(old));
+  assert.deepEqual(htmlFences(body), htmlFences(old));
+  assert.equal(viewMarkdownText(body), viewMarkdownText(old));
+  assert.match(viewMarkdownText(body), /术语：解释/);
+  assert.doesNotMatch(viewMarkdownText(body), /ignored/);
+  const [demo, external] = htmlFences(body);
+  assert.equal(demo.title, '交互 示例');
+  assert.equal(demo.height, 280);
+  assert.equal(demo.id, 'demo');
+  assert.equal(demo.line, 8);
+  assert.equal(external.src, 'diagram.html');
+  assert.equal(external.id, 'html-2');
+  assert.deepEqual(htmlFences(body + '\n' + old).map(b => b.line), [8, 11, 20, 23]);
+  assert.equal(viewFences(old + '\n' + body).length, 2);
+});
+
+test('ordinary code samples, similar markers, nested examples and unclosed fences stay inert', () => {
+  const samples = [
+    'html', 'yaml', 'html preview', 'yaml title="lumine"', 'html lumine-other', 'yaml lumine-view',
+    'html data-lumine', 'html lumine=true', 'html title="my lumine demo"', 'yaml luminous',
+  ].map(tag => '```' + tag + '\nexample\n```');
+  samples.push('````markdown\n```html lumine\n<script>example()</script>\n```\n```yaml lumine\nversion: 1\n```\n````');
+  samples.push('~~~html lumine\n<p>Unclosed</p>\n```');
+  const markdown = samples.join('\n\n');
+  assert.deepEqual(viewFences(markdown), []);
+  assert.deepEqual(htmlFences(markdown), []);
+  assert.equal(viewMarkdownText(markdown), markdown);
 });

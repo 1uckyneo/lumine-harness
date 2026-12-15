@@ -14,7 +14,9 @@ node scripts/harness-manager.mjs proposal <target-root> --locale en --adapters <
 node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 ```
 
-For an existing project, use `upgrade --plan <target-root> --locale en --output <proposal.json>`, then `upgrade --apply --proposal <proposal.json>`. Quote paths containing spaces; placeholders are not real targets.
+For an existing project, run `./.lumine/cli version` at the project root to see the project’s Lumine version and any global Skill version detected on this machine. The command reads local files without checking for new releases online. Older projects may lack this command. In that case, check `distributionVersion` in the project's `.lumine/root.json` and in `assets/harness/root.json` under the global Skill directory.
+
+After updating the global Skill, upgrade each existing project separately. Generate a proposal with `upgrade --plan <target-root> --locale en --output <proposal.json>`. After review and approval, run `upgrade --apply --proposal <proposal.json>`. Quote paths containing spaces and replace the placeholders before running the commands.
 
 When a team collaborates with [Open Artifacts](https://github.com/openartifactsai/open-artifacts), place shared artifact folders under `docs/plans/<plan-name>/design/open-artifacts/<name>/` (legacy `--open-artifact-dir <directory>` remains supported and preserved on upgrade). Lumine has zero hard dependency on Open Artifacts and does not maintain a host compatibility matrix: if a user asks whether their host supports Open Artifacts during adoption, inspect `https://github.com/openartifactsai/open-artifacts` latest docs for the current host and never auto-install external plugins.
 
