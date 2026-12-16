@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Locale } from '../harness/wiki/types.ts';
-import { parseViewBlock, type ViewBlock } from '../harness/wiki/view-blocks.ts';
+import { canvasHeight, parseViewBlock, type ViewBlock } from '../harness/wiki/view-blocks.ts';
 import { explainerUrl, isOffline, offlineText, translate, type HighlightResult } from './reader-common.ts';
 import { CodeReadingContext, CodeTokens, useCodeHighlight } from './reader-code.tsx';
 import { DIAGRAM_OPEN_EVENT, type DiagramWalkthrough } from './reader-diagrams.tsx';
@@ -71,7 +71,7 @@ function HtmlCanvasFrame({ id, title, asset, documentId, initialHeight = 420, in
       if (event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== 'object') return;
       if (event.data.asset && event.data.asset !== asset) return;
       if (event.data.type === 'lumine:resize' && Number.isFinite(event.data.height)) {
-        const clamped = Math.max(180, Math.min(1100, Math.round(Number(event.data.height))));
+        const clamped = Math.max(canvasHeight.min, Math.min(canvasHeight.max, Math.ceil(event.data.height)));
         setHeight(clamped);
       }
       if (event.data.type === 'lumine:ready') {

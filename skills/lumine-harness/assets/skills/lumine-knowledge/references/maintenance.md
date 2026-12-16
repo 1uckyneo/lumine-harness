@@ -12,7 +12,7 @@
 ### 1. 显式命名触发边界（严禁抢占业务词）
 
 - **命中范围**：仅当用户明确提到 **`Lumine 阅读器`**、**`卢米安阅读器`**、**`Lumine 项目阅读器`**、**`Lumine 项目知识阅读器`**、**`RepoWiki 阅读器`** 或 **`Lumine Reader`**（以及对应“启动/打开/查看/重启/停止/状态”动作）时，执行本节阅读器启停流程。
-- **严禁误触发**：当用户只说泛化的“知识库”“知识库阅读器”“打开知识库”“知识卡片”等词时，**不得**擅自启动 Lumine 阅读器，因为教育/学习/内容类业务项目本身可能就存在同名的业务功能模块；应先结合上下文判断或向用户确认。
+- “知识库”“知识库阅读器”“知识卡片”等也可能指项目本身的功能。仅凭这些词不得启动 Lumine 阅读器。先结合上下文判断，仍有歧义时再询问。
 - **仅看文档不启服务**：只需检索、阅读 Markdown 或同步正文时，无需启动 HTTP 服务；启动阅读器也不会触发建库或改写正文。
 
 ### 2. 受控启停命令
@@ -43,22 +43,22 @@ Lumine Runtime 原生提供受控后台生命周期命令（状态记录在 `.lu
 项目根目录的 `./.lumine/cli version` 可离线查看当前项目与本机全局 Skill 的安装版本。旧版项目可能尚无此命令，可查看 `.lumine/root.json` 中的 `distributionVersion`。更新全局 Skill 后，已有项目仍需单独升级。
 
 ```bash
-./.lumine/cli wiki blueprint --json        # 扫描拓扑、技术栈与 9 类文档主题覆盖缺口
+./.lumine/cli wiki blueprint --json        # 列出项目清单、候选主题和待核实的知识缺口
 ./.lumine/cli wiki query "目标问题"         # 按问题检索 RepoWiki 卡片与章节
 ./.lumine/cli wiki show <id>               # 查看单篇知识详情与来源状态
 ./.lumine/cli wiki related <id>            # 查看双向关联文档
 ./.lumine/cli wiki lens --range working    # 变更透视：追踪代码变动、受影响 RepoWiki 与未覆盖模块结构信号
 ./.lumine/cli wiki sync [doc-id...] --all  # 校验富文本块与符号锚点并刷新 .lumine/wiki.lock.json
 ./.lumine/cli wiki check                   # 检查链接、符号锚点、导航与锁文件一致性
-./.lumine/cli wiki audit                   # 深度审计 9 类文档主题、符号锚点、过宽文档、图解清晰度与文字墙
+./.lumine/cli wiki audit                   # 检查符号锚点，提示可能需要拆分或补充图解的页面
 ./.lumine/cli wiki migrate                 # 将旧版尾注格式无损迁移为极简 Markdown + wiki.lock.json
 ./.lumine/cli wiki export --out <dir>      # 导出供 HTTP 托管的静态站点
 ```
 
 ## 四、按影响范围维护与结构演进（不僵化、不盲目重建全库）
 
-1. **先用 `wiki lens` 定位影响与结构信号**：代码交付后运行 `./.lumine/cli wiki lens --range working`，核对命中的符号、受影响的 RepoWiki 页面以及「结构信号（未覆盖改动模块）」。若仅格式化或注释变动且行为不变，核实后执行 `./.lumine/cli wiki sync --all` 刷新基线；若角色、条件、状态、接口或行为有变，必须同步更新正文、图解、摘要与符号锚点。
-2. **按内容类型升格并做里程碑结构复核**：方案交付经人类确认后，按内容类型分流写入 `docs/repowiki/`（产品功能与业务规则进 `features/`；活现状架构与模块内局部取舍进 `architecture/`；跨模块/选型类全局 ADR 进 `decisions/`，小项目可就近放 `architecture/`；规范与运维进 `guides/`）。每次里程碑归档前逐项复核结构：是否有新模块需要新文档、是否有文档触发 `DOC_TOO_BROAD` 或覆盖多主题该拆、是否有过薄文档该合、标题是否失配该改名、是否放错目录、`.lumine/wiki-navigation.json` 是否同步调整（拆合改名一律保留稳定 `id`、用 `git mv` 并修引用），复核结论记入 `validation/`，再执行 `./.lumine/cli plan archive <方案名称>`。归档成功后，按 `lumine-run` 同步进行中和已归档两份方案目录。
+1. **先用 `wiki lens` 定位影响与结构信号**：代码交付后运行 `./.lumine/cli wiki lens --range working`，核对命中的符号、受影响的 RepoWiki 页面以及「结构信号（未覆盖改动模块）」。文档有改动、来源指纹为 `current` 时，Agent 仍应核实正文与图解能否准确反映当前行为。若仅格式化或注释变动且行为不变，核实后执行 `./.lumine/cli wiki sync --all` 刷新基线；若角色、条件、状态、接口或行为有变，必须同步更新正文、图解、摘要与符号锚点。
+2. **按内容类型升格并做里程碑结构复核**：方案交付经人类确认后，按内容类型分流写入 `docs/repowiki/`（产品功能与业务规则进 `features/`；现有架构与模块内取舍进 `architecture/`；跨模块/选型类全局 ADR 进 `decisions/`，小项目可就近放 `architecture/`；规范与运维进 `guides/`）。每次里程碑归档前逐项复核结构：是否有新模块需要新文档、是否有文档触发 `DOC_TOO_BROAD` 或覆盖多主题该拆、是否有过薄文档该合、标题是否失配该改名、是否放错目录、`.lumine/wiki-navigation.json` 是否同步调整（拆合改名一律保留稳定 `id`、用 `git mv` 并修引用），复核结论记入 `validation/`，再执行 `./.lumine/cli plan archive <方案名称>`。归档成功后，按 `lumine-run` 同步进行中和已归档两份方案目录。
 3. **验证闭环**：修订后运行 `./.lumine/cli verify` 与 `./.lumine/cli wiki audit`，并核实阅读器导航、图解和源码抽屉无异常。
 
 建库、命名与 Mermaid 构图规范见 [建库与构图规范](建库与构图规范.md)，结构化视图与交互画布细则见 [阅读表达](阅读表达.md)。

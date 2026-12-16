@@ -11,7 +11,7 @@
 
 ### Brand-Namespaced Triggers Only
 - Launch, check, restart, or stop **Lumine Reader** only when the user explicitly says **Lumine Reader**, **Lumine Project Reader**, or **RepoWiki Reader**.
-- **Never hijack generic business words**: Terms like "knowledge base", "knowledge reader", or "knowledge cards" often belong to the target product itself (e.g., education or learning platforms). Disambiguate from context or ask before launching Lumine Reader.
+- “Knowledge base”, “knowledge reader” and “knowledge cards” may refer to the project’s own features. Do not start Lumine Reader based on those terms alone. Use context first and ask only if the intended feature remains unclear.
 - Reading Markdown directly or running `wiki query` / `wiki lens` does not require starting the HTTP server.
 
 ### Lifecycle Commands
@@ -36,11 +36,13 @@ Safety rules: bind only `127.0.0.1`; serialize transitions with `.lumine/local/w
 Run `./.lumine/cli version` at the project root to check the project version and any globally installed Skill version detected locally. It works offline. Older projects may lack this command. Check `distributionVersion` in `.lumine/root.json` instead. After updating the global Skill, upgrade each existing project separately.
 
 ```bash
-./.lumine/cli wiki blueprint --json        # Topology, stack, and 9 documentation topic gap scan
+./.lumine/cli wiki blueprint --json        # List manifests, candidate topics and possible coverage gaps
 ./.lumine/cli wiki lens --range working    # Map code diffs to changed symbols, impacted RepoWiki pages & uncovered module signals
 ./.lumine/cli wiki sync --all              # Validate symbols/views and refresh .lumine/wiki.lock.json
-./.lumine/cli wiki audit                   # Audit 9 doc topics, symbols, oversized docs, diagram clarity, and text walls
+./.lumine/cli wiki audit                   # Check symbol anchors and flag pages that may need splitting or diagrams
 ./.lumine/cli wiki export --out <dir>      # Export a static site for HTTP hosting
 ```
 
-Update only impacted pages after inspecting `wiki lens` (and review any uncovered module signals); promote delivered specs by content type into `docs/repowiki/{features,architecture,decisions,guides}/` and run a milestone structure review (splits, merges, renames, folder moves, `.lumine/wiki-navigation.json`—keeping stable `id`s via `git mv`) before archiving plans. After a successful archive, follow `lumine-run` to update the active and archived plan indexes. Run `./.lumine/cli verify`. See [Authoring & Diagrams](authoring-and-diagrams.md) and [Presentation](presentation.md).
+Use `wiki lens` to find affected pages and unmapped modules. Even when a page changed or its fingerprint is `current`, check its text and diagrams against source behavior. Update affected pages and refresh their fingerprints.
+
+After human acceptance, promote durable knowledge by topic into `docs/repowiki/{features,architecture,decisions,guides}/`. Before archiving, review splits, merges, renames, folder moves and navigation in `.lumine/wiki-navigation.json`. Keep stable IDs and repair references when moving files with `git mv`. Record the review in `validation/`. After archiving, follow `lumine-run` to update the active and archived plan indexes. Run `./.lumine/cli verify` and `./.lumine/cli wiki audit`. See [Authoring & Diagrams](authoring-and-diagrams.md) and [Presentation](presentation.md).

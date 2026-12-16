@@ -2,14 +2,16 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from '../vendor/yaml.ts';
+import { marked } from '../vendor/marked.ts';
+import { isExcluded } from '../wiki/files.ts';
 import { loadProjectConfig, resolveProjectPath } from './project-config.ts';
 import { parseViewBlock, viewFences } from '../wiki/view-blocks.ts';
 import { readPlanIndex, withoutIndexLinks } from './plan-index.ts';
 import type { ContractIssue } from './documents.ts';
 
 export type PlanStatus = 'draft' | 'spec-review' | 'design-review' | 'tasks-ready' | 'in-progress' | 'verified' | 'archived';
-export type AcceptanceDimStatus = 'passed' | 'failed' | 'pending' | 'na';
-export type HumanAcceptanceStatus = 'approved' | 'pending' | 'na';
+export type AcceptanceDimStatus = 'passed' | 'failed' | 'pending' | 'unverified' | 'na';
+export type HumanAcceptanceStatus = 'approved' | 'failed' | 'pending' | 'unverified' | 'na';
 
 export interface AcceptanceItem {
   acId: string;
@@ -19,6 +21,7 @@ export interface AcceptanceItem {
   runtime: AcceptanceDimStatus;
   knowledge: AcceptanceDimStatus;
   human: HumanAcceptanceStatus;
+  humanEvidenceMissing?: true;
   evidenceNote?: string;
 }
 
@@ -31,6 +34,7 @@ export interface PlanDesignBoard {
   artifactFiles?: string[];
   routeUrl?: string;
   componentPath?: string;
+  registrationPath?: string;
   states?: string[];
   note?: string;
   staticUrl?: string;
@@ -68,11 +72,12 @@ export interface PlanTasksSummary {
 
 export interface LatestVerifySummary {
   ok: boolean;
+  commandStatus: 'passed' | 'failed' | 'skipped' | 'not-configured' | 'unknown';
   verifiedAt: string;
   workspaceFingerprint: string;
   changedCodeCount: number;
   needsSyncDocs: string[];
-  checks: Array<{ name: string; ok: boolean; summary: string }>;
+  checks: Array<{ name: string; ok: boolean; summary: string; level?: 'info' | 'warning' }>;
 }
 
 export interface PlanPackage {
@@ -100,6 +105,7 @@ export interface PlanPackage {
   designOverview?: PlanDocEntry;
   designBoards: PlanDesignBoard[];
   acceptance: AcceptanceItem[];
+  acceptanceIssues?: ContractIssue[];
 }
 
 const slash = (value: string): string => value.split(path.sep).join('/');
@@ -107,7 +113,7 @@ const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 
 export function isValidPlanSlug(slug: string): boolean {
   if (!slug || slug.length > 120 || slug !== slug.trim()) return false;
-  if (slug === '.' || slug === '..' || slug === 'archive') return false;
+  if (/^(?:archive|index|readme)$/i.test(slug) || isExcluded(slug)) return false;
   if (/[\\/:*?"<>|\x00-\x1f\x7f]/.test(slug) || /[. ]$/.test(slug) || WINDOWS_RESERVED.test(slug)) return false;
   return /^[\p{L}\p{N}][\p{L}\p{N}._-]{0,119}$/u.test(slug);
 }
@@ -130,7 +136,7 @@ const ASSET_MIME: Record<string, { kind: 'image' | 'evidence'; mimeType: string 
   '.log': { kind: 'evidence', mimeType: 'text/plain; charset=utf-8' }
 };
 
-function parseFrontmatter(markdown: string): { meta: Record<string, unknown>; body: string } {
+export function parseFrontmatter(markdown: string): { meta: Record<string, unknown>; body: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown);
   if (!match) return { meta: {}, body: markdown };
   try {
@@ -167,19 +173,38 @@ function normalizeStatus(value: unknown, archived: boolean): PlanStatus {
   return 'draft';
 }
 
-function normalizeDim(value: string | undefined): AcceptanceDimStatus {
-  const v = (value ?? '').trim().toLowerCase();
-  if (/^(?:pass|passed|ok|yes|通过|已通过|✓|✅)$/.test(v)) return 'passed';
-  if (/^(?:fail|failed|no|失败|未通过|✗|❌)$/.test(v)) return 'failed';
-  if (/^(?:na|n\/a|不适用|-|—)$/.test(v)) return 'na';
-  return 'pending';
+function plainToken(text: string): string {
+  return text.trim().replace(/^(?:`([^`]+)`|\*\*(.+)\*\*)$/, '$1$2').trim();
 }
 
-function normalizeHumanDim(value: string | undefined): HumanAcceptanceStatus {
-  const v = (value ?? '').trim().toLowerCase();
-  if (/^(?:approved|passed|pass|ok|yes|已验收|已确认|通过|✓|✅)$/.test(v)) return 'approved';
-  if (/^(?:na|n\/a|不适用|-|—)$/.test(v)) return 'na';
-  return 'pending';
+function acceptanceStatus(text: string, human: boolean): AcceptanceDimStatus | HumanAcceptanceStatus | undefined {
+  const v = plainToken(text).toLowerCase();
+  if (/^(?:pass|passed|ok|yes|通过|已通过|✓|✅)$/.test(v)) return human ? 'approved' : 'passed';
+  if (human && /^(?:approved|已验收|已确认)$/.test(v)) return 'approved';
+  if (/^(?:fail|failed|no|失败|未通过|✗|❌)$/.test(v)) return 'failed';
+  if (/^(?:na|n\/a|not applicable|不适用|-|—)$/.test(v)) return 'na';
+  if (/^(?:unverified|未验证)$/.test(v)) return 'unverified';
+  if (/^(?:pending|待完成|待验收|待验证|待确认|待签收|待|未完成)$/.test(v)) return 'pending';
+}
+
+const acceptanceColumns = {
+  automated: /^(?:自动化(?:测试|验证)?|automated(?: tests?)?|automation)$/i,
+  runtime: /^(?:真实运行|运行(?:\/实机)?|实机(?:验证)?|runtime)$/i,
+  knowledge: /^(?:知识(?:同步)?|knowledge(?: sync)?)$/i,
+  human: /^(?:人工(?:验收)?|人类验收|human(?: acceptance)?)$/i
+};
+type Dimension = keyof typeof acceptanceColumns;
+const dimensions = Object.keys(acceptanceColumns) as Dimension[];
+
+function hasHumanConfirmation(acId: string, note: string): boolean {
+  // Require an affirmative sign-off in this item's own evidence, never a bare report date.
+  const text = note.replace(/<!--[\s\S]*?-->/g, '').trim();
+  if (text.match(/AC-[A-Za-z0-9_-]+/gi)?.some(id => id !== acId)) return false;
+  // Recognize explicit sign-off markers, not a bare mention of confirmation or an arbitrary signer.
+  if (/(?:未|无|没有|待|需|拒绝|取消|撤回|不)[^，。；\n]{0,12}(?:确认|签收|验收|批准|通过|接受|同意)|\b(?:no|not|never|awaiting|pending|rejected|revoked|declined)\b/i.test(text)) return false;
+  const zh = /(?:^|[（(，,。；;：:\s])(?:人工|人类|用户|验收人)(?:已|明确)?(?:签收|验收通过|批准|确认通过|确认(?=于\s*\d{4}[-年]))(?=$|于|[）)，,。；;：:\s])/;
+  const en = /\b(?:(?:approved|confirmed|signed off) by (?:the )?(?:user|reviewer|customer|client|human)|human (?:confirmed|approved|signed off))(?=$|[\s.,;:)])/i;
+  return zh.test(text) || en.test(text);
 }
 
 function parseTasksSummary(markdown?: string): PlanTasksSummary | undefined {
@@ -199,92 +224,151 @@ function parseTasksSummary(markdown?: string): PlanTasksSummary | undefined {
   return { total: done + pending, done, pending };
 }
 
-function parseAcceptanceCriteria(specMarkdowns: string[], validationMarkdown?: string): AcceptanceItem[] {
-  const rows: AcceptanceItem[] = [];
-  for (const markdown of specMarkdowns) {
-    const { body } = parseFrontmatter(markdown);
-    const lines = body.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      const heading = /^#{2,4}\s+(AC-[A-Za-z0-9_-]+)\s*[:：\-—]?\s*(.*)$/.exec(lines[i].trim());
-      if (!heading) continue;
-      const acId = heading[1].trim();
-      if (rows.some((r) => r.acId === acId)) continue;
-      const title = heading[2].trim() || acId;
-      const descLines: string[] = [];
-      for (let j = i + 1; j < lines.length; j++) {
-        if (/^#{1,4}\s+/.test(lines[j])) break;
-        if (lines[j].trim() && !/^<!--/.test(lines[j].trim())) descLines.push(lines[j].trim());
-        if (descLines.length >= 3) break;
-      }
-      rows.push({
-        acId,
-        title,
-        description: descLines.join(' ').slice(0, 320),
-        automated: 'pending',
-        runtime: 'pending',
-        knowledge: 'pending',
-        human: 'pending'
-      });
-    }
-  }
-
-  const ensureRow = (acId: string, fallbackTitle?: string): AcceptanceItem => {
-    let row = rows.find((r) => r.acId === acId);
-    if (!row) {
-      row = {
-        acId,
-        title: fallbackTitle?.trim() || acId,
-        description: '',
-        automated: 'pending',
-        runtime: 'pending',
-        knowledge: 'pending',
-        human: 'pending'
-      };
-      rows.push(row);
-    }
+function parseAcceptanceCriteria(specMarkdowns: string[], validation: PlanDocEntry[], issues: ContractIssue[]): AcceptanceItem[] {
+  const rows = new Map<string, AcceptanceItem>();
+  const ensure = (acId: string, title = '', description = '') => {
+    const row = rows.get(acId) ?? {
+      acId, title: title || acId, description,
+      automated: 'pending', runtime: 'pending', knowledge: 'pending', human: 'pending'
+    };
+    rows.set(acId, row);
     return row;
   };
 
-  const combined = [validationMarkdown ?? '', ...specMarkdowns].join('\n');
-  for (const line of combined.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    // 1. Markdown table row
-    if (trimmed.startsWith('|')) {
-      const cells = trimmed.split('|').slice(1, -1).map((c) => c.trim());
-      if (cells.length < 5) continue;
-      const acMatch = /^(AC-[A-Za-z0-9_-]+)\b/.exec(cells[0]);
-      if (!acMatch) continue;
-      const acId = acMatch[1];
-      const row = ensureRow(acId, cells[0].replace(/^AC-[A-Za-z0-9_-]+\s*[:：\-—]?\s*/, ''));
-      const offset = cells.length >= 6 && !/^(?:pass|passed|fail|failed|pending|na|n\/a|通过|失败|待|不适用|✓|✅|❌|-|—)/i.test(cells[1]) ? 1 : 0;
-      row.automated = normalizeDim(cells[1 + offset]);
-      row.runtime = normalizeDim(cells[2 + offset]);
-      row.knowledge = normalizeDim(cells[3 + offset]);
-      row.human = normalizeHumanDim(cells[4 + offset]);
-      const noteCell = cells[5 + offset];
-      if (noteCell) row.evidenceNote = noteCell;
-      continue;
-    }
-    // 2. Concise bullet format: - **AC-001**：自动化 passed · 运行 na · 知识 passed · 人工 pending（备注）
-    const bullet = /^[-*+]\s+\*{0,2}(AC-[A-Za-z0-9_-]+)\*{0,2}\s*[:：]\s*(.+)$/.exec(trimmed);
-    if (bullet) {
-      const acId = bullet[1];
-      const rest = bullet[2];
-      const row = ensureRow(acId);
-      const extract = (pattern: RegExp) => pattern.exec(rest)?.[1];
-      const autoVal = extract(/(?:自动化(?:测试)?|automated)\s*[:=：]?\s*([A-Za-z/_-]+|通过|已通过|失败|未通过|待[A-Za-z\u4e00-\u9fa5]*|不适用|✓|✅|❌|—)/i);
-      const runVal = extract(/(?:真实运行|运行(?:\/实机)?|runtime)\s*[:=：]?\s*([A-Za-z/_-]+|通过|已通过|失败|未通过|待[A-Za-z\u4e00-\u9fa5]*|不适用|✓|✅|❌|—)/i);
-      const knowVal = extract(/(?:知识同步|知识|knowledge)\s*[:=：]?\s*([A-Za-z/_-]+|通过|已通过|失败|未通过|待[A-Za-z\u4e00-\u9fa5]*|不适用|✓|✅|❌|—)/i);
-      const humVal = extract(/(?:人工验收|人类验收|人工|human)\s*[:=：]?\s*([A-Za-z/_-]+|已验收|已确认|通过|待[A-Za-z\u4e00-\u9fa5]*|不适用|✓|✅|—)/i);
-      if (autoVal) row.automated = normalizeDim(autoVal);
-      if (runVal) row.runtime = normalizeDim(runVal);
-      if (knowVal) row.knowledge = normalizeDim(knowVal);
-      if (humVal) row.human = normalizeHumanDim(humVal);
-      const noteMatch = /(?:—|--|\|)\s*(.+)$/.exec(rest);
-      if (noteMatch?.[1]?.trim()) row.evidenceNote = noteMatch[1].trim();
+  // Specs define the criteria. Keep complete Markdown steps and never infer results from spec examples.
+  for (const markdown of specMarkdowns) {
+    const blocks = marked.lexer(parseFrontmatter(markdown).body);
+    for (const [i, block] of blocks.entries()) {
+      if (block.type !== 'heading' || block.depth < 2 || block.depth > 4) continue;
+      const ac = /^(AC-[A-Za-z0-9_-]+)\s*[:：\-—]?\s*(.*)$/.exec(block.text);
+      if (!ac) continue;
+      let description = '';
+      for (let j = i + 1; j < blocks.length; j++) {
+        const part = blocks[j];
+        if (part.type === 'heading' && part.depth <= 4) break;
+        if (part.type !== 'html') description += part.raw;
+      }
+      ensure(ac[1], ac[2].trim(), description.trim());
     }
   }
-  return rows;
+
+  // The overview comes first, before presentation ordering. A later report cannot overwrite it.
+  const recorded = new Set<string>();
+  for (const doc of validation) {
+    const { body } = parseFrontmatter(doc.markdown);
+    const blocks = marked.lexer(body);
+    const summary = /^(?:(?:分层)?验收(?:汇总|记录|矩阵)|(?:layered )?acceptance (?:summary|record|matrix)|validation summary)$/i;
+    const hasSummary = blocks.some(b => b.type === 'heading' && summary.test(b.text.trim()));
+    let summaryDepth = hasSummary ? 0 : 1;
+    // Read aligned tables first, even when an old shorthand appears above the current table.
+    const legacy: { raw: string; at: number }[] = [];
+    let line = doc.markdown.slice(0, doc.markdown.length - body.length).split('\n').length;
+    const record = (id: string, fields: Partial<Record<Dimension, string>>, note: string, at: number, title = '') => {
+      const ac = /^(AC-[A-Za-z0-9_-]+)(?:\s*[:：—]\s*|\s+|$)(.*)$/.exec(plainToken(id));
+      if (!ac) return;
+      const row = ensure(ac[1], title || ac[2]);
+      const location = doc.path + ':' + at;
+      if (recorded.has(row.acId)) {
+        if (dimensions.some(key => fields[key] && acceptanceStatus(fields[key]!, key === 'human') !== row[key])) {
+          issues.push({ code: 'ACCEPTANCE_CONFLICT', severity: 'warning', path: doc.path,
+            message: location + ' conflicts with the first validation record for ' + row.acId + '.',
+            remediation: 'Keep one current record per acceptance item in the summary.' });
+        }
+        return;
+      }
+      recorded.add(row.acId);
+      for (const key of dimensions) {
+        const value = fields[key];
+        if (value === undefined) continue;
+        const status = acceptanceStatus(value, key === 'human');
+        if (!status) {
+          issues.push({ code: 'ACCEPTANCE_STATUS_UNKNOWN', severity: 'warning', path: doc.path,
+            message: location + ' ' + row.acId + ' has an unknown ' + key + ' status. Displayed as pending.',
+            remediation: 'Use an acceptance status from the project vocabulary.' });
+        } else if (key === 'human') {
+          if (status !== 'passed') row.human = status;
+        } else if (status !== 'approved') row[key] = status;
+      }
+      if (note) row.evidenceNote = note;
+      if (row.human === 'approved' && !hasHumanConfirmation(row.acId, note)) {
+        row.humanEvidenceMissing = true;
+        issues.push({ code: 'HUMAN_ACCEPTANCE_PREMATURE', path: doc.path,
+          message: location + ' ' + row.acId + ' marks human acceptance as approved without a human sign-off in its evidence.',
+          remediation: 'Keep this item pending until the user confirms it. Record the explicit confirmation in its evidence cell.' });
+      }
+    };
+    for (const block of blocks) {
+      const start = line;
+      line += block.raw.split('\n').length - 1;
+      if (block.type === 'heading') {
+        const heading = block.text.trim();
+        if (summary.test(heading) || (!hasSummary && (block.depth === 1
+          || /^(?:分层验收|结论|验收结果|acceptance|results)$/i.test(heading)))) summaryDepth = block.depth;
+        else if (!hasSummary || block.depth <= summaryDepth) summaryDepth = 0;
+        continue;
+      }
+      if (!summaryDepth) continue;
+      if (block.type === 'table') {
+        const headers: string[] = block.header.map((cell: { text: string }) => plainToken(cell.text).replace(/\s*\/\s*/g, '/'));
+        const id = headers.findIndex(h => /^(?:AC(?:[ -]?(?:ID|编号))?|ID|编号|验收项编号|验收编号)$/i.test(h));
+        const acIndex = id >= 0 ? id : headers.findIndex(h => /^(?:验收项|验收标准|criterion)$/i.test(h));
+        const title = headers.findIndex((h, i) => i !== acIndex && /^(?:验收项|标题|名称|title|criterion)$/i.test(h));
+        const note = headers.findIndex(h => /^(?:证据|备注|说明|evidence|notes?)/i.test(h));
+        const columns = dimensions.map(key => headers.findIndex(h => acceptanceColumns[key].test(h)));
+        if (acIndex < 0 || columns.includes(-1)) continue;
+        for (const [i, cells] of block.rows.entries()) {
+          const fields = Object.fromEntries(dimensions.map((key, j) => [key, cells[columns[j]].text]));
+          record(cells[acIndex].text, fields, cells[note]?.text ?? '', start + i + 2, cells[title]?.text);
+        }
+      } else if (block.type === 'paragraph') {
+        for (const [i, raw] of block.raw.split('\n').entries()) {
+          if (raw.trimStart().startsWith('|')) legacy.push({ raw, at: start + i });
+        }
+      } else if (block.type === 'list') {
+        // Never rescan nested fences or child lists as validation records.
+        let at = start;
+        for (const item of block.items) {
+          if (item.tokens[0]?.type === 'text') legacy.push({ raw: item.raw.split('\n', 1)[0], at });
+          at += item.raw.split('\n').length - 1;
+        }
+      }
+    }
+    for (const { raw, at } of legacy) {
+      const cells = /^\s*\|(.+)\|\s*$/.exec(raw)?.[1].split(/(?<!\\)\|/).map(c => c.trim());
+      if (cells && cells.length >= 5 && cells.length <= 7) {
+        const offset = cells.length === 7 ? 2 : 1;
+        record(cells[0], Object.fromEntries(dimensions.map((key, j) => [key, cells[offset + j]])),
+          cells[offset + 4] ?? '', at, offset === 2 ? cells[1] : '');
+        continue;
+      }
+      const bullet = /^\s*[-*+]\s+(\*{0,2}AC-[A-Za-z0-9_-]+\*{0,2})\s*[:：]\s*(.*)$/.exec(raw);
+      if (!bullet) continue;
+      const [, statuses, note, parenthetical] = /^(.+?)(?:\s+(?:—|--|\|)\s+(.+)|[（(](.+)[）)])?$/.exec(bullet[2]) ?? [];
+      if (!statuses) continue;
+      const fields: Partial<Record<Dimension, string>> = {};
+      const valid = statuses.split(/[·,，、;；]/).every(pair => {
+        const match = /^(.+?)(?:\s*[:：=]\s*|\s+)(\S+)$/.exec(pair.trim());
+        const key = match && dimensions.find(k => acceptanceColumns[k].test(match[1]));
+        if (!match || !key) return false;
+        fields[key] = match[2];
+        return true;
+      });
+      if (valid) record(bullet[1], fields, note ?? parenthetical ?? '', at);
+    }
+  }
+  return [...rows.values()];
+}
+
+// Plan prose is intentionally independent of Git ignore rules. Never follow linked ancestors.
+function visiblePlanPath(root: string, relative: string): boolean {
+  if (isExcluded(relative) || path.isAbsolute(relative)) return false;
+  let current = root;
+  for (const part of relative.split('/')) {
+    if (part === '..') return false;
+    current = path.join(current, part);
+    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
+  }
+  return true;
 }
 
 function discoverHtmlFiles(root: string, dirRelative: string): string[] {
@@ -293,7 +377,7 @@ function discoverHtmlFiles(root: string, dirRelative: string): string[] {
   const found: string[] = [];
   const visit = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
+      if (entry.isSymbolicLink() || entry.name.startsWith('.') || isExcluded(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === 'node_modules' || entry.name === '_blobs' || entry.name === '_agent' || entry.name === 'validation' || entry.name === 'open-artifacts') continue;
@@ -309,12 +393,13 @@ function discoverHtmlFiles(root: string, dirRelative: string): string[] {
 }
 
 function discoverValidationAssets(root: string, validationDirRel: string): PlanValidationAsset[] {
+  if (!visiblePlanPath(root, validationDirRel)) return [];
   const absDir = resolveProjectPath(root, validationDirRel, 'plan validation directory');
   if (!existsSync(absDir) || !statSync(absDir).isDirectory()) return [];
   const assets: PlanValidationAsset[] = [];
   const visit = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
+      if (entry.isSymbolicLink() || entry.name.startsWith('.') || isExcluded(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (entry.name === 'node_modules') continue;
@@ -349,7 +434,7 @@ function collectOpenArtifactFiles(root: string, absDir: string, limit = 40): str
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (files.length >= limit) break;
-      if (entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
+      if (entry.isSymbolicLink() || entry.name.startsWith('.') || isExcluded(entry.name)) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (OPEN_ARTIFACT_SKIP_DIR.has(entry.name)) continue;
@@ -366,14 +451,14 @@ function collectOpenArtifactFiles(root: string, absDir: string, limit = 40): str
 function readOpenArtifactDirectory(root: string, rawDirRel: string, index = 0): PlanDesignBoard | null {
   try {
     const normalized = rawDirRel.replace(/\/project\/canvas\.json$/, '').replace(/\/canvas\.json$/, '').replace(/\/+$/, '');
-    if (!normalized) return null;
+    if (!normalized || !visiblePlanPath(root, normalized)) return null;
     const absDir = resolveProjectPath(root, normalized, 'open-artifacts directory');
     if (!existsSync(absDir) || !statSync(absDir).isDirectory()) return null;
     const artifactFiles = collectOpenArtifactFiles(root, absDir);
     let label = path.posix.basename(normalized).replace(/[-_]+/g, ' ');
     // Best-effort title hint from optional project/canvas.json without locking any schema version.
     const optionalCanvas = path.join(absDir, 'project', 'canvas.json');
-    if (existsSync(optionalCanvas) && statSync(optionalCanvas).isFile()) {
+    if (visiblePlanPath(root, normalized + '/project/canvas.json') && lstatSync(optionalCanvas, { throwIfNoEntry: false })?.isFile()) {
       try {
         const parsed = JSON.parse(readFileSync(optionalCanvas, 'utf8')) as { title?: unknown };
         if (typeof parsed?.title === 'string' && parsed.title.trim()) label = parsed.title.trim();
@@ -396,18 +481,19 @@ function readOpenArtifactCanvasBoards(root: string, canvasRelDir: string): PlanD
   return board ? [board] : [];
 }
 
-function extractDesignBoardsFromMarkdown(root: string, markdown: string, baseDirRel: string, existing: PlanDesignBoard[]): void {
+function extractDesignBoardsFromMarkdown(root: string, { path: registrationPath, markdown }: PlanDocEntry, existing: PlanDesignBoard[]): void {
+  const baseDirRel = path.posix.dirname(registrationPath);
   const addUnique = (board: PlanDesignBoard) => {
+    if ((board.filePath && !visiblePlanPath(root, board.filePath)) || (board.canvasDir && !visiblePlanPath(root, board.canvasDir))) return;
     if (existing.some(item => (board.filePath && item.filePath === board.filePath)
       || (board.canvasDir && item.canvasDir === board.canvasDir))) return;
-    const collision = existing.find(item => item.id === board.id);
-    if (collision) {
-      // Registration numbers are local to a spec. Preserve distinct in-place routes across specs.
-      if (board.kind !== 'in-place-ui' || (collision.routeUrl === board.routeUrl && collision.componentPath === board.componentPath)) return;
-      const id = makeBoardId('inplace', 0, JSON.stringify([board.routeUrl, board.componentPath]));
-      if (existing.some(item => item.id === id)) return;
-      board.id = id;
+    if (board.kind === 'in-place-ui') {
+      // An in-place route often ends in /list. Use its complete identity, independent of index order.
+      const identity = JSON.stringify([path.posix.basename(baseDirRel), path.posix.basename(registrationPath), board.routeUrl, board.componentPath, board.id]);
+      board.id = 'inplace-' + createHash('sha256').update(identity).digest('hex').slice(0, 16);
+      board.registrationPath = registrationPath;
     }
+    if (existing.some(item => item.id === board.id)) return;
     existing.push(board);
   };
   const { meta, body } = parseFrontmatter(markdown);
@@ -489,6 +575,7 @@ function normalizePlanTitle(value: string): string {
 
 function readOverview(root: string, directory: string): PlanDocEntry | undefined {
   const rel = path.posix.join(directory, 'README.md');
+  if (!visiblePlanPath(root, rel)) return;
   try {
     const folder = resolveProjectPath(root, directory);
     if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return;
@@ -506,7 +593,7 @@ function readOverview(root: string, directory: string): PlanDocEntry | undefined
 }
 
 function boardTargets(board: PlanDesignBoard) {
-  return [board.filePath, board.canvasDir, board.componentPath, board.routeUrl];
+  return [board.filePath, board.canvasDir, board.componentPath, board.routeUrl, board.registrationPath];
 }
 
 function readMarkdownFolder(absDir: string, dirRel: string, subDir: string, includeTasksSummary = false): {
@@ -519,7 +606,7 @@ function readMarkdownFolder(absDir: string, dirRel: string, subDir: string, incl
     return { all: [], latestMtime: 0 };
   }
   const entries = readdirSync(folderAbs, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.') && !/^index\.md$/i.test(entry.name))
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !entry.name.startsWith('.') && !/^index\.md$/i.test(entry.name) && !isExcluded(entry.name))
     .sort((a, b) => a.name.localeCompare(b.name));
   let overview: PlanDocEntry | undefined;
   const children: PlanDocEntry[] = [];
@@ -566,8 +653,9 @@ function readPackageDir(root: string, slug: string, dirRel: string, archived: bo
   const absDir = resolveProjectPath(root, dirRel, 'plan package');
   const readIf = (relName: string): { path: string; text: string; mtimeMs: number } | undefined => {
     const file = path.join(absDir, relName);
-    if (!existsSync(file) || !statSync(file).isFile()) return undefined;
-    return { path: slash(path.join(dirRel, relName)), text: readFileSync(file, 'utf8'), mtimeMs: statSync(file).mtimeMs };
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (!stat?.isFile() || isExcluded(relName)) return undefined;
+    return { path: slash(path.join(dirRel, relName)), text: readFileSync(file, 'utf8'), mtimeMs: stat.mtimeMs };
   };
 
   const specsFolder = readMarkdownFolder(absDir, dirRel, 'specs', false);
@@ -642,7 +730,7 @@ function readPackageDir(root: string, slug: string, dirRel: string, archived: bo
   }));
 
   const findOpenArtifactDirs = (designAbsDir: string): string[] => {
-    if (!existsSync(designAbsDir) || !statSync(designAbsDir).isDirectory()) return [];
+    if (!lstatSync(designAbsDir, { throwIfNoEntry: false })?.isDirectory()) return [];
     const found: string[] = [];
     const seen = new Set<string>();
     const add = (abs: string) => {
@@ -652,7 +740,7 @@ function readPackageDir(root: string, slug: string, dirRel: string, archived: bo
 
     // 1. Canonical convention: design/open-artifacts/<artifact-name>/ (or single artifact root directly in design/open-artifacts/)
     const oaRoot = path.join(designAbsDir, 'open-artifacts');
-    if (existsSync(oaRoot) && statSync(oaRoot).isDirectory()) {
+    if (lstatSync(oaRoot, { throwIfNoEntry: false })?.isDirectory()) {
       const isDirectArtifact = existsSync(path.join(oaRoot, 'project'))
         || existsSync(path.join(oaRoot, 'artifact.json'))
         || existsSync(path.join(oaRoot, '.artifact.json'));
@@ -699,17 +787,14 @@ function readPackageDir(root: string, slug: string, dirRel: string, archived: bo
       oaIndex += 1;
     }
   }
-  for (const doc of specDocs) extractDesignBoardsFromMarkdown(root, doc.markdown, path.posix.dirname(doc.path), designBoards);
-  for (const doc of taskDocs) extractDesignBoardsFromMarkdown(root, doc.markdown, path.posix.dirname(doc.path), designBoards);
+  for (const doc of [...specDocs, ...taskDocs]) extractDesignBoardsFromMarkdown(root, doc, designBoards);
 
   const specMarkdowns = [
     ...specDocs.map((d) => d.markdown),
     ...(!specDocs.length && taskDocs.length ? taskDocs.map((d) => d.markdown) : [])
   ];
-  const combinedValidationMarkdown = validationDocs.length ? validationDocs.map(d =>
-    d.slug === 'README' ? withoutIndexLinks(parseFrontmatter(d.markdown).body, 'validation') : d.markdown
-  ).join('\n\n') : undefined;
-  const acceptance = parseAcceptanceCriteria(specMarkdowns, combinedValidationMarkdown);
+  const acceptanceIssues: ContractIssue[] = [];
+  const acceptance = parseAcceptanceCriteria(specMarkdowns, validationDocs, acceptanceIssues);
   const tasksSummary = aggregateTasksSummary(taskDocs);
 
   // Finish identity, board discovery and evidence merging before applying presentation order.
@@ -752,7 +837,8 @@ function readPackageDir(root: string, slug: string, dirRel: string, archived: bo
     validationAssets,
     ...(designOverview ? { designOverview } : {}),
     designBoards: orderedBoards,
-    acceptance
+    acceptance,
+    ...(!archived && acceptanceIssues.length ? { acceptanceIssues } : {})
   };
 }
 
@@ -766,10 +852,11 @@ export function listPlanPackages(root: string, options: { includeArchived?: bool
   };
 
   const scanDir = (relDir: string, archived: boolean) => {
+    if (!visiblePlanPath(root, relDir)) return;
     const abs = path.resolve(root, relDir);
     if (!lstatSync(abs, { throwIfNoEntry: false })?.isDirectory()) return;
     for (const entry of readdirSync(abs, { withFileTypes: true })) {
-      if (entry.isSymbolicLink() || entry.name.startsWith('.') || !entry.isDirectory()) continue;
+      if (entry.isSymbolicLink() || entry.name.startsWith('.') || !entry.isDirectory() || isExcluded(entry.name)) continue;
       if (!archived && entry.name === 'archive') continue;
       pushUnique(readPackageDir(root, entry.name, path.posix.join(relDir, entry.name), archived));
     }
@@ -808,15 +895,24 @@ export function readLatestVerifySummary(root: string): LatestVerifySummary | nul
     if (!existsSync(file)) return null;
     const raw = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
     if (raw?.schemaVersion !== 1 || typeof raw.ok !== 'boolean' || typeof raw.verifiedAt !== 'string') return null;
-    const checks = Array.isArray(raw.checks)
-      ? raw.checks.map((c: Record<string, unknown>) => ({
-          name: String(c.name ?? ''),
-          ok: Boolean(c.ok),
-          summary: String(c.summary ?? '')
-        }))
+    let commandIndex = 0;
+    const checks: LatestVerifySummary['checks'] = Array.isArray(raw.checks)
+      ? raw.checks.map((c: Record<string, unknown>) => {
+          const name = String(c.name ?? '');
+          const ok = c.ok === true;
+          // Command arguments and local diagnostics do not travel with a shared reader.
+          if (name.startsWith('cmd:')) return { name: `cmd:${++commandIndex}`, ok, summary: ok ? 'Passed' : 'Failed' };
+          return {
+            name, ok,
+            ...(c.level === 'info' || c.level === 'warning' ? { level: c.level } : {}),
+            summary: String(c.summary ?? '')
+          };
+        })
       : [];
     return {
       ok: raw.ok,
+      commandStatus: raw.commandStatus === 'passed' || raw.commandStatus === 'failed' ||
+        raw.commandStatus === 'skipped' || raw.commandStatus === 'not-configured' ? raw.commandStatus : 'unknown',
       verifiedAt: raw.verifiedAt,
       workspaceFingerprint: String(raw.workspaceFingerprint ?? ''),
       changedCodeCount: Number(raw.changedCodeCount ?? 0),
@@ -1141,8 +1237,6 @@ export function archivePlanPackage(root: string, ref: string): { from: string; t
   return { from: pkg.rootPath, to: toRel, id: pkg.id };
 }
 
-const HUMAN_CONFIRMATION_HINT = /(?:人工确认|人类确认|用户确认|确认于|签收|approved by|confirmed by|human confirmed|20\d\d-\d\d-\d\d)/i;
-
 export function checkPlanPackages(root: string, targetRef?: string): { ok: boolean; issues: ContractIssue[]; packages: PlanPackage[] } {
   const issues: ContractIssue[] = [];
   const { plans } = readPlanView(root, issues);
@@ -1217,20 +1311,7 @@ export function checkPlanPackages(root: string, targetRef?: string): { ok: boole
       }
     }
 
-    if (!pkg.archived) {
-      const combinedValidation = pkg.validationDocs.map((d) => d.markdown).join('\n');
-      const hasDocConfirm = Boolean(combinedValidation && HUMAN_CONFIRMATION_HINT.test(combinedValidation));
-      for (const row of pkg.acceptance) {
-        if (row.human === 'approved' && !hasDocConfirm && !HUMAN_CONFIRMATION_HINT.test(row.evidenceNote ?? '')) {
-          issues.push({
-            code: 'HUMAN_ACCEPTANCE_PREMATURE',
-            path: pkg.validationPath ?? pkg.specPath ?? pkg.rootPath,
-            message: `${row.acId} marks human acceptance as approved on an active plan without a recorded human confirmation note or date.`,
-            remediation: 'Leave human acceptance as pending until the human explicitly confirms, or record the confirmation date/note.'
-          });
-        }
-      }
-    }
+    if (pkg.acceptanceIssues) issues.push(...pkg.acceptanceIssues);
   }
   const ok = issues.every((issue) => issue.severity === 'warning');
   return { ok, issues, packages };

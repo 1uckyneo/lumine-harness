@@ -9,6 +9,14 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.0.0 - 2026-12-16
+
+- **Breaking CI change.** Generic UI placeholder matches are advisory in both `check taste` and `verify`. Keep required checks in a separate CI step for direct scans, or in `verify.commands` for verification. Read failures and failing project commands still fail. No CI files are rewritten.
+- Separate skipped, unconfigured and executed commands. Track per-turn code changes alongside full workspace receipts, including non-ASCII renames. Distinguish actual host behavior from configuration and incidental messages.
+- Bind acceptance evidence to individual criteria and preserve complete steps. Prefer independent read-only UI and code reviews within the existing delivery workflow, with one final human acceptance decision.
+- Preserve explicit project settings, reject unsupported newer schemas before writes and recover reader selection with migration operations. Report observed project facts and possible knowledge gaps for review.
+- Fix reader diagrams, resizing, status rendering and archives. Include plan-only source references in static and offline exports. Review `export-files.json` before sharing. Git-ignored reader documents may be included. Source exclusions continue to apply.
+
 ## 3.10.0 - 2026-12-15
 
 - Start with installation in either README. Follow a single example in the new bilingual collaboration guide from a first idea through spec revisions, prototype review, task planning and acceptance.

@@ -1,5 +1,13 @@
 import type { Section } from './types.ts';
 
+// Keep metadata as plain text in the reader and out of both the checker and Mermaid.
+export function diagramSource(raw: string) {
+  const code = raw.replace(/^[ \t]*%%[ \t]*(?:caption|title|id)[ \t]*:.*$/gm, '');
+  const tooLarge = raw.length > 50_000 || (code.match(/-->|--\)|==>|->>|-->>/g)?.length ?? 0) > 300;
+  const unsafe = /%%\{|^---\s*$|\bclick\s|<\/?(?:script|iframe)|javascript:|https?:\/\//mi.test(code);
+  return { code, tooLarge, unsafe };
+}
+
 /** The Markdown source owns section identity. Generated heading slugs remain readable but are not stable references. */
 export function parseSections(body: string): Section[] {
   const lines = body.replaceAll('\r\n', '\n').split('\n');

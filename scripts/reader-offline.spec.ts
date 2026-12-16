@@ -62,11 +62,47 @@ test('live reader offers a ZIP, while the offline folder opens directly with no 
   await page.locator('#wiki-query').fill('查找这段内容');
   await page.locator('.result-card a').first().click();
   await expect(page.locator('main .prose')).toContainText('查找这段内容');
+  // Wait for the article's local font subsets before a reload can cancel them.
+  await page.evaluate(async () => { await document.fonts.ready; });
   await page.reload();
   await expect(page.locator('main .prose')).toContainText('查找这段内容');
   await page.getByRole('button', { name: '定位源码' }).first().click();
   await expect(page.locator('.evidence-dialog .source-lines')).toContainText('offlineExample');
   expect(errors).toEqual([]);
+});
+
+test('plans can open their own source links and line ranges online and offline', async ({ page, context }, info) => {
+  const root = info.outputPath('project');
+  const folder = info.outputPath('offline');
+  writeProject(root, 'No source links in this Wiki.');
+  const specs = path.join(root, 'docs/plans/demo/specs');
+  mkdirSync(specs, { recursive: true });
+  writeFileSync(path.join(root, '.gitignore'), 'docs/plans/\n');
+  writeFileSync(path.join(root, 'plan only.ts'), 'export const first = 15;\nexport const planOnly = 25;');
+  writeFileSync(path.join(specs, 'README.md'), [
+    '# Demo', '[Open symbol](source://plan%20only.ts#planOnly)', '[Open lines](source://root:plan%20only.ts#L2-L2)'
+  ].join('\n\n'));
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await exportWikiSite(root, folder, { offline: true, assetsRoot });
+    for (const base of [reader.url, pathToFileURL(path.join(folder, 'index.html')).href]) {
+      await context.setOffline(base.startsWith('file:'));
+      await page.goto(base + '?view=plans&plan=demo');
+      for (const name of ['Open symbol', 'Open lines']) {
+        const trigger = page.getByRole('link', { name });
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        const lines = page.locator('.evidence-dialog .source-lines');
+        await expect(lines).toContainText('planOnly');
+        if (name === 'Open lines') await expect(lines).not.toContainText('first');
+        await expect(page.locator('.evidence-dialog :focus')).toHaveCount(1);
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        await expect(lines).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+      }
+    }
+  } finally { await reader.close(); }
 });
 
 test('live and offline readers distinguish Lumine fences from ordinary HTML and YAML examples', async ({ page, context }, info) => {
@@ -299,6 +335,79 @@ test('plan overviews allow an empty group and older data without group metadata'
   } finally { await reader.close(); }
 });
 
+test('acceptance steps, glossary terms, partial checks and resizable canvases stay accurate live and offline', async ({ page, context }, info) => {
+  const root = info.outputPath('acceptance');
+  const folder = info.outputPath('offline');
+  writeProject(root, [
+    '`constructor` `__proto__` `toString` `valueOf` `unverified`', '',
+    '| 显示 | 状态值 | 含义 |', '|---|---|---|', '| 通过 | `passed` | 已验证 |', '',
+    '```html lumine id="adaptive" title="画布高度"', '<div id="sample" style="height:200px"></div>', '```'
+  ].join('\n'));
+  const plan = path.join(root, 'docs/plans/demo');
+  for (const name of ['specs', 'validation']) mkdirSync(path.join(plan, name), { recursive: true });
+  writeFileSync(path.join(plan, 'specs/README.md'), ['# 演示方案', '',
+    ...[4, 4, 4, 5].map((n, i) => '### AC-00' + (i + 1) + '：示例\n\n' +
+      Array.from({ length: n }, (_, j) => (j + 1) + '. 步骤 ' + (j + 1)).join('\n') + '\n')
+  ].join('\n'));
+  writeFileSync(path.join(plan, 'validation/README.md'), [
+    '## 分层验收汇总', '', '| 验收项 | 自动化测试 | 真实运行 | 知识同步 | 人工验收 | 证据说明 |',
+    '|---|---|---|---|---|---|', '| AC-001 | `unverified` | failed | passed | pending | 保存失败 |',
+    '| AC-002 | passed | passed | passed | `approved` | AC-001 用户已签收 |',
+    '| AC-003 | passed | passed | passed | `approved` | AC-003 用户已签收 |',
+    '', '## 代码复核', '- AC-001：旧版运行通过、人工验收通过。本版保存失败，用户未签收。'
+  ].join('\n'));
+  mkdirSync(path.join(root, '.lumine/local'), { recursive: true });
+  writeFileSync(path.join(root, '.lumine/local/verify-receipt.json'), JSON.stringify({
+    schemaVersion: 1, verifiedAt: new Date().toISOString(), ok: true, commandStatus: 'skipped',
+    checks: [{ name: 'health', ok: true }, { name: 'taste', ok: true, level: 'warning' }, { name: 'commands', ok: true, level: 'info' }]
+  }));
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const check = async (url: string) => {
+    await page.goto(url + '?doc=overview');
+    await expect(page.locator('main .prose p code').filter({ hasText: /^(?:constructor|__proto__|toString|valueOf)$/ })).toHaveCount(4);
+    await expect(page.locator('main .prose .status-term')).toHaveCount(1);
+    await expect(page.locator('main .prose table td:nth-child(2)')).toHaveText('passed');
+    const frame = page.locator('#adaptive iframe');
+    const sample = page.frameLocator('#adaptive iframe').locator('#sample');
+    for (const px of [200, 580, 1130, 1400, 201]) {
+      await sample.evaluate((element, px) => { element.style.height = px + 'px'; }, px);
+      await expect.poll(() => frame.evaluate(node => node.clientHeight)).toBe(Math.min(px + 36, 1200));
+      if (px < 1150) {
+        await expect.poll(() => sample.evaluate(node => {
+          const doc = node.ownerDocument.documentElement;
+          return doc.scrollHeight - doc.clientHeight;
+        })).toBe(0);
+      }
+    }
+    await page.goto(url + '?view=plans&plan=demo');
+    await page.getByRole('tab', { name: /分层验收/ }).click();
+    await expect(page.locator('.ac-desc ol li')).toHaveCount(17);
+    await page.setViewportSize({ width: 320, height: 760 });
+    const bodyCell = page.locator('.ac-matrix-table td:nth-child(2)').first();
+    expect(await bodyCell.evaluate(td => td.clientWidth <= td.closest('.table-scroll')!.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('.ac-matrix-table tbody tr').first().locator('.ac-pill')).toHaveText(['未验证', '失败', '通过', '待完成']);
+    const rows = page.locator('.ac-matrix-table tbody tr');
+    await expect(rows.nth(1).locator('.ac-warning')).toContainText('缺少该项的签收依据');
+    await expect(rows.nth(1).locator('td:last-child .ac-pill')).toHaveAttribute('data-state', 'pending');
+    await expect(rows.nth(2).locator('td:last-child .ac-pill')).toHaveAttribute('data-state', 'approved');
+    await expect(page.locator('.spec-validation-notes [data-state="approved"]')).toHaveCount(0);
+    await expect(page.locator('.spec-validation-notes code').filter({ hasText: /^approved$/ })).toHaveCount(2);
+    await expect(page.locator('.plan-verify-summary')).toContainText('已跳过项目命令');
+    await expect(page.locator('.plan-verify-summary')).toContainText('1/1');
+    await page.locator('.plan-verify-bar summary').click();
+    await expect(page.locator('.plan-verify-checks .ac-pill')).toHaveText(['通过', '提醒', '说明']);
+    expect(errors).toEqual([]);
+  };
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try { await check(reader.url + '/'); }
+  finally { await reader.close(); }
+  await exportWikiSite(root, folder, { offline: true, assetsRoot });
+  await context.setOffline(true);
+  await check(pathToFileURL(path.join(folder, 'index.html')).href);
+});
+
 test('live and offline flowcharts keep right angles, title spacing and explicit curves', async ({ page, context }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 2200 });
@@ -309,8 +418,10 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     '```mermaid', '%% id: split', 'flowchart TB',
     '  subgraph services["处理层"]', '    B[同步处理]', '    C[异步处理]', '  end',
     '  A[入口] --> B', '  A --> C', '```', '',
-    '```mermaid', '%% id: custom', '%% caption: 第一条线使用曲线。', 'flowchart LR',
+    '```mermaid', '%% id: custom', '%% caption: Click Save. Learning curve: gradual.', 'flowchart LR',
     '  X[入口] --> Y[分支一]', '  X --> Z[分支二]', '  linkStyle 0 interpolate basis', '```', '',
+    '```mermaid', '%% id: mixed', '%% caption: Learning curve: gradual.', 'flowchart TD',
+    '  A --> B', '  A --> C', '  B --> D', '  C --> D', '  linkStyle 0 interpolate basis', '```', '',
     '```mermaid', 'flowchart LR', '%% id: groups',
     '  subgraph sources["应用"]', '    direction TB', '    A[服务] --> B[共享包]', '    C[后台] --> B', '  end',
     '  subgraph packages["工具"]', '    direction TB', '    D[导入] --> E[解析]', '    D --> F[校验]', '  end', '```', '',
@@ -394,9 +505,21 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
       expect(route.tip).toBeCloseTo(0, 1);
     }
     const custom = page.locator('figure#custom');
-    await expect(custom.locator('figcaption')).toHaveText('第一条线使用曲线。');
+    await expect(custom.locator('figcaption')).toHaveText('Click Save. Learning curve: gradual.');
     await expect(custom.locator('path.flowchart-link')).toHaveCount(2);
     await expect(custom.locator('path.flowchart-link[d*="C"]')).toHaveCount(1);
+    const mixed = page.locator('figure#mixed');
+    await mixed.scrollIntoViewIfNeeded();
+    const checkMixed = async (scope: Locator) => {
+      await expect(scope.locator('path.flowchart-link[d*="C"]')).toHaveCount(1);
+      const tips = await scope.locator('path.flowchart-link:not([d*="C"])').evaluateAll((paths: SVGPathElement[]) =>
+        paths.map(path => {
+          const length = path.getTotalLength();
+          return Math.round(path.getPointAtLength(length).y - path.getPointAtLength(length - 6).y);
+        }));
+      expect(tips).toEqual([6, 6, 6]);
+    };
+    await checkMixed(mixed);
     const groups = page.locator('figure#groups');
     await groups.scrollIntoViewIfNeeded();
     await checkTips(groups, 4, 'down');
@@ -418,6 +541,8 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     await build.scrollIntoViewIfNeeded();
     await checkBuild(build.locator('svg[role="img"]'));
     const preview = await context.newPage();
+    await preview.setContent(await downloadSvg(mixed));
+    await checkMixed(preview.locator('svg'));
     await preview.setContent(await downloadSvg(build));
     await checkBuild(preview.locator('svg'));
     await preview.setContent(await downloadSvg(groups));

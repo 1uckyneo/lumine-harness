@@ -1,32 +1,37 @@
 # 检查与证据
 
-确定性检查通过 `.lumine/cli` 提供。它验证结构、引用、符号锚点、方案包契约和配置的客观验证命令，不能代替人对产品取舍、视觉质感或业务验收的语义判断。
+`.lumine/cli` 检查项目结构、引用、符号锚点和方案包，并执行项目选定的验证命令。Agent 核实实际行为、界面体验和知识内容。人类对最终产物做一次验收。
 
-## 核心客观验收命令
+## 常用命令
 
 ```bash
-./.lumine/cli verify                     # 一键核检：健康 + RepoWiki + 方案包 + 脏 UI taste + verify.commands
+./.lumine/cli verify                     # 检查项目、RepoWiki、方案包和界面源码，执行项目验证命令
 ./.lumine/cli check health               # 核对项目根、配置、AGENTS 规范入口链接与分发完整性
-./.lumine/cli plan check                 # 核对 docs/plans/ 设计引用与防 AI 提前代填人工验收约束
-./.lumine/cli wiki audit                 # 审计 9 大支柱、符号锚点、中文命名、构图清晰度与文字墙
-./.lumine/cli wiki lens --range working  # 追踪当前工作区改动到变动符号与受影响 RepoWiki 页面
-./.lumine/cli adapter check current      # 检查当前宿主配置与真实运行观察证据
-./.lumine/cli adapter status selected    # 汇总已选宿主的静态就绪与被动运行证据
+./.lumine/cli check taste <path>         # 在指定文件或目录中查找可能的临时文案
+./.lumine/cli plan check                 # 核对设计引用和人工签收依据
+./.lumine/cli wiki audit                 # 检查符号锚点，提示可能的文档覆盖与阅读问题
+./.lumine/cli wiki lens --range working  # 追踪文件与符号的变化，列出受影响的知识页
+./.lumine/cli adapter check current      # 检查当前宿主配置和已记录的运行事件
+./.lumine/cli adapter status selected    # 汇总已选宿主的静态就绪与运行证据
 ```
 
-- 只做项目诊断可直接运行 `check health`、`wiki audit` 或 `wiki lens`，不改动工作区，也不把诊断失败自动转换成修复请求。
-- 实施完成后运行 `./.lumine/cli verify`，它会签发绑定当前工作区指纹的 `.lumine/local/verify-receipt.json`，供宿主 Stop Gate 做无状态核对。
+只做诊断时可运行 `check health`、`wiki audit` 或 `wiki lens`。诊断结果不授予修改权限。
 
-## 知识与宿主证据边界
+## 怎样读验证结果
 
-- `check health` 核对根 `AGENTS.md`「规范入口 / Required standards」中声明的本地规范链接、锚点与自链；是否覆盖了全部适用规范仍需冷启动内容验收确认。
-- `wiki check` / `wiki audit` 验证结构、链接、符号存在性与构图健康；语义真实性仍需回到源码核实。
-- 宿主 Doctor 静态检查、真实 Hook 被动观察事件和自动续跑回执必须分开报告；`not_tested`、`not_observable`、`not_applicable` 绝不写成验证通过。
+- `check health` 核对根 `AGENTS.md`「规范入口 / Required standards」里的本地链接、锚点与自链。用代表性任务从根入口再查一次，确认能找到适用规则。重复目录链接等警告会列出，只有错误使检查失败。
+- `check taste` 在 Vue、HTML、TSX 和 JSX 源码中提示可疑文案，给出路径、行号和命中词。通用提示不阻断交付，输入或读取错误仍会失败。指定目录时递归扫描。它不会运行项目命令。原有 CI 若依赖占位词使检查失败，需改用项目自己的检查规则。
+- `verify` 从登记仓库中最多自动扫描 20 个变动的界面文件，分别报告候选数、已扫描数、超限路径和读取失败。非 Git 目录缺少增量依据。即使没有提示，涉及界面时仍由 Agent 打开实际页面，修复并复验发现的问题。
+- `verify` 从项目根执行 `verify.commands`，命令失败会使验证失败。回执写入 `.lumine/local/verify-receipt.json`。`ok` 表示已执行检查的结果，`commandStatus` 区分 `passed`、`failed`、`skipped` 和 `not-configured`。使用 `--skip-commands` 跳过已配置命令时只完成部分验证。没有配置命令时，不得报告项目测试通过。
+- 支持 Stop 的宿主通过代码指纹区分本轮代码变化与原有未提交代码。代码变化后，Stop 会核对整个工作区的指纹和验证结果。跳过已配置命令的回执不能替代完整验证。同一状态只提醒一次，允许停止不代表完成审查或人工签收。
+- `wiki check` 和 `wiki audit` 核对结构、链接与符号。即使 `wiki lens` 显示文档有改动、指纹为 `current`，Agent 仍须对照源码复核正文和图解。
+- 分开报告静态配置、实际 Hook 事件与宿主行为验证。Stop 后又有输入不能证明自动续跑，两次会话各自开始和停止也不能证明隔离。`not_tested`、`not_observable`、`not_applicable` 均不能计为通过。
 
-## 分层验收与交付报告口径
+## 分层记录，最终一次验收
 
-交付收尾按四层分开报告（并在存在 `docs/plans/<方案名称>/validation/README.md` 时同步记录）：
-1. **自动化测试（Automated）**：`./.lumine/cli verify` 与真实测试命令回执。
-2. **运行/实机（Runtime）**：**Lumine 阅读器**（`./.lumine/cli wiki reader start`）真实渲染、适用业务服务（如 `dev-servers`）启停、或真实浏览器/CLI 操作及截图证据；不适用标 `na`。
-3. **知识同步（Knowledge）**：受 `wiki lens` 影响的 `docs/repowiki/` 页面是否已同步并刷新 `.lumine/wiki.lock.json`，以及新交付功能是否已升格进 `docs/repowiki/features/`。
-4. **人工验收（Human）**：等待人类实机或视觉确认后签收；**AI 绝不代填人工验收通过**。
+交付时分四层报告。已有方案包时，将结果写入 `docs/plans/<方案名称>/validation/README.md`。
+
+1. **自动化测试**。记录 `verify` 和实际运行的项目命令、失败项与跳过项。
+2. **运行与实机**。记录真实浏览器或 CLI 操作、截图和日志。按需检查 Lumine 阅读器（`./.lumine/cli wiki reader start`）与项目服务（如 `dev-servers`）。不适用记为 `na`，缺少条件则说明未验证范围。
+3. **知识同步**。说明受影响页面的复核、修订与 `.lumine/wiki.lock.json` 更新情况。人类确认交付后，按内容将长期知识升格到 RepoWiki。功能与业务规则进 `features/`，现有架构与模块内取舍进 `architecture/`，跨模块决定进 `decisions/`，规范与运维进 `guides/`。移动方案目录本身不能证明知识已升格。
+4. **人工验收**。代码审查和 UI 审查共用已有的最终人工验收。人类明确确认前，Agent 不得代填通过。

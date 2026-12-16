@@ -27,11 +27,29 @@ export function suggestHarnessPhases(prompt: unknown = ""): HarnessPhase[] {
   return HARNESS_PHASES.filter((phase) => phase.pattern.test(String(prompt)));
 }
 export function explicitlySelectedSkillNames(prompt: unknown = ""): string[] {
-  const text = String(prompt);
-  const names = [...text.matchAll(/\$([a-z0-9]+(?:-[a-z0-9]+)*)/gi)].map((match) => match[1].toLowerCase());
-  // A bare name, quoted comparison, or a description of responsibilities is not an invocation.
-  const command = /(?:^|[。！？!?；;\n，,]|\b(?:and|then)\s+|并|然后)\s*(?:请|please\s+)?(?:use|invoke|load|使用|调用|启用|授权|选择)\s*`?([a-z0-9]+(?:-[a-z0-9]+)+)`?(?=$|[^a-z0-9-])/gi;
-  for (const match of text.matchAll(command)) names.push(match[1].toLowerCase());
+  // Only command positions count. Quoted examples and questions remain context for the Agent.
+  const text = String(prompt)
+    .replace(/(`{3}|~~~)[\s\S]*?(?:\1|$)/g, " ")
+    .replace(/^[ \t]*>.*$/gm, " ")
+    .replace(/「[^」]*」|“[^”]*”|"[^"\n]*"|`[^`\n]*[,，;；][^`\n]*`/g, " ")
+    .replace(/\[(\$[a-z0-9-]+)\]\([^\n)]*\/SKILL\.md\)/gi, "$1").trim();
+  const names: string[] = [];
+  const leading = /^(?:\$[a-z0-9]+(?:-[a-z0-9]+)*(?=\s|$)\s*)+/i.exec(text);
+  // A leading reference can also be the subject of a question without a question mark.
+  const discussion = /^(?:是(?:什么|否|怎么)|什么意思|怎么用|的(?:含义|用法|作用)|means?\b|vs\.?\s)/i;
+  const isDiscussion = (suffix: string) => discussion.test(suffix.trimStart()) || /^[^。！!\n]*[?？]/.test(suffix);
+  const tail = text.slice(leading?.[0].length).trimStart();
+  if (leading && !isDiscussion(tail) && !/^(?:和|与|and\b)\s*\$/i.test(tail)) {
+    for (const match of leading[0].matchAll(/\$([a-z0-9-]+)/gi)) names.push(match[1].toLowerCase());
+  }
+  const command = /(?:^|[。！？!?；;\n，,]|\b(?:and|then)\s+|并|然后)\s*(?:请|please\s+)?(?:use\b|invoke\b|load\b|使用|调用|启用|授权|选择)\s*`?\$?([a-z0-9]+(?:-[a-z0-9]+)+)`?(?=$|[^a-z0-9-])/gi;
+  for (const match of text.matchAll(command)) {
+    const rest = text.slice(match.index + match[0].length);
+    const more = /^(?:\s*(?:和|与|and\b|、|,)\s*\$[a-z0-9]+(?:-[a-z0-9]+)*(?![a-z0-9-]))+/i.exec(rest)?.[0] ?? "";
+    if (isDiscussion(rest.slice(more.length))) continue;
+    names.push(match[1].toLowerCase());
+    for (const token of more.matchAll(/\$([a-z0-9-]+)/gi)) names.push(token[1].toLowerCase());
+  }
   return [...new Set(names)];
 }
 /** Return only an actual, unambiguous selection. */

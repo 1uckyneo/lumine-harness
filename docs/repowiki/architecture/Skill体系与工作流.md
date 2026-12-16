@@ -57,14 +57,17 @@ flowchart LR
   end
   subgraph exec["实施与长期沉淀"]
     T -->|弹性把关放行| R["lumine-run\n编码与 cli verify"]
-    R --> V["validation/\n四层验收与实机证据"]
-    V -->|人类签收后升格| K["lumine-knowledge\nrepowiki/features/ + 归档"]
+    R --> Review["按影响审查界面与代码，修复并复验"]
+    Review --> V["validation/\n四层验收与实机证据"]
+    V -->|人类签收后升格| K["lumine-knowledge\n按内容维护知识并归档"]
   end
 ```
 
 ## Agent 如何识别请求
 
 [phase-router.ts#suggestHarnessPhases](source://skills/lumine-harness/src/harness/core/phase-router.ts#suggestHarnessPhases) 根据自然语言中英文表达给出阶段候选提示（例如“我想加个导出功能”“参考这份初稿聊聊”“先画两版原型”“方案没问题，开工吧”），但不替代人类跨阶段授权。
+
+引用 Skill 名称或询问它的含义不代表主动调用。Agent 应结合用户实际意图选择工作阶段。
 
 “知识库”可能指业务功能。如果要操作阅读器，请明确说“Lumine 阅读器”或“RepoWiki 阅读器”。
 
@@ -84,7 +87,8 @@ flowchart LR
 
 1. 需求可以来自对话，也可以来自指定的附件或文件。先讨论会改变范围、成本或验收条件的问题。除非用户只想口头讨论，否则将确认的内容写回原规格。共享文档不记录项目外的本机绝对路径。影响长期、难以撤销、有真实备选且需要背景才能理解的决定，记在 `docs/repowiki/decisions/`。
 2. 复杂、跨模块或高风险需求通常分别审阅规格、必要的设计和任务。用户只要求拆任务时，列出任务后等待审阅。用户看完规格或原型并明确授权开工后，Agent 先补齐任务。没有发现新风险或范围变更时可以直接实施。
-3. **四层独立验收与先升格后归档**：`validation/README.md` 分别记录自动化（Automated）、运行/实机（Runtime）、知识同步（Knowledge）与人工验收（Human），不适用项标 `na`；`checkPlanPackages` 对未归档方案包擅自标 `human: approved` 报 `HUMAN_ACCEPTANCE_PREMATURE`。人类确认交付后，先将长期产品能力写入 `docs/repowiki/features/`，再运行 `./.lumine/cli plan archive <方案名称>` 归档。
+3. **审查交付结果**。连续小修可以合并送审。优先委派独立 Agent 只读复核，实施者修复并重测。涉及界面时通常先审 UI，再审代码。具体顺序、补验和受限时的处理见 [lumine-run](source://skills/lumine-harness/assets/skills/lumine-run/SKILL.md)。
+4. **最终验收一次**。`validation/README.md` 分别记录自动化、运行、知识同步和人工验收。不适用项标 `na`。每项签收须有对应的人工确认依据。交付确认后，按内容选取适用的知识目录，维护长期结论并归档方案。
 
 ```yaml lumine
 version: 1

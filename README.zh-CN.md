@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v3.10.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.0.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -210,6 +210,8 @@ Agent 会按任务选用以下四个日常 Skill。
 
 如果要通过 HTTP 托管静态站点，运行 `./.lumine/cli wiki export --out dist`。[更多阅读器操作](docs/repowiki/guides/常用指令与阅读器.md)
 
+分享前请核对导出目录里的 `export-files.json`，确认包含哪些页面、源码片段和附件。阅读器可见的 Markdown 和 HTML 即使被 Git 忽略也可能随包导出。源码片段仍遵循隐私排除和 Git 忽略规则，可加 `--no-sources` 省略。
+
 ## 版本与升级
 
 从 v3.8.0 起，在项目根目录运行 `./.lumine/cli version`，可以查看项目使用的版本和本机检测到的全局 Skill 版本。加 `--json` 可供脚本读取。命令只读本地文件，不联网查询最新版。旧项目如果还没有这个命令，可以查看 `.lumine/root.json` 的 `distributionVersion`。
@@ -229,6 +231,12 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
 
 **更新全局 Skill 后，已有项目仍需分别升级。** 请在每个项目中让 Agent 检查版本，给出升级提案。升级会保留已有的 RepoWiki 和恢复记录。遇到与新版冲突的人工修改，先保留原稿，核对差异和备份清单，确认处理方式后再应用。升级后重新查询版本。
+
+**升级到 v4.0.0 时请检查 CI。** 通用占位词命中改为提示。过去仅靠这类命中返回非零退出码的流水线，升级后可能放行。升级工具保留原有 CI 配置。
+
+- 直接运行 `check taste <路径>` 时，请把项目要求的 lint 或测试作为独立的 CI 步骤。该命令不执行 `verify.commands`，检查目标无法读取时仍会失败。
+- 使用 `verify` 时，把硬性规则放进 `verify.commands`。项目命令失败仍会导致验证失败。使用 `--skip-commands` 后，已配置的命令标为 `skipped`，本次结果不能作为完整验证凭据。
+- 交付时，Agent 通常先检查受影响的界面，修复确认的问题后审查代码。两项都优先委派独立 Agent 只读复核。最终产物仍由你一次验收。
 
 - 从 v3.9.0 以前的版本升级时，请让 Agent 逐个核对 `docs/` 下的目录入口。阅读器只认 `README.md`，会忽略 `index.md` 及其中的任务和验收记录。请保留原稿和站点首页，把独有内容合入对应的 `README.md`，修复链接并补齐方案总览。
 - 升级后如果阅读器正在运行，请执行 `./.lumine/cli wiki reader restart` 并刷新页面。要在离线版中使用 v3.9.1 的方案布局或后续更新，请重新导出到新目录。

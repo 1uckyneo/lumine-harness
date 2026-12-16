@@ -31,11 +31,20 @@ for (const en of [false, true]) {
     assert.match(body, /^# .+/);
     assert.doesNotMatch(body, /\/(?:Users|home)\/[^/\s]+\//, 'Private path in ' + guide);
   }
-  assert.ok(fs.readFileSync(path.join(refs, 'adoption.md'), 'utf8').includes('](collaboration-guide.md)'));
+  const locale = en ? 'en' : 'zh-CN';
+  const adoption = fs.readFileSync(path.join(refs, 'adoption.md'), 'utf8');
+  assert.ok(adoption.includes('](collaboration-guide.md)'));
+  const delivery = path.join(assets, 'skills/lumine-knowledge/references/delivery.md');
+  for (const section of ['LH-ADOPT-01', 'LH-ADOPT-04']) {
+    const body = adoption.split(`<!-- ${section} -->`)[1]?.split('<!-- LH-ADOPT-')[0] ?? '';
+    const links = [...body.matchAll(/\]\(([^)\n]*delivery\.md)\)/g)];
+    assert.ok(links.length && links.every(([, href]) => path.resolve(refs, href) === delivery),
+      `${locale} adoption.md ${section}: missing or wrong-language link to delivery.md`);
+  }
   for (const skill of names) {
     const text = fs.readFileSync(path.join(assets, 'skills', skill, en ? 'SKILL.md.template' : 'SKILL.md'), 'utf8');
-    const expected = skill === 'lumine-run' ? guides : [skill === 'lumine-design' ? 'ui-copy.md' : 'writing.md'];
-    for (const file of expected) assert.ok(text.includes('writing-guides/' + file), skill + ': missing link to ' + file);
+    const expected = ['lumine-run', 'lumine-design'].includes(skill) ? guides : ['writing.md'];
+    for (const file of expected) assert.ok(text.includes('`writing-guides/' + file + '`'), `${locale} ${skill}: missing link to ${file}`);
   }
 }
 const sessionCtx=fs.readFileSync(path.join(root,'src/harness/core/session-context.ts'),'utf8');
@@ -57,5 +66,5 @@ for(const relative of ['assets/codex/hooks.json','assets/antigravity/hooks.json'
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'assets/harness/adapter-capabilities.json'),'utf8'));assert.equal(manifest.schemaVersion,4);assert.equal(manifest.skillSource,'.agents/skills');
 assert.deepEqual(Object.keys(manifest.products).sort(),['antigravity','codex','deepseek-harness','opencode','qoder','trae']);
 for(const dir of ['assets/qoder/skills','assets/trae/skills','assets/antigravity/skills','assets/cursor','assets/codebuddy'])assert.ok(!fs.existsSync(path.join(root,dir)),'Forbidden product directory exists: '+dir);
-console.log('Four bilingual Skills, v3.2 terminology guards, pure-Markdown repowiki, runtime, offline reader, migration boundary and adapters verified.');
+console.log('Four bilingual Skills, localized references, terminology guards, pure-Markdown repowiki, runtime, offline reader, migration boundary and adapters verified.');
 JS

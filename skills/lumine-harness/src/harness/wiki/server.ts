@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'nod
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
 import { findPlanPackage, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
-import { containedPath, hash, isExcluded, readSource, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
+import { containedPath, readerDocumentPath, hash, isExcluded, readSource, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from './engine.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { readWikiLock, lockSourceKey } from './lockfile.ts';
@@ -104,7 +104,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         if (!pkg) throw new Error('PLAN_NOT_FOUND');
         const board = pkg.designBoards.find((b) => b.id === boardId);
         if (!board || !board.filePath) throw new Error('BOARD_NOT_FOUND');
-        const file = resolveProjectPath(root, board.filePath, 'plan design preview');
+        const file = readerDocumentPath(root, board.filePath);
         if (!existsSync(file) || !statSync(file).isFile() || statSync(file).size > 1_000_000) throw new Error('BOARD_NOT_FOUND');
         const rawHtml = readFileSync(file, 'utf8');
         const wrapped = wrapHtmlFragment(rawHtml, board.label, board.id);
@@ -300,12 +300,13 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
 
         if (directPath) {
           const repoId = directRepo || config.repositories[0]?.id || 'project';
+          const range = requestedSymbol?.match(/^L([1-9]\d*)(?:-L([1-9]\d*))?$/);
           source = {
             id: `direct-${hash(`${repoId}:${directPath}`).slice(0, 10)}`,
             repoId,
             path: directPath,
             title: path.posix.basename(directPath),
-            ...(requestedSymbol ? { symbol: requestedSymbol } : {})
+            ...(range ? { startLine: Number(range[1]), ...(range[2] ? { endLine: Number(range[2]) } : {}) } : requestedSymbol ? { symbol: requestedSymbol } : {})
           };
         } else {
           const document = showKnowledge(root, url.searchParams.get('document') ?? '');

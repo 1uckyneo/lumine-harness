@@ -85,7 +85,26 @@ text: Fallback text.
 
     mkdirSync(path.join(root, 'docs/plans/demo/specs'), { recursive: true });
     writeFileSync(path.join(root, 'docs/plans/README.md'), '## Plan Index\n- [Demo](./demo/)\n\n[Reference](../references/private.md)');
-    writeFileSync(path.join(root, 'docs/plans/demo/specs/README.md'), '# Demo');
+    writeFileSync(path.join(root, 'src/only plan.ts'), 'export function onlyPlan() { return 73; }\nexport const last = 8;');
+    writeFileSync(path.join(root, 'src/card.ts'), 'export const visibleCard = true;');
+    writeFileSync(path.join(root, 'src/button.ts'), 'export const button = true;');
+    writeFileSync(path.join(root, 'src/blocked.ts'), 'super-secret-value');
+    writeFileSync(path.join(root, 'src/example.ts'), 'super-secret-value');
+    writeFileSync(path.join(root, '.gitignore'), 'docs/plans/\ndocs/repo-wiki/\nsrc/blocked.ts\n');
+    const card = (source: string) => [
+      '```yaml lumine', 'version: 1', 'type: code', 'id: sample', 'language: ts', 'code: hello', 'source: ' + source, '```'
+    ];
+    writeFileSync(path.join(root, 'docs/plans/demo/specs/README.md'), [
+      '---', 'note: "[hidden](source://src/example.ts)"', '---', '',
+      '# Demo', '[unique](source://src/only%20plan.ts#onlyPlan)', '[range](source://root:src/only%20plan.ts#L2-L2)',
+      '[ignore](source://src/blocked.ts)', '[excluded](source://.env)', '`[example](source://src/example.ts)`',
+      '```md', '[example](source://src/example.ts)', '```', '',
+      '<!--', ...card('src/example.ts'), '-->', '',
+      '![[alt](source://src/example.ts)](image.png)', '',
+      ...card('src/card.ts').map(line => '> ' + line), '',
+      '```lumine-view', 'version: 1', 'type: design-showcase', 'id: buttons', 'kind: in-place',
+      'items:', '  - label: Button', '    componentPath: src/button.ts', '```'
+    ].join('\n'));
     writeFileSync(path.join(root, 'docs/plans/demo/specs/index.md'), '# Excluded chapter');
     writeFileSync(path.join(root, 'docs/repo-wiki/index.md'), '---\ntitle: Excluded Wiki entry\n---\n# Excluded');
     mkdirSync(path.join(root, 'docs/references'));
@@ -141,6 +160,18 @@ text: Fallback text.
     const script = readFileSync(path.join(folder, 'assets/content.js'), 'utf8');
     assert.doesNotMatch(script, /super-secret-value|</);
     const files = JSON.parse(JSON.parse(script.slice('window.__LUMINE_OFFLINE__ = JSON.parse('.length, -3)));
+    const manifest = JSON.parse(readFileSync(path.join(folder, 'export-files.json'), 'utf8'));
+    assert.ok(manifest.documents.includes('docs/repo-wiki/服务架构.md'));
+    assert.ok(manifest.plans.includes('docs/plans/demo/specs/README.md'));
+    assert.equal(manifest.sources.length, offline.sources);
+    assert.doesNotMatch(JSON.stringify(manifest), /blocked\.ts|example\.ts|\.env/);
+    for (const source of manifest.sources) assert.equal(files[source.payload].source.path, source.path);
+    const direct = files['data/bootstrap.json'].directSourceFiles;
+    assert.equal(Object.keys(direct).length, 4);
+    assert.equal(files[direct[JSON.stringify(['root', 'src/card.ts', ''])]].text.trim(), 'export const visibleCard = true;');
+    assert.equal(files[direct[JSON.stringify(['root', 'src/button.ts', ''])]].text.trim(), 'export const button = true;');
+    assert.equal(files[direct[JSON.stringify(['root', 'src/only plan.ts', 'onlyPlan'])]].resolvedSymbol, 'onlyPlan');
+    assert.equal(files[direct[JSON.stringify(['root', 'src/only plan.ts', 'L2-L2'])]].text.trim(), 'export const last = 8;');
     assert.deepEqual(files['data/search-index.json'], searchIndex);
     assert.equal(files[symSourcePath].text, srcPayload.text);
     assert.match(files[bootstrap.explainerFiles['service-arch:demo-exp']], /Content-Security-Policy.*Demo/s);
@@ -153,6 +184,7 @@ text: Fallback text.
     const outNoSources = path.join(root, 'exported-no-sources');
     const noSrc = await exportWikiSite(root, outNoSources, { assetsRoot: assets, includeSources: false });
     assert.equal(noSrc.sources, 0);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(outNoSources, 'data/bootstrap.json'), 'utf8')).directSourceFiles, {});
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

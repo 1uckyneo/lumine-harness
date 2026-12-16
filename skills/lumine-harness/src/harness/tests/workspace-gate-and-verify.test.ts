@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { computeWorkspaceState, hasValidVerifyReceipt, runVerify } from '../core/verify-runner.ts';
 import { evaluateWorkspaceStopGate, recordSessionBaseline } from '../core/workspace-gate.ts';
 import { contentHash } from '../core/documents.ts';
+import { runChecks } from '../check-main.ts';
+import { readLatestVerifySummary } from '../core/plans-manager.ts';
+import { runWorkflowCommand } from '../core/workflow-cli-main.ts';
 import { syncWiki } from '../wiki/engine.ts';
 
 function createGitProject() {
@@ -48,7 +52,11 @@ function createGitProject() {
   syncWiki(root, [], { all: true });
   git('add', '-A');
   git('commit', '-m', 'init');
-  return { root, put, clean: () => rmSync(root, { recursive: true, force: true }) };
+  const configure = (values: Record<string, unknown>) => {
+    const config = JSON.parse(readFileSync(path.join(root, '.lumine/project.json'), 'utf8'));
+    put('.lumine/project.json', JSON.stringify({ ...config, ...values }));
+  };
+  return { root, put, git, configure, clean: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 test('stateless stop gate allows clean/unchanged turns silently, reminds once on unverified code edits, and allows after runVerify', () => {
@@ -83,4 +91,222 @@ test('stateless stop gate allows clean/unchanged turns silently, reminds once on
   } finally {
     f.clean();
   }
+});
+
+test('only code edits trigger the reminder over an already dirty baseline, while receipts cover the workspace', () => {
+  const f = createGitProject();
+  try {
+    const input = { product: 'antigravity' as const, sessionId: 'dirty', cwd: f.root };
+    const stop = () => evaluateWorkspaceStopGate(input, { root: f.root }).disposition;
+    const file = 'src/原 路径 -> 字面值.ts';
+    f.put(file, 'export const n = 1;');
+    const baseline = recordSessionBaseline(f.root, input.product, input.sessionId);
+    f.put('docs/references/check.md', 'review notes');
+    const docs = computeWorkspaceState(f.root);
+    assert.equal(docs.changedCodeFiles.length, 1);
+    assert.equal(docs.changedCodeFiles[0].path, file);
+    assert.equal(docs.codeFingerprint, baseline.baselineCodeFingerprint);
+    assert.notEqual(docs.fingerprint, baseline.baselineFingerprint);
+    assert.equal(stop(), 'finish');
+
+    f.put(file, 'export const n = 2;');
+    assert.notEqual(computeWorkspaceState(f.root).codeFingerprint, baseline.baselineCodeFingerprint);
+    assert.equal(stop(), 'reject_completion');
+    assert.equal(stop(), 'pause_for_human');
+    const result = runVerify(f.root);
+    assert.equal(result.commandStatus, 'not-configured');
+    assert.equal(stop(), 'finish');
+    f.put('docs/references/check.md', 'revised notes');
+    assert.equal(hasValidVerifyReceipt(f.root, computeWorkspaceState(f.root).fingerprint), false);
+    f.put(file, 'export const n = 3;');
+    assert.equal(stop(), 'reject_completion');
+  } finally { f.clean(); }
+});
+
+test('receipts distinguish executable modes, index contents and committed trees behind the same dirty file', () => {
+  const f = createGitProject();
+  try {
+    const input = { product: 'antigravity' as const, sessionId: 'snapshot', cwd: f.root };
+    const script = path.join(f.root, 'check.sh');
+    f.configure({ verify: { commands: ['node -e "process.exit(0)"'] } });
+    f.put('check.sh', '#!/bin/sh\nexit 0\n');
+    chmodSync(script, 0o755);
+    f.git('add', 'check.sh', '.lumine/project.json');
+    f.git('commit', '-m', 'prepare');
+    recordSessionBaseline(f.root, input.product, input.sessionId);
+    const dirtyBody = '#!/bin/sh\n# work in progress\nexit 0\n';
+    f.put('check.sh', dirtyBody);
+    const verify = () => assert.equal(runVerify(f.root).commandStatus, 'passed');
+    const assertStale = () => {
+      const state = computeWorkspaceState(f.root);
+      assert.deepEqual(state.changedCodeFiles.map((file) => file.path), ['check.sh']);
+      assert.equal(hasValidVerifyReceipt(f.root, state.fingerprint), false);
+      assert.equal(evaluateWorkspaceStopGate(input, { root: f.root }).disposition, 'reject_completion');
+    };
+    if (process.platform !== 'win32') {
+      verify();
+      chmodSync(script, 0o644);
+      assertStale();
+    }
+    verify();
+    f.put('check.sh', '#!/bin/sh\nexit 1\n');
+    f.git('add', 'check.sh');
+    f.put('check.sh', dirtyBody);
+    assertStale();
+    verify();
+    f.put('src/added.ts', 'export const added = 1;');
+    f.git('add', 'src/added.ts');
+    f.git('commit', '-m', 'other change', '--', 'src/added.ts');
+    assertStale();
+    verify();
+    recordSessionBaseline(f.root, input.product, input.sessionId);
+    f.put('docs/notes.md', 'Notes only');
+    f.git('add', 'docs/notes.md');
+    f.git('commit', '-m', 'docs', '--', 'docs/notes.md');
+    assert.equal(hasValidVerifyReceipt(f.root, computeWorkspaceState(f.root).fingerprint), false);
+    assert.equal(evaluateWorkspaceStopGate(input, { root: f.root }).disposition, 'finish');
+  } finally { f.clean(); }
+});
+
+test('renames preserve both sides, including Unicode, whitespace and literal arrow characters', () => {
+  const f = createGitProject();
+  try {
+    const oldName = 'src/ 原目录\t-> 中文.ts';
+    const newName = 'docs/references/中文 文件.pdf';
+    f.put(oldName, 'export const n = 1;');
+    f.git('add', oldName);
+    f.git('commit', '-m', 'Unicode fixture');
+    mkdirSync(path.join(f.root, 'docs/references'), { recursive: true });
+    f.git('mv', oldName, newName);
+    f.put('src/其他.ts', 'export const n = 2;');
+    const state = computeWorkspaceState(f.root);
+    assert.ok(state.changedFiles.some((file) => file.path === newName && file.status === 'added'));
+    assert.ok(state.changedCodeFiles.some((file) => file.path === oldName && file.status === 'deleted'));
+    assert.ok(state.changedCodeFiles.some((file) => file.path === 'src/其他.ts' && file.status === 'added'));
+    assert.equal(state.changedCodeFiles.length, 2);
+  } finally { f.clean(); }
+});
+
+test('reference attachments are documents, while scripts and assets outside references are code changes', () => {
+  const f = createGitProject();
+  try {
+    for (const ext of ['pdf', 'DOCX', 'png']) f.put(`docs/references/附件.${ext}`, 'data');
+    assert.equal(computeWorkspaceState(f.root).changedCodeFiles.length, 0);
+    f.put('docs/references/work.sh', 'echo example');
+    f.put('src/image.png', 'data');
+    assert.deepEqual(computeWorkspaceState(f.root).changedCodeFiles.map((x) => x.path).sort(), ['docs/references/work.sh', 'src/image.png']);
+  } finally { f.clean(); }
+});
+
+test('verify reports missing Git scope without disabling other checks', () => {
+  const f = createGitProject();
+  try {
+    renameSync(path.join(f.root, '.git'), path.join(f.root, '.git-disabled'));
+    const result = runVerify(f.root);
+    assert.equal(result.ok, true, JSON.stringify(result.checks));
+    assert.notEqual(result.workspaceFingerprint, 'clean');
+    const warning = result.checks.find((c) => c.name === 'git');
+    assert.equal(warning?.level, 'warning');
+    assert.match(warning?.summary ?? '', /unavailable for project/);
+    assert.equal(result.checks.find((c) => c.name === 'taste')?.coverage?.scanned, 0);
+    assert.ok(result.checks.some((c) => c.name === 'health'));
+  } finally { f.clean(); }
+});
+
+test('skipped commands are partial evidence in CLI, public summary and Stop, even after an actual failure', () => {
+  const f = createGitProject();
+  try {
+    const input = { product: 'antigravity' as const, sessionId: 'skip', cwd: f.root };
+    f.configure({ verify: { commands: ['node -e "process.exit(1)"'] } });
+    recordSessionBaseline(f.root, input.product, input.sessionId);
+    f.put('src/view.jsx', '<p>待开发</p>');
+    assert.equal(runChecks(f.root, 'taste', 'src/view.jsx').ok, true);
+    const failed = runVerify(f.root);
+    assert.equal(failed.commandStatus, 'failed');
+    assert.equal(failed.ok, false);
+    assert.equal(readLatestVerifySummary(f.root)?.commandStatus, 'failed');
+    assert.doesNotMatch(JSON.stringify(readLatestVerifySummary(f.root)), /process.exit/);
+    const skipped = runWorkflowCommand(['verify', '--root', f.root, '--skip-commands']) as typeof failed;
+    assert.equal(skipped.ok, true);
+    assert.equal(skipped.commandStatus, 'skipped');
+    assert.equal(skipped.workspaceFingerprint, failed.workspaceFingerprint);
+    assert.equal(readLatestVerifySummary(f.root)?.commandStatus, 'skipped');
+    assert.equal(readLatestVerifySummary(f.root)?.checks.find((c) => c.name === 'commands')?.level, 'info');
+    assert.equal(hasValidVerifyReceipt(f.root, skipped.workspaceFingerprint), false);
+    assert.equal(evaluateWorkspaceStopGate(input, { root: f.root }).disposition, 'reject_completion');
+    assert.equal(evaluateWorkspaceStopGate(input, { root: f.root }).disposition, 'pause_for_human');
+
+    f.configure({ verify: { commands: ['node -e "process.exit(0)"'] } });
+    const passed = runVerify(f.root);
+    assert.equal(passed.commandStatus, 'passed');
+    assert.equal(evaluateWorkspaceStopGate(input, { root: f.root }).disposition, 'finish');
+    assert.equal(hasValidVerifyReceipt(f.root, runVerify(f.root, { skipCommands: true }).workspaceFingerprint), false);
+    f.put('.lumine/local/verify-receipt.json', JSON.stringify({ ...passed, commandStatus: undefined }));
+    assert.equal(readLatestVerifySummary(f.root)?.commandStatus, 'unknown');
+    assert.equal(hasValidVerifyReceipt(f.root, passed.workspaceFingerprint), false);
+  } finally { f.clean(); }
+});
+
+test('duplicate plan links warn through health and verify, missing contracts still fail', () => {
+  const f = createGitProject();
+  try {
+    f.put('docs/plans/archive/demo/specs/README.md', '# Demo');
+    f.put('docs/plans/archive/README.md', '## Plan Index\n- [A](./demo/)\n- [A](./demo/specs/README.md)');
+    const health = runChecks(f.root, 'health');
+    assert.ok(health.issues.some((i) => i.code === 'PLAN_INDEX_DUPLICATE' && i.severity === 'warning'));
+    assert.equal(health.ok, true);
+    assert.equal(runVerify(f.root).ok, true);
+    f.put('AGENTS.md', '');
+    assert.equal(runChecks(f.root, 'health').ok, false);
+    assert.equal(runVerify(f.root).ok, false);
+  } finally { f.clean(); }
+});
+
+test('taste hints never block, preserve path, line and reason, and disclose the automatic cap', () => {
+  const f = createGitProject();
+  try {
+    f.put('src/00-page.HTML', '<p>\n待开发</p>');
+    f.put('src/01.jsx', '<p>{placeholder}</p>\n<p>{/* TODO */}</p>');
+    for (let i = 2; i < 21; i++) f.put(`src/${String(i).padStart(2, '0')}.tsx`, i === 20 ? '<p>测试文案</p>' : '<p>Save</p>');
+    const direct = runChecks(f.root, 'taste', 'src');
+    assert.equal(direct.ok, true);
+    assert.deepEqual(direct.coverage, { candidates: 21, scanned: 21, unscanned: [], failed: [] });
+    assert.equal(direct.issues.length, 4);
+    assert.ok(direct.issues.every((i) => i.severity === 'warning'));
+    assert.ok(direct.issues.some((i) => i.line === 2 && i.path === 'src/00-page.HTML' && i.message.includes('待开发')));
+    assert.equal(runChecks(f.root, 'taste', 'src/missing.tsx').ok, false);
+    assert.equal(runChecks(f.root, 'taste', '../outside').ok, false);
+    const result = runVerify(f.root);
+    assert.equal(result.ok, true);
+    const taste = result.checks.find((c) => c.name === 'taste');
+    assert.deepEqual(taste?.coverage, { candidates: 21, scanned: 20, unscanned: ['src/20.tsx'], failed: [] });
+    assert.equal(taste?.level, 'warning');
+    assert.ok(taste?.details?.some((line) => line.includes('00-page.HTML:2') && line.includes('待开发')));
+    assert.ok(taste?.details?.some((line) => line.includes('src/20.tsx') && line.includes('limit')));
+  } finally { f.clean(); }
+});
+
+test('CLI exits distinguish advisory UI findings, bad inputs and project-defined failures', () => {
+  const f = createGitProject();
+  const source = import.meta.url.endsWith('.ts');
+  const cli = (entry: string, ...args: string[]) => {
+    const file = fileURLToPath(new URL(`../${entry}.${source ? 'ts' : 'mjs'}`, import.meta.url));
+    return spawnSync(process.execPath, [...(source ? ['--import', 'tsx'] : []), file, ...args, '--root', f.root], { encoding: 'utf8' });
+  };
+  try {
+    f.put('src/Test.HTML', '<p>待开发</p>');
+    const direct = cli('check', 'taste', 'src/Test.HTML', '--json');
+    assert.equal(direct.status, 0, direct.stderr);
+    assert.equal(JSON.parse(direct.stdout).issues[0].severity, 'warning');
+    assert.equal(cli('check', 'taste', 'src/no-file.html').status, 1);
+    assert.equal(cli('core/workflow-cli', 'verify').status, 0);
+    f.configure({ verify: { commands: ['node -e "process.exit(1)"'] } });
+    assert.equal(cli('check', 'taste', 'src/Test.HTML').status, 0);
+    const failed = cli('core/workflow-cli', 'verify', '--json');
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.equal(JSON.parse(failed.stdout).commandStatus, 'failed');
+    const skipped = cli('core/workflow-cli', 'verify', '--skip-commands');
+    assert.equal(skipped.status, 0, skipped.stderr);
+    assert.match(skipped.stdout, /partial.*skipped/);
+  } finally { f.clean(); }
 });

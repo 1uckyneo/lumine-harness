@@ -86,7 +86,7 @@ Separate automated tests, runtime checks, knowledge updates and human acceptance
   | `failed` | Executed but did not meet expectations; re-verify after fixing |
   | `pending` | Not yet executed or confirmed; for human acceptance it awaits sign-off |
   | `unverified` | No evidence obtainable in this environment (e.g. needs cross-session observation in the host product); not a pass |
-  | `approved` | Human acceptance only: a human confirmed with a date or note; never filled in by AI |
+  | `approved` | Human acceptance only. Record explicit sign-off on the same item. AI cannot approve it. |
   | `na` | This change does not involve the dimension; state the reason |
-- **Never self-approve human acceptance**: active packages must keep `human: pending` until explicit human sign-off with confirmation note/date (`./.lumine/cli plan check` flags `HUMAN_ACCEPTANCE_PREMATURE`).
+- **Leave human acceptance pending until the user signs off.** In the evidence cell for that item, record the decision with a marker such as `approved by user` and what was accepted. A date alone is insufficient. Run `./.lumine/cli plan check` to find missing evidence (`HUMAN_ACCEPTANCE_PREMATURE`).
 - **Promote by content type & run structure review before archiving**: after human sign-off, promote lasting docs into the matching `docs/repowiki/` folder (`features/` for product capabilities/rules; `architecture/` for living system/engineering architecture and local trade-offs; `decisions/` for cross-module/selection ADRs & known limits, or inline in `architecture/` for small repos; `guides/` for standards/runbooks), run a RepoWiki structure review (new modules, splits, merges, renames, folder moves, `.lumine/wiki-navigation.json`—always preserving stable `id`s via `git mv`, recording the outcome in `validation/`), then run `./.lumine/cli plan archive <plan-name>`.

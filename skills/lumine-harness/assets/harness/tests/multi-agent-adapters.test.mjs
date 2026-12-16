@@ -5,7 +5,7 @@ import { inspectSharedSkillCatalog } from "../core/skill-catalog.mjs";
 import { resolveHarnessRuntimeRoot, resolveSkillAssetsRoot } from "../core/runtime-layout.mjs";
 import { initializeSessionState } from "../core/work-status.mjs";
 import { observationFilePath } from "../core/verification.mjs";
-import { doctorAdapter, formatSkillResult } from "../adapter-manager.mjs";
+import { formatSkillResult } from "../adapter-manager.mjs";
 import { evaluateStopPolicy } from "../core/stop-policy.mjs";
 import path from "node:path";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +18,6 @@ import assert from "node:assert/strict";
 //#region skills/lumine-harness/src/harness/tests/multi-agent-adapters.test.ts
 const HARNESS_DIR = resolveHarnessRuntimeRoot(import.meta.url);
 const ROOT = resolveSkillAssetsRoot(import.meta.url);
-const SOURCE_ASSET_MODE = path.basename(ROOT) === "assets";
 function sourcePath(relative) {
 	if (relative.startsWith(".lumine/")) return path.join(HARNESS_DIR, relative.slice(".lumine/".length));
 	if (relative.startsWith(".agents/skills/")) return path.join(ROOT, "skills", relative.slice(".agents/skills/".length));
@@ -373,11 +372,6 @@ test("skills inspect CLI formats a single Skill descriptor", () => {
 	}));
 	assert.equal(output.name, "lumine-run");
 	assert.equal("file" in output, false);
-});
-test("Doctor keeps product-side setup and partial semantics visible", { skip: SOURCE_ASSET_MODE }, () => {
-	assert.equal(doctorAdapter("opencode", { cwd: ROOT }).status, "partial");
-	assert.equal(doctorAdapter("trae", { cwd: ROOT }).status, "needs_manual_app_step");
-	assert.equal(doctorAdapter("deepseek-harness", { cwd: ROOT }).status, "needs_manual_app_step");
 });
 
 //#endregion

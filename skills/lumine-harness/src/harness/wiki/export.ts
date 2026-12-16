@@ -1,15 +1,16 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
-import { readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
+import { parseFrontmatter, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from './engine.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from './explainers.ts';
-import { hash, inside, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from './files.ts';
+import { hash, inside, readerDocumentPath, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from './files.ts';
 import { highlightCode, sourceLanguage } from './highlight.ts';
-import { parseDocument, parseSourceSpecifier, readDocumentAliases } from './documents.ts';
+import { marked } from '../vendor/marked.ts';
+import { deterministicSourceId, parseDocument, parseSourceSpecifier, readDocumentAliases, visitViewSources } from './documents.ts';
 import { lockSourceKey, readWikiLock } from './lockfile.ts';
-import { parseViewBlock, viewFences, viewMarkdownText } from './view-blocks.ts';
+import { lumineFenceKind, parseViewBlock, viewFences, viewMarkdownText } from './view-blocks.ts';
 import type { KnowledgeDocument, SourceRef } from './types.ts';
 
 export interface WikiExportOptions {
@@ -60,6 +61,31 @@ function buildStaticHtml(template: string, locale: string): string {
   return template
     .replace(/<html\b([^>]*)>/i, `<html lang="${locale}" data-lumine-mode="static">`)
     .replace(/(href|src)="\/(favicon-16\.svg|favicon-32\.svg|styles\.css|reader\.css|reader\.js)"/g, '$1="./$2"');
+}
+
+// Collect only links rendered by the plan reader, never examples in code spans or comments.
+function planSources(markdown: string, repoId: string): SourceRef[] {
+  const sources: SourceRef[] = [];
+  const collect = (href: string, title?: string, symbol?: string) => {
+    try {
+      const spec = parseSourceSpecifier(decodeURI(href), repoId, symbol);
+      if (spec) sources.push({ id: deterministicSourceId(spec), ...spec, title: title?.trim().slice(0, 280) });
+    } catch { /* malformed link */ }
+  };
+  const body = parseFrontmatter(markdown).body.trim();
+  marked.walkTokens(marked.lexer(body), token => {
+    // The reader flattens image alt text, so do not descend into its inline tokens.
+    if (token.type === 'image') token.tokens = [];
+    if (token.type === 'link' && token.href.startsWith('source://')) collect(token.href);
+    if (token.type !== 'code' || lumineFenceKind(token.lang ?? '') !== 'view') return;
+    let block: ReturnType<typeof parseViewBlock>;
+    try { block = parseViewBlock(token.text); } catch { return; }
+    visitViewSources(block, collect);
+    if (block.type === 'design-showcase') {
+      for (const item of block.items) if (item.componentPath) collect(item.componentPath, item.label);
+    }
+  });
+  return sources;
 }
 
 export async function exportWikiSite(root: string, outDir: string, options: WikiExportOptions = {}): Promise<WikiExportResult> {
@@ -150,6 +176,53 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
   let exportedExplainers = 0;
   const defaultRepoId = config.repositories[0]?.id ?? 'project';
 
+  const directSourceFiles: Record<string, string> = {};
+  const sourceIndex: { repoId: string; path: string; symbol?: string; startLine: number; endLine: number; payload: string }[] = [];
+  const saveSource = async (source: SourceRef, srcRel: string, docId: string, observedAt: string | null, lockedDoc?: typeof lock.documents[string]) => {
+    const excerpt = readSource(root, config, source);
+    const repository = config.repositories.find((item) => item.id === source.repoId);
+    const sourceRelative = repository ? slash(path.join(repository.path, source.path)) : source.path;
+    const completeMarkdown = /\.md$/i.test(source.path) && excerpt.startLine === 1 && excerpt.endLine === excerpt.totalLines;
+    let parsed: ReturnType<typeof parseDocument> | null = null;
+    if (completeMarkdown) {
+      try { parsed = parseDocument(excerpt.text, sourceRelative, 'validation'); } catch { /* ignore */ }
+    }
+    const title = source.title ?? parsed?.title;
+    let highlighted: Awaited<ReturnType<typeof highlightCode>> | undefined;
+    if (!completeMarkdown && excerpt.text.length <= 100_000) {
+      try { highlighted = await highlightCode(excerpt.text, sourceLanguage(source.path)); } catch { /* ignore */ }
+    }
+    saveJson(srcRel, {
+      source,
+      ...excerpt,
+      title,
+      highlighted,
+      ...(parsed ? { markdown: { body: parsed.body, sections: parsed.sections, title: parsed.title, path: sourceRelative, referenceFrom: `${docId}#source:${source.id}` } } : {}),
+      baselineFingerprint: lockedDoc?.sources[lockSourceKey(source)]?.fileHash ?? lockedDoc?.sources[`${source.repoId}:${source.path}`]?.fileHash ?? null,
+      observedAt,
+      readAt: exportedAt
+    });
+    sourceIndex.push({ repoId: source.repoId, path: source.path, symbol: source.symbol, startLine: excerpt.startLine, endLine: excerpt.endLine, payload: srcRel });
+    exportedSources++;
+  };
+
+  const planDocs = [...Object.values(groups), ...plans.flatMap(pkg =>
+    [...pkg.specDocs, pkg.designOverview, ...pkg.taskDocs, ...pkg.validationDocs])].filter(doc => doc !== undefined);
+  if (includeSources) {
+    for (const doc of planDocs) {
+      for (const source of planSources(doc.markdown, defaultRepoId)) {
+        const anchor = source.symbol ?? (source.startLine ? `L${source.startLine}${source.endLine ? '-L' + source.endLine : ''}` : '');
+        const key = JSON.stringify([source.repoId, source.path, anchor]);
+        if (directSourceFiles[key]) continue;
+        const rel = `data/sources/plan-${hash(key).slice(0, 24)}.json`;
+        try {
+          await saveSource(source, rel, doc.path, null);
+          directSourceFiles[key] = rel;
+        } catch { /* Same exclusions and missing-file behavior as Wiki sources. */ }
+      }
+    }
+  }
+
   for (const doc of allDocs) {
     const docHash = hash(doc.id).slice(0, 20);
     const docRel = `data/documents/${docHash}.json`;
@@ -209,33 +282,9 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
 
       for (const req of requests) {
         try {
-          const excerpt = readSource(root, config, req.source);
-          const repository = config.repositories.find((item) => item.id === req.source.repoId);
-          const sourceRelative = repository ? slash(path.join(repository.path, req.source.path)) : req.source.path;
-          const completeMarkdown = /\.md$/i.test(req.source.path) && excerpt.startLine === 1 && excerpt.endLine === excerpt.totalLines;
-          let parsed: ReturnType<typeof parseDocument> | null = null;
-          if (completeMarkdown) {
-            try { parsed = parseDocument(excerpt.text, sourceRelative, 'validation'); } catch { /* ignore */ }
-          }
-          const title = req.source.title ?? parsed?.title;
-          let highlighted: Awaited<ReturnType<typeof highlightCode>> | undefined;
-          if (!completeMarkdown && excerpt.text.length <= 100_000) {
-            try { highlighted = await highlightCode(excerpt.text, sourceLanguage(req.source.path)); } catch { /* ignore */ }
-          }
-          const srcHash = hash(req.key).slice(0, 16);
-          const srcRel = `data/sources/${docHash}-${srcHash}.json`;
-          saveJson(srcRel, {
-            source: req.source,
-            ...excerpt,
-            title,
-            highlighted,
-            ...(parsed ? { markdown: { body: parsed.body, sections: parsed.sections, title: parsed.title, path: sourceRelative, referenceFrom: `${doc.id}#source:${req.source.id}` } } : {}),
-            baselineFingerprint: lockedDoc?.sources[lockSourceKey(req.source)]?.fileHash ?? lockedDoc?.sources[`${req.source.repoId}:${req.source.path}`]?.fileHash ?? null,
-            observedAt: doc.checkedAt,
-            readAt: exportedAt
-          });
+          const srcRel = `data/sources/${docHash}-${hash(req.key).slice(0, 16)}.json`;
+          await saveSource(req.source, srcRel, doc.id, doc.checkedAt, lockedDoc);
           sourceFiles[req.key] = srcRel;
-          exportedSources++;
         } catch {
           // Excluded, gitignored, or missing sources are never leaked into static exports.
         }
@@ -278,7 +327,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     const boards = pkg.designBoards.map((board) => {
       if (board.kind === 'html-prototype' && board.filePath) {
         try {
-          const abs = resolveProjectPath(root, board.filePath, 'plan preview');
+          const abs = readerDocumentPath(root, board.filePath);
           if (existsSync(abs) && statSync(abs).isFile() && statSync(abs).size <= 1_000_000) {
             const rel = `previews/${planHash}/${board.id}.html`;
             saveHtml(rel, wrapHtmlFragment(readFileSync(abs, 'utf8'), board.label, board.id));
@@ -349,6 +398,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     latestVerify,
     lensSummary: lens.summary,
     documentFiles,
+    directSourceFiles,
     aliases,
     explainerFiles
   });
@@ -360,6 +410,16 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
   writeFileSync(path.join(resolvedOut, 'index.html'), index, 'utf8');
   writeJsonFile(path.join(resolvedOut, '.lumine-static-export.json'), {
     schemaVersion: 1, exportedAt, snapshotId, documents: allDocs.length, sources: exportedSources, explainers: exportedExplainers, plans: exportedPlans.length
+  });
+
+  writeJsonFile(path.join(resolvedOut, 'export-files.json'), {
+    schemaVersion: 1, snapshotId, exportedAt,
+    documents: allDocs.map(doc => doc.path),
+    plans: planDocs.map(doc => doc.path),
+    sources: sourceIndex,
+    explainers: explainerFiles,
+    previews: exportedPlans.flatMap(pkg => pkg.designBoards.filter(board => board.staticUrl).map(board => board.filePath)),
+    attachments: exportedPlans.flatMap(pkg => pkg.validationAssets.filter(asset => asset.staticUrl).map(asset => asset.path))
   });
 
   return {

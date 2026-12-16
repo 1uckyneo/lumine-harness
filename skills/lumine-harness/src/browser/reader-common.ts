@@ -191,8 +191,11 @@ const dictionary: Record<Locale, Record<string, string>> = {
     planNoDesign: '该方案未声明视觉原型、Open Artifacts 工程或原位前端页面。', planNoTasks: '该方案尚未拆分 tasks/ 任务清单。',
     planNoValidation: '尚未生成分层验收条目。',
     openDesignStage: '查看设计', returnBack: '返回', tasksProgress: '任务进度',
-    latestVerifyLabel: '最近一次 cli verify 实时回执', verifyPassed: '检查通过', verifyFailed: '检查未通过', verifyChecksCount: '项通过',
-    humanPendingTitle: '待人工确认', humanPendingBody: '以下验收项仍需人类实机或视觉确认后签收；AI 不会自动代填人工通过。',
+    latestVerifyLabel: '最近一次项目验证回执', verifyPassed: '检查通过', verifyFailed: '检查未通过', verifyChecksCount: '项通过',
+    verifySkipped: '部分验证，已跳过项目命令', verifyUnconfigured: '未配置项目验证命令', verifyUnknown: '项目命令执行情况未知',
+    verifyWarning: '提醒', verifyInfo: '说明',
+    humanPendingTitle: '待最终验收', humanPendingBody: '请在交付时结合各项证据，一次性确认最终产物是否通过验收。',
+    humanEvidenceMissing: '原文标记为已验收，但缺少该项的签收依据。请核对验收记录。',
     validationScreenshots: '实机截图与视觉证据', validationEvidenceFiles: '结构化验收证据与日志',
     htmlPrototypes: '离线 HTML 原型', openArtifactCanvas: 'Open Artifacts 设计工程', inPlaceUi: '原位前端页面',
     openArtifactNote: '此目录由 Open Artifacts 维护；完整交互编辑请在本机 Open Artifacts 中打开。如需给无插件成员在阅读器内直览画面，可从 Open Artifacts 导出单文件 HTML 或截图到 design/ 目录。',
@@ -202,12 +205,14 @@ const dictionary: Record<Locale, Record<string, string>> = {
     viewHtmlSource: '查看源码', openInNewTab: '新标签页打开', previewFrameLabel: '离线 HTML 预览',
     fullscreen: '全屏预览', exitFullscreen: '退出全屏', collapse: '收起', expand: '展开',
     acId: 'AC 编号', acSummary: '验收标准', acAutomated: '自动化测试', acRuntime: '运行/实机', acKnowledge: '知识同步', acHuman: '人类验收',
-    lensTitle: '变更透视', lensSubtitle: '追踪代码变动如何映射到源码符号与 RepoWiki 文档，告别黑盒修改。',
+    lensTitle: '变更透视', lensSubtitle: '查看源码变动、关联文档和来源指纹。请核对文档是否准确反映当前实现。',
     lensWorking: '未提交改动', lensPulled: '上次拉取更新', lensLast1: '最近 1 个 Git Commit', lensLast5: '最近 5 个 Git Commit',
-    lensChangedFiles: '变更文件', lensAffectedDocs: '受影响 Wiki', lensChangedSymbols: '变动符号', lensNeedsSync: '待同步 Wiki',
-    lensBaselineDrift: '全局基线待同步', lensBaselineDriftDesc: '以下 RepoWiki 页面的锚定源码已偏离 .lumine/wiki.lock.json 记录的基线（包含非 Agent 提交或超出当前 Commit 窗口的外部推送）。',
-    lensSynced: '已同步', lensPendingSync: '待同步', lensNoChanges: '当前范围内没有检测到源码或配置变更。',
+    lensChangedFiles: '变更文件', lensAffectedDocs: '关联文档', lensChangedSymbols: '变动符号', lensNeedsSync: '待复核文档',
+    lensBaselineDrift: '来源指纹变化', lensBaselineDriftDesc: '以下 RepoWiki 页面的来源与 .lumine/wiki.lock.json 记录的基线不同或已缺失。这里也包含所选范围之外的变化。',
+    lensEdited: '文档有改动', lensNotEdited: '未检测到文档改动', lensPendingSync: '待复核', lensNoChanges: '当前范围内没有检测到源码或配置变更。',
+    lensReviewHint: '含来源指纹变化的页面', lensNoReview: '未发现关联变化',
     lensCleanWorkingHint: '当前工作区没有未提交改动。', lensSwitchPulled: '查看上次拉取更新', lensSwitchLast1: '查看最近 1 个 Git Commit',
+    lensUnavailable: '缺少 Git 增量依据，统计仅涵盖可读取的范围。请核对仓库路径和提交记录。',
     lensTechChanges: '技术栈与关键配置变化', lensUnmapped: '尚未被 Wiki 覆盖的改动源码',
     lensUncoveredModules: '结构信号：以下模块有改动但尚无 Wiki 文档覆盖', lensUncoveredModulesDesc: '按模块目录归组了本次变动中未被任何 RepoWiki 文档锚定或监听的代码文件，可在里程碑结构复核时决定是否新增或归并文档。',
     lensChangedFilesList: '本次改动文件', lensUnmatchedChanges: '这些改动没有命中已登记的知识页或源码符号。',
@@ -284,8 +289,11 @@ const dictionary: Record<Locale, Record<string, string>> = {
     planNoDesign: 'No visual prototypes, Open Artifacts folders, or in-place UI entries declared for this plan.', planNoTasks: 'No task documents found under tasks/.',
     planNoValidation: 'No layered acceptance criteria recorded yet.',
     openDesignStage: 'Open design', returnBack: 'Return', tasksProgress: 'Task progress',
-    latestVerifyLabel: 'Latest cli verify live receipt', verifyPassed: 'Passed', verifyFailed: 'Failed', verifyChecksCount: 'passed',
-    humanPendingTitle: 'Awaiting Human Sign-off', humanPendingBody: 'The criteria below still require explicit human verification; AI never self-approves human acceptance.',
+    latestVerifyLabel: 'Latest project verification receipt', verifyPassed: 'Passed', verifyFailed: 'Failed', verifyChecksCount: 'passed',
+    verifySkipped: 'Partial verification, project commands skipped', verifyUnconfigured: 'No project checks configured', verifyUnknown: 'Project command status unknown',
+    verifyWarning: 'Warning', verifyInfo: 'Info',
+    humanPendingTitle: 'Awaiting final acceptance', humanPendingBody: 'Review the evidence together and decide whether to accept the final delivery.',
+    humanEvidenceMissing: 'Marked as approved without sign-off evidence for this item. Check the validation record.',
     validationScreenshots: 'Screenshots & Visual Evidence', validationEvidenceFiles: 'Structured Evidence & Logs',
     htmlPrototypes: 'Offline HTML Prototype', openArtifactCanvas: 'Open Artifacts Folder', inPlaceUi: 'In-Place Frontend UI',
     openArtifactNote: 'Managed by Open Artifacts. Open this folder in your local Open Artifacts app for live editing, or export a standalone HTML/PNG into design/ for plugin-free visual preview.',
@@ -297,10 +305,12 @@ const dictionary: Record<Locale, Record<string, string>> = {
     acId: 'AC ID', acSummary: 'Acceptance Criterion', acAutomated: 'Automated', acRuntime: 'Runtime', acKnowledge: 'Knowledge', acHuman: 'Human',
     lensTitle: 'Change Lens', lensSubtitle: 'Inspect how recent code edits map to changed symbols and RepoWiki pages.',
     lensWorking: 'Uncommitted changes', lensPulled: 'Last pull', lensLast1: 'Last Git commit', lensLast5: 'Last 5 Git commits',
-    lensChangedFiles: 'Changed files', lensAffectedDocs: 'Affected Wiki', lensChangedSymbols: 'Changed symbols', lensNeedsSync: 'Needs Wiki sync',
-    lensBaselineDrift: 'Baseline Wiki drift', lensBaselineDriftDesc: 'Anchored sources for these RepoWiki pages drifted from .lumine/wiki.lock.json (including manual pushes outside the selected commit window).',
-    lensSynced: 'Synced', lensPendingSync: 'Needs sync', lensNoChanges: 'No source or config changes detected in this range.',
+    lensChangedFiles: 'Changed files', lensAffectedDocs: 'Related pages', lensChangedSymbols: 'Changed symbols', lensNeedsSync: 'Pages to review',
+    lensBaselineDrift: 'Source fingerprint changes', lensBaselineDriftDesc: 'Sources for these RepoWiki pages differ from .lumine/wiki.lock.json or are missing. This includes changes outside the selected range.',
+    lensEdited: 'Edited', lensNotEdited: 'No document edit detected', lensPendingSync: 'Needs review', lensNoChanges: 'No source or config changes detected in this range.',
+    lensReviewHint: 'Includes pages with source drift', lensNoReview: 'No related changes found',
     lensCleanWorkingHint: 'Working tree has no uncommitted edits.', lensSwitchPulled: 'Inspect last pull', lensSwitchLast1: 'Inspect last Git commit',
+    lensUnavailable: 'Git change data is unavailable. Counts cover only readable ranges. Check repository paths and commit history.',
     lensTechChanges: 'Tech stack & config deltas', lensUnmapped: 'Changed source files not yet covered by Wiki',
     lensUncoveredModules: 'Structure signal: changed modules without Wiki coverage', lensUncoveredModulesDesc: 'Groups changed source files not anchored or watched by any RepoWiki document; review during milestone structure check to decide whether to add or extend a doc.',
     lensChangedFilesList: 'Changed files', lensUnmatchedChanges: 'These changes did not match any registered RepoWiki pages or tracked source symbols.',
@@ -449,6 +459,7 @@ export interface StaticBootstrapPayload {
   blueprint?: ReaderBlueprint;
   auditSummary?: WikiAuditSummary;
   documentFiles: Record<string, string>;
+  directSourceFiles?: Record<string, string>;
   aliases?: Record<string, string>;
   explainerFiles?: Record<string, string>;
 }
@@ -511,7 +522,7 @@ export function parseSourceUri(href: string, defaultRepoId = 'project'): { repoI
   const hashIdx = raw.indexOf('#');
   const pathSpec = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
   const fragment = hashIdx >= 0 ? raw.slice(hashIdx + 1) : '';
-  const symbol = fragment && !/^L\d+/i.test(fragment) ? fragment : undefined;
+  const symbol = fragment ? fragment.replace(/^L(\d+)-(\d+)$/, 'L$1-L$2') : undefined;
   const colonIdx = pathSpec.indexOf(':');
   if (colonIdx > 0 && !pathSpec.slice(0, colonIdx).includes('/')) {
     return { repoId: pathSpec.slice(0, colonIdx), path: pathSpec.slice(colonIdx + 1), symbol };
@@ -544,8 +555,11 @@ export async function fetchSourceData(documentId: string, sourceId: string, symb
 }
 
 export async function fetchDirectSourceData(repoId: string, filePath: string, symbol?: string, signal?: AbortSignal): Promise<SourceResult> {
-  if (isOffline()) {
-    const { catalog } = await loadStaticBootstrap();
+  if (isStaticMode()) {
+    const { catalog, config, directSourceFiles } = await loadStaticBootstrap();
+    repoId ||= config.repositories[0]?.id ?? 'project';
+    const rel = directSourceFiles?.[JSON.stringify([repoId, filePath, symbol ?? ''])];
+    if (rel) return api<SourceResult>(`./${rel}`, signal);
     for (const doc of catalog.documents) {
       const source = doc.sources.find((s) => s.repoId === repoId && s.path === filePath && (!symbol || !s.symbol || s.symbol === symbol));
       if (source) return fetchSourceData(doc.id, source.id, symbol, signal);
@@ -563,6 +577,10 @@ export async function fetchPlansData(signal?: AbortSignal): Promise<PlansPayload
     catch { return { plans: [], latestVerify: null }; }
   }
   return api<PlansPayload>('/api/plans', signal);
+}
+
+export function lensReviewCount(report: ChangeLensReport) {
+  return new Set([...report.affectedDocuments, ...(report.baselineDriftDocs ?? [])].map(doc => doc.id)).size;
 }
 
 export async function fetchLensData(range = 'working', signal?: AbortSignal): Promise<ChangeLensReport> {

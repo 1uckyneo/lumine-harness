@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v3.10.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.0.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -210,6 +210,8 @@ To export from the terminal, choose a new directory. **The export includes reada
 
 For a static site served over HTTP, run `./.lumine/cli wiki export --out dist`. [More reader commands (Chinese)](docs/repowiki/guides/常用指令与阅读器.md)
 
+Before sharing, check `export-files.json` against the exported pages, source excerpts and attachments. Visible Markdown and HTML may be included even when ignored by Git. Source excerpts still respect exclusions and Git ignore rules. Use `--no-sources` to omit them.
+
 ## Versions and upgrades
 
 Since v3.8.0, you can run `./.lumine/cli version` at the project root to see the project version and any global Skill version detected locally. Add `--json` for scripts. The command reads local files only and does not check for new releases online. On older projects without this command, check `distributionVersion` in `.lumine/root.json`.
@@ -229,6 +231,12 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 ```
 
 **After updating the global Skill, upgrade each project separately.** Ask the agent to check the version and propose an upgrade. Upgrades preserve the existing RepoWiki and recovery records. If manual edits conflict with an update, keep the originals, review the differences and planned backups, and agree on a resolution before applying it. Check the version again afterwards.
+
+**Upgrading to v4.0.0.** A generic placeholder match now produces a warning. A CI job that relied on that match alone for a nonzero exit may start passing. The upgrade leaves your CI configuration unchanged.
+
+- If you run `check taste <path>` directly, run your required lint or tests in a separate CI step. This command does not run `verify.commands`. Unreadable targets still fail.
+- If you run `verify`, put required checks in `verify.commands`. Failures still fail verification. With `--skip-commands`, configured commands are marked `skipped` and the result cannot serve as full verification.
+- For delivery, the agent checks affected UI, fixes confirmed issues and reviews the resulting code. Both reviews prefer independent read-only reviewers when available. You make one final acceptance decision.
 
 - If you’re upgrading from before v3.9.0, ask the agent to check the directory entries under `docs/`. The reader recognizes only `README.md` and ignores `index.md`, including its tasks and acceptance records. Preserve originals and site homepages, merge unique content into the corresponding `README.md`, repair links, and add missing plan overviews.
 - If the reader is running after an upgrade, run `./.lumine/cli wiki reader restart` and refresh the page. To use the v3.9.1 plan layout or later changes offline, export a fresh copy to a new directory.

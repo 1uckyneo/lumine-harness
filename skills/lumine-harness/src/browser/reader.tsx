@@ -7,7 +7,7 @@ import type { ChangeLensReport, CoverageMap, Diagram, EditorialNavigation, Knowl
 import { coverageSummary, shouldResetProject, splitReference } from '../harness/wiki/reader-model.ts';
 import {
   api, copyText, decode, documentHref, documentMetaParts, download, evidenceHref, fetchDocumentData, fetchLensData, fetchPlansData, fetchRelatedData, homeHref, isOffline, isStaticMode, readerHref, readerUrl, loadStaticBootstrap, parseEvidence, pillarLabel, withoutEvidence, sourceTitle, formatDate, safeRead, safeWrite, translate, type BlueprintPayload, type Catalog,
-  plansRoute, type PlanGroup, type PlansPayload, type CatalogDocument, type ReaderBlueprint, type ReaderConfig, type RelatedResult, type EvidencePanel,
+  lensReviewCount, plansRoute, type PlanGroup, type PlansPayload, type CatalogDocument, type ReaderBlueprint, type ReaderConfig, type RelatedResult, type EvidencePanel,
 } from './reader-common.ts';
 import { MarkdownBody } from './reader-markdown.tsx';
 import { CodeReadingContext, type CodeReading } from './reader-code.tsx';
@@ -29,6 +29,7 @@ type Bootstrap = PlansPayload & {
   config: ReaderConfig; catalog: CatalogDocument[]; map: CoverageMap; navigation: EditorialNavigation;
   issues: NonNullable<Catalog['issues']>; blueprint?: ReaderBlueprint; auditSummary?: WikiAuditSummary;
   lensSummary?: ChangeLensReport['summary'];
+  lensReviewCount?: number;
 };
 type DocumentResponse = KnowledgeDocument & { canonicalReference?: string };
 
@@ -430,7 +431,7 @@ function ReaderApp() {
     target?.focus({ preventScroll: true });
   }, [locale, notify]);
   const rememberReadingOrigin = useCallback(() => {
-    const trigger = document.activeElement instanceof HTMLElement && document.activeElement.closest('.document') ? document.activeElement : null;
+    const trigger = document.activeElement instanceof HTMLElement && document.activeElement.closest('.document, .plan-prose') ? document.activeElement : null;
     readingOrigin.current = { url: withoutEvidence(location.href), scroll: window.scrollY, trigger, offset: trigger?.getBoundingClientRect().top ?? 0 };
   }, []);
   const openEvidence = useCallback((next: EvidencePanel, replace = false) => {
@@ -441,7 +442,7 @@ function ReaderApp() {
     setPanel(next);
   }, [rememberReadingOrigin]);
   const onSource = useCallback((documentId: string, sourceId: string, symbol?: string, focusStartLine?: number, focusEndLine?: number, replace = false) => openEvidence({ kind: 'source', documentId, sourceId, symbol, focusStartLine, focusEndLine }, replace), [openEvidence]);
-  const onDirectSource = useCallback((repoId: string, path: string, symbol?: string) => openEvidence({ kind: 'direct-source', repoId, path, symbol }), [openEvidence]);
+  const onDirectSource = useCallback((repoId: string, path: string, symbol?: string) => openEvidence({ kind: 'direct-source', repoId: repoId || dataRef.current?.config.repositories[0]?.id || 'project', path, symbol }), [openEvidence]);
   const onReference = useCallback((from: string, target: string) => openEvidence({ kind: 'reference', from, target }), [openEvidence]);
   const closeEvidence = useCallback(() => {
     if (parseEvidence(location.href)) {
@@ -512,6 +513,7 @@ function ReaderApp() {
         groups: plansData.groups,
         latestVerify: plansData.latestVerify ?? null,
         lensSummary: preserved?.lensSummary,
+        lensReviewCount: preserved?.lensReviewCount,
       };
       const rev = ++bootstrapRevision.current;
       dataRef.current = next; setData(next);
@@ -528,7 +530,7 @@ function ReaderApp() {
       }
       void fetchLensData('working').then((lensRes) => {
         if (lensRes && bootstrapRevision.current === rev && dataRef.current) {
-          const updated: Bootstrap = { ...dataRef.current, lensSummary: lensRes.summary };
+          const updated: Bootstrap = { ...dataRef.current, lensSummary: lensRes.summary, lensReviewCount: lensReviewCount(lensRes) };
           dataRef.current = updated;
           setData(updated);
         }
@@ -652,7 +654,7 @@ function ReaderApp() {
   const activeDoc = docState.value;
   const displayedDoc = route.kind === 'doc' && activeDoc?.id === route.id ? activeDoc : null;
   const activePlanCount = data.plans.filter((p) => !p.archived).length;
-  const lensPendingCount = Math.max(data.lensSummary?.needsSyncDocs ?? 0, data.lensSummary?.baselineDriftDocs ?? 0);
+  const lensPendingCount = data.lensReviewCount ?? Math.max(data.lensSummary?.needsSyncDocs ?? 0, data.lensSummary?.baselineDriftDocs ?? 0);
   const inWikiArea = route.kind !== 'plans' && route.kind !== 'lens';
   const showWikiRail = inWikiArea;
   return <CodeReadingContext.Provider value={readCode}>

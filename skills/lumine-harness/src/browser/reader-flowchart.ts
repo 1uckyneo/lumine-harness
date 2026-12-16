@@ -76,19 +76,29 @@ function separateGroups(root: SVGGElement) {
 export function alignFlowchart(svg: SVGSVGElement, code: string) {
   const direction = /^\s*(?:graph|flowchart)\s+(TB|TD|LR|BT|RL)\b/im.exec(code)?.[1].toUpperCase();
   if (!direction) return;
-  const custom = /\blinkStyle\b.*\binterpolate\b|\bcurve\s*:/i.test(code);
+  // Only explicit interpolation directives protect edges. A label such as "learning curve:" is prose.
+  const custom = new Set<number>();
+  const customIds = new Set<string>();
+  const statements = code.replace(/^\s*%%.*$/gm, '');
+  for (const [, group] of statements.matchAll(/(?:^|;)\s*linkStyle\s+(default|\d+(?:\s*,\s*\d+)*)\s+interpolate\b/gim)) {
+    if (group.toLowerCase() === 'default') custom.add(-1);
+    else group.split(',').forEach(index => custom.add(Number(index)));
+  }
+  for (const [, id] of statements.matchAll(/([\w-]+)@\{[^}]*\bcurve\s*:/gi)) customIds.add(id);
+  const protectedEdges = new Set([...svg.querySelectorAll<SVGPathElement>('path.flowchart-link')]
+    .filter((edge, index) => custom.has(index) || customIds.has(edge.dataset.id ?? edge.id)));
   const reverse = direction === 'BT' || direction === 'RL' || /^\s*direction\s+(?:BT|RL)\b/im.test(code);
   for (const root of svg.querySelectorAll<SVGGElement>('g.root')) {
     if (!root.getCTM()?.a) continue;
     separateGroups(root);
-    if (custom) continue;
+    if (custom.has(-1)) continue;
     const paths = [...root.querySelectorAll<SVGPathElement>(':scope > .edgePaths > path.flowchart-link')];
     if (!paths.length) continue;
     // Keep labelled paths on their labels and respect non-rectangular obstacles.
     const nodes = root.querySelectorAll(':scope > .nodes > g');
     const rects = root.querySelectorAll<SVGRectElement>(':scope > .nodes > g.node > rect.label-container');
     const boxes = [...rects].map(r => bounds(r, root));
-    const edges = paths.map(path => ({ path, points: waypoints(path) }));
+    const edges = paths.filter(path => !protectedEdges.has(path)).map(path => ({ path, points: waypoints(path) }));
     for (const { path, points } of edges) {
       correctEnds(path, boxes, points[0], points.at(-1));
     }

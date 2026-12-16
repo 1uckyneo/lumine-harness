@@ -1,5 +1,7 @@
 import { parseDocument } from 'yaml';
 
+export const canvasHeight = { min: 180, max: 1200 } as const;
+
 /** The sole, inert article-extension grammar. Ordinary Markdown is never interpreted as a directive. */
 export interface ViewCode { language: string; code: string; caption?: string; source?: string; }
 interface ViewBase { version: 1; id: string; title?: string; }
@@ -129,7 +131,7 @@ export function parseViewBlock(yaml: string): ViewBlock {
       keys(row, [...common, 'asset', 'text', 'input', 'height'], 'explainer');
       const result: Extract<ViewBlock, { type: 'explainer' }> = { ...base, type: 'explainer', asset: assetRef(row.asset, 'asset'), text: text(row.text, 'text') };
       if (row.height !== undefined) {
-        if (!Number.isInteger(row.height) || Number(row.height) < 180 || Number(row.height) > 1200) throw new Error('height: expected 180–1200');
+        if (!Number.isInteger(row.height) || Number(row.height) < canvasHeight.min || Number(row.height) > canvasHeight.max) throw new Error('height: expected 180–1200');
         result.height = Number(row.height);
       }
       if (row.input !== undefined) {
@@ -338,7 +340,7 @@ export function parseHtmlFenceAttrs(info: string, fallbackIndex: number): { id: 
   const blockId = attrs.id && /^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(attrs.id) ? attrs.id : `html-${fallbackIndex}`;
   const title = attrs.title?.trim() || `Interactive HTML ${fallbackIndex}`;
   const rawHeight = attrs.height ? Number(attrs.height) : undefined;
-  const height = rawHeight !== undefined && Number.isInteger(rawHeight) && rawHeight >= 180 && rawHeight <= 1200 ? rawHeight : undefined;
+  const height = rawHeight !== undefined && Number.isInteger(rawHeight) && rawHeight >= canvasHeight.min && rawHeight <= canvasHeight.max ? rawHeight : undefined;
   const src = attrs.src?.trim() || undefined;
   return { id: blockId, title, ...(height ? { height } : {}), ...(src ? { src } : {}) };
 }

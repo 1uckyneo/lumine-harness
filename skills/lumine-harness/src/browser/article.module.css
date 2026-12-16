@@ -58,7 +58,7 @@
 .htmlCaption p { margin: 0 0 8px; }
 .htmlStatus { padding: 14px 18px; margin: 0; font-size: 14px; color: var(--muted,#68625b); }
 .htmlFrameStage { display: flex; justify-content: center; padding: 12px; background: #f2ede3; overflow-x: auto; }
-.htmlFrameStage iframe { max-width: 100%; border: 1px solid #ded7c8; border-radius: 8px; background: #fff; display: block; transition: width 0.2s ease; }
+.htmlFrameStage iframe { max-width: 100%; border: 0; box-shadow: 0 0 0 1px #ded7c8; border-radius: 8px; background: #fff; display: block; transition: width 0.2s ease; }
 .tabs { margin: 28px 0; border: 1px solid var(--line,#e5e0d7); border-radius: 10px; background: #fdfbf7; overflow: hidden; }
 .tabs > h3 { margin: 0; padding: 12px 18px; background: #f4efe4; border-bottom: 1px solid var(--line,#e5e0d7); font: 600 15px/1.5 'Noto Sans SC Variable',sans-serif; }
 .tabList { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; background: #f7f3ea; border-bottom: 1px solid var(--line,#e5e0d7); }

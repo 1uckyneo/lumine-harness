@@ -1,23 +1,14 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { gitPrefix, workingChanges, parseGitChanges, runGit } from '../core/git-changes.ts';
+import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { inspectKnowledge } from './engine.ts';
 import { inferDocumentPillars, moduleKeyFor } from './blueprint.ts';
-import { isExcluded, repositoryRoot, slash, wikiConfig } from './files.ts';
+import { isExcluded, locateSourceSymbol, repositoryRoot, wikiConfig } from './files.ts';
 import { evaluateDocFreshness, readWikiLock } from './lockfile.ts';
 import type { ChangeLensDocEntry, ChangeLensDriftDoc, ChangeLensReport, ChangeLensSymbolEntry, ChangeLensUncoveredModule, WikiConfig } from './types.ts';
 
 const CODE_EXT = /\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|go|py|rs|java|kt|kts|cs)$/i;
 const TECH_CONFIG_FILE = /(?:^|\/)(?:package\.json|pnpm-workspace\.yaml|go\.mod|pyproject\.toml|Cargo\.toml|Dockerfile|docker-compose[^/]*\.ya?ml|Makefile|tsconfig\.json|\.env\.example|\.lumine\/project\.json)$/i;
-const IGNORED_PREFIX = /^(?:\.lumine\/local\/|\.lumine-migrations\/|\.playwright-cli\/|\.pnpm-store\/|output\/|node_modules\/|plugins\/lumine-harness\/skills\/|skills\/lumine-harness\/assets\/(?:harness|wiki-reader)\/)/;
-
-function runGit(cwd: string, args: string[]): string | null {
-  try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 });
-  } catch {
-    return null;
-  }
-}
 
 /** Extracts top-level / exported declaration names from common languages for fast symbol-level diffing. */
 export function extractFileSymbols(content: string, filePath: string): Set<string> {
@@ -69,40 +60,26 @@ function collectRepoChanges(
   hasPulledRange: boolean;
   pulledRangeLabel?: string;
   fallbackNote?: string;
-  files: Array<{ repoId: string; path: string; status: 'added' | 'modified' | 'deleted' }>;
+  files: ChangeLensReport['changedFiles'] | null;
 } {
-  const isGit = runGit(repoRoot, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
-  if (!isGit) return { mode: 'working', rangeLabel: 'non-git', baseRef: 'HEAD', endRef: 'HEAD', hasPulledRange: false, files: [] };
+  const prefix = gitPrefix(repoRoot);
+  if (prefix === null) return { mode: 'working', rangeLabel: 'non-git', baseRef: 'HEAD', endRef: 'HEAD', hasPulledRange: false, files: null };
 
   const pulled = detectPulledRange(repoRoot);
-  const filterPath = (rel: string): boolean => !IGNORED_PREFIX.test(rel) && !isExcluded(rel);
-
+  const visible = (file: { path: string }) => !isExcluded(file.path);
   if (!range || range === 'working') {
-    const porcelain = runGit(repoRoot, ['status', '--porcelain=v1', '-uall']);
-    if (porcelain !== null) {
-      const workingFiles: Array<{ repoId: string; path: string; status: 'added' | 'modified' | 'deleted' }> = [];
-      for (const rawLine of porcelain.split(/\r?\n/)) {
-        if (rawLine.length < 4) continue;
-        const code = rawLine.slice(0, 2);
-        let rel = rawLine.slice(3).trim();
-        if (rel.includes(' -> ')) rel = rel.split(' -> ').pop()!.trim();
-        if (rel.startsWith('"') && rel.endsWith('"')) rel = rel.slice(1, -1);
-        rel = slash(rel);
-        if (!rel || !filterPath(rel)) continue;
-        const status: 'added' | 'modified' | 'deleted' = code.includes('D') ? 'deleted' : (code === '??' || code.includes('A')) ? 'added' : 'modified';
-        workingFiles.push({ repoId, path: rel, status });
-      }
-      if (workingFiles.length > 0 || range === 'working') {
-        return {
-          mode: 'working',
-          rangeLabel: 'working tree vs HEAD',
-          baseRef: 'HEAD',
-          endRef: 'WORKING',
-          hasPulledRange: pulled.available,
-          pulledRangeLabel: pulled.label,
-          files: workingFiles
-        };
-      }
+    const files = workingChanges(repoRoot, repoId, prefix)?.filter(visible);
+    if (!files || files.length || range === 'working') {
+      return {
+        mode: 'working',
+        rangeLabel: 'working tree vs HEAD',
+        baseRef: 'HEAD',
+        endRef: 'WORKING',
+        hasPulledRange: pulled.available,
+        pulledRangeLabel: pulled.label,
+        ...(!files ? { fallbackNote: 'git-status-unavailable' } : {}),
+        files: files ?? null
+      };
     }
   }
 
@@ -119,7 +96,7 @@ function collectRepoChanges(
         endRef: 'HEAD',
         hasPulledRange: false,
         fallbackNote: 'no-orig-head',
-        files: []
+        files: null
       };
     }
   }
@@ -127,7 +104,7 @@ function collectRepoChanges(
   let baseRef = effectiveRange.includes('..') ? effectiveRange.split('..')[0] : 'HEAD~1';
   let endRef = effectiveRange.includes('..') ? (effectiveRange.split('..')[1] || 'HEAD') : 'HEAD';
   let rangeLabel = effectiveRange;
-  let diffOut = runGit(repoRoot, ['diff', '--name-status', effectiveRange]);
+  let diffOut = runGit(repoRoot, ['diff', '--relative', '--name-status', '-z', '--end-of-options', effectiveRange, '--']);
 
   if (diffOut === null) {
     // Shallow clone or short history fallback: compare oldest reachable commit to HEAD instead of failing
@@ -137,29 +114,20 @@ function collectRepoChanges(
       .filter(Boolean);
     if (revList.length >= 2) {
       const oldest = revList[revList.length - 1];
-      diffOut = runGit(repoRoot, ['diff', '--name-status', `${oldest}..HEAD`]);
+      diffOut = runGit(repoRoot, ['diff', '--relative', '--name-status', '-z', `${oldest}..HEAD`, '--']);
       baseRef = oldest;
       endRef = 'HEAD';
       rangeLabel = `${oldest.slice(0, 7)}..HEAD`;
       fallbackNote = `shallow:${revList.length}`;
     } else {
-      diffOut = runGit(repoRoot, ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', 'HEAD']);
+      diffOut = runGit(repoRoot, ['diff-tree', '--no-commit-id', '--relative', '--name-status', '-z', '-r', '--root', 'HEAD']);
       baseRef = '';
       endRef = 'HEAD';
       rangeLabel = 'HEAD (initial)';
       fallbackNote = 'single-commit';
     }
   }
-  const files: Array<{ repoId: string; path: string; status: 'added' | 'modified' | 'deleted' }> = [];
-  for (const rawLine of (diffOut ?? '').split(/\r?\n/)) {
-    if (!rawLine.trim()) continue;
-    const parts = rawLine.split('\t');
-    const code = parts[0];
-    const rel = slash((parts[2] ?? parts[1] ?? '').trim());
-    if (!rel || !filterPath(rel)) continue;
-    const status: 'added' | 'modified' | 'deleted' = code.startsWith('D') ? 'deleted' : code.startsWith('A') ? 'added' : 'modified';
-    files.push({ repoId, path: rel, status });
-  }
+  const files = diffOut === null ? null : parseGitChanges(diffOut, repoId, 'diff').filter(visible);
   return {
     mode: 'commits',
     rangeLabel,
@@ -167,7 +135,7 @@ function collectRepoChanges(
     endRef,
     hasPulledRange: pulled.available,
     pulledRangeLabel: pulled.label,
-    fallbackNote,
+    fallbackNote: files ? fallbackNote : 'git-diff-unavailable',
     files
   };
 }
@@ -177,7 +145,8 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
   const { documents } = inspectKnowledge(root, ['wiki']);
   const lock = readWikiLock(root);
 
-  const allChanged: Array<{ repoId: string; path: string; status: 'added' | 'modified' | 'deleted' }> = [];
+  const allChanged: ChangeLensReport['changedFiles'] = [];
+  const unavailableRepositories: string[] = [];
   const repoMeta = new Map<string, {
     repoRoot: string;
     baseRef: string;
@@ -191,7 +160,10 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
 
   for (const repo of config.repositories) {
     let repoRoot: string;
-    try { repoRoot = repositoryRoot(root, config, repo.id); } catch { continue; }
+    try { repoRoot = repositoryRoot(root, config, repo.id); } catch {
+      unavailableRepositories.push(repo.id);
+      continue;
+    }
     const collected = collectRepoChanges(repoRoot, repo.id, options.range);
     repoMeta.set(repo.id, {
       repoRoot,
@@ -203,18 +175,20 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
       pulledRangeLabel: collected.pulledRangeLabel,
       fallbackNote: collected.fallbackNote,
     });
-    allChanged.push(...collected.files);
+    if (collected.files) allChanged.push(...collected.files);
+    else unavailableRepositories.push(repo.id);
   }
 
   const allRepoMeta = [...repoMeta.values()];
-  const primaryMeta = allRepoMeta[0];
+  const primaryMeta = [...repoMeta].find(([id]) => !unavailableRepositories.includes(id))?.[1] ?? allRepoMeta[0];
   const mode = primaryMeta?.mode ?? 'working';
-  const rangeLabel = primaryMeta?.rangeLabel ?? (options.range || 'HEAD~1..HEAD');
+  const rangeLabel = primaryMeta?.rangeLabel ?? 'non-git';
   const hasPulledRange = allRepoMeta.some((m) => m.hasPulledRange);
   const pulledRangeLabel = allRepoMeta.find((m) => m.pulledRangeLabel)?.pulledRangeLabel;
-  const fallbackNote = allRepoMeta.find((m) => m.fallbackNote)?.fallbackNote;
-  const changedSet = new Set(allChanged.map((f) => `${f.repoId}:${f.path}`));
-  const changedWikiPaths = new Set(allChanged.filter((f) => f.path.startsWith(`${config.root}/`) && f.path.endsWith('.md')).map((f) => f.path));
+  const fallbackNote = primaryMeta?.fallbackNote;
+  const projectPath = (file: { repoId: string; path: string }) =>
+    path.posix.join(config.repositories.find((repo) => repo.id === file.repoId)?.path ?? '.', file.path);
+  const changedWikiPaths = new Set(allChanged.map(projectPath).filter((p) => p.startsWith(`${config.root}/`) && p.endsWith('.md')));
 
   // Build symbol anchors map from all Wiki documents
   const symbolAnchors = new Map<string, Array<{ documentId: string; documentTitle: string; sourceId: string }>>();
@@ -236,21 +210,27 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
   for (const file of codeFiles) {
     const meta = repoMeta.get(file.repoId);
     if (!meta) continue;
-    let afterText = '';
+    // Missing or oversized sources can only support a file-level finding.
+    let afterText: string | null = '';
     if (file.status !== 'deleted') {
       if (meta.mode === 'commits') {
-        afterText = normalizeText(runGit(meta.repoRoot, ['show', `${meta.endRef}:${file.path}`]) ?? '');
+        afterText = runGit(meta.repoRoot, ['show', '--end-of-options', `${meta.endRef}:./${file.path}`]);
       } else {
         const abs = path.resolve(meta.repoRoot, file.path);
-        if (existsSync(abs) && statSync(abs).isFile() && statSync(abs).size <= 1_000_000) {
-          afterText = normalizeText(readFileSync(abs, 'utf8'));
-        }
+        try {
+          const stat = lstatSync(abs);
+          if (!stat.isFile() || stat.size > 1_000_000) continue;
+          afterText = readFileSync(abs, 'utf8');
+        } catch { continue; }
       }
     }
-    const beforeText = file.status !== 'added' && meta.baseRef
-      ? normalizeText(runGit(meta.repoRoot, ['show', `${meta.baseRef}:${file.path}`]) ?? '')
+    let beforeText = file.status !== 'added' && meta.baseRef
+      ? runGit(meta.repoRoot, ['show', '--end-of-options', `${meta.baseRef}:./${file.path}`])
       : '';
 
+    if (beforeText === null || afterText === null || beforeText.length > 1_000_000 || afterText.length > 1_000_000) continue;
+    beforeText = normalizeText(beforeText);
+    afterText = normalizeText(afterText);
     const beforeSyms = beforeText ? extractFileSymbols(beforeText, file.path) : new Set<string>();
     const afterSyms = afterText ? extractFileSymbols(afterText, file.path) : new Set<string>();
 
@@ -274,7 +254,9 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
       if (!beforeSyms.has(sym)) continue;
       const anchoredKey = `${file.repoId}:${file.path}#${sym}`;
       if (!symbolAnchors.has(anchoredKey)) continue;
-      if (beforeText !== afterText) recordSym(sym, 'modified');
+      const before = locateSourceSymbol(beforeText, file.path, sym);
+      const after = locateSourceSymbol(afterText, file.path, sym);
+      if (before && after && before.symbolHash !== after.symbolHash) recordSym(sym, 'modified');
     }
   }
 
@@ -292,7 +274,7 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
     const matchedFiles: string[] = [];
     const modifiedSymbols: string[] = [];
     for (const file of allChanged) {
-      if (file.path.startsWith(`${config.root}/`)) continue;
+      if (projectPath(file).startsWith(`${config.root}/`)) continue;
       const hitSource = doc.sources.some((s) => within(s.repoId, s.path, file.repoId, file.path));
       const hitWatch = doc.watchScopes.some((w) => within(w.repoId, w.path, file.repoId, file.path));
       if (hitSource || hitWatch) {
@@ -305,19 +287,20 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
       }
     }
     if (!matchedFiles.length) continue;
-    const docUpdated = changedWikiPaths.has(doc.path) || changedSet.has(`project:${doc.path}`);
-    const syncStatus: 'synced' | 'needs-sync' = docUpdated || doc.freshness === 'current' ? 'synced' : 'needs-sync';
+    // A matching fingerprint or an edited page cannot prove semantic accuracy.
     affectedDocuments.push({
       id: doc.id,
       title: doc.title,
       path: doc.path,
       pillars: doc.pillars?.length ? doc.pillars : inferDocumentPillars(doc).strong,
-      syncStatus,
+      syncStatus: 'needs-review',
+      documentChanged: changedWikiPaths.has(doc.path),
+      freshness: doc.freshness,
       matchedFiles: [...new Set(matchedFiles)],
       modifiedSymbols
     });
   }
-  affectedDocuments.sort((a, b) => Number(a.syncStatus === 'synced') - Number(b.syncStatus === 'synced') || b.matchedFiles.length - a.matchedFiles.length);
+  affectedDocuments.sort((a, b) => b.matchedFiles.length - a.matchedFiles.length);
 
   // Global lockfile drift detection (catches hand-written pushes across any number of commits even when working tree is clean)
   const fileCache = new Map<string, { text: string; fileHash: string } | null>();
@@ -340,7 +323,7 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
     .map(({ repoId, path: filePath, status }) => ({ repoId, path: filePath, status }));
 
   const unmappedEntries = allChanged
-    .filter((f) => f.status !== 'deleted' && CODE_EXT.test(f.path) && !f.path.startsWith(`${config.root}/`) && !coveredChangedFiles.has(`${f.repoId}:${f.path}`))
+    .filter((f) => f.status !== 'deleted' && CODE_EXT.test(f.path) && !projectPath(f).startsWith(`${config.root}/`) && !coveredChangedFiles.has(`${f.repoId}:${f.path}`))
     .filter((f) => !/(?:^|\/)(?:tests?|__tests__|fixtures)\//i.test(f.path));
   const unmappedFiles = unmappedEntries.map(({ repoId, path: filePath }) => ({ repoId, path: filePath }));
 
@@ -363,7 +346,6 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
     .sort((a, b) => b.addedCount - a.addedCount || b.fileCount - a.fileCount || a.module.localeCompare(b.module))
     .slice(0, 20);
 
-  const needsSyncDocs = affectedDocuments.filter((d) => d.syncStatus === 'needs-sync').length;
   return {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
@@ -372,6 +354,7 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
     hasPulledRange,
     ...(pulledRangeLabel ? { pulledRangeLabel } : {}),
     ...(fallbackNote ? { fallbackNote } : {}),
+    unavailableRepositories,
     changedFiles: allChanged,
     affectedDocuments,
     baselineDriftDocs,
@@ -382,7 +365,7 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
     summary: {
       changedFiles: allChanged.length,
       affectedDocs: affectedDocuments.length,
-      needsSyncDocs,
+      needsSyncDocs: affectedDocuments.length,
       baselineDriftDocs: baselineDriftDocs.length,
       changedSymbols: changedSymbols.length,
       unmappedFiles: unmappedFiles.length,

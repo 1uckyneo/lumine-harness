@@ -1,7 +1,7 @@
 # Adoption and upgrades
 
 <!-- LH-ADOPT-01 -->
-Inspect the user-selected target, repository boundaries, existing rules, and uncommitted changes. Use the business root for a single repository and a common directory covering registered repositories for a multi-repository project; that directory need not have Git. Read [Target topology](target-topology.md) when classification is needed. Inventory existing rules, architecture files, standards, examples, private material, verification commands, and local dev services, then plan destinations with [Adoption delivery and acceptance](../../assets/skills/lumine-knowledge/references/delivery.md).
+Inspect the user-selected target, repository boundaries, existing rules, and uncommitted changes. Use the business root for a single repository and a common directory covering registered repositories for a multi-repository project; that directory need not have Git. Read [Target topology](target-topology.md) when classification is needed. Inventory existing rules, architecture files, standards, examples, private material, verification commands, and local dev services, then plan destinations with [Adoption delivery and acceptance](../../assets/locales/en/skills/lumine-knowledge/references/delivery.md).
 
 Distinguish team rules from machine-local overrides. Without explicit permission to share them, keep personal branches, private Skill contents, private paths, and individual workflows out of shared `AGENTS.md`, RepoWiki pages, and rule sources.
 
@@ -21,10 +21,13 @@ After updating the global Skill, upgrade each existing project separately. Gener
 [Open Artifacts](https://open-artifacts.ai/) is optional. Share designs under `docs/plans/<plan-name>/design/open-artifacts/<name>/`. Respect an existing `--open-artifact-dir` on upgrade. If asked about compatibility, check the official documentation for the current host. Do not install external tools without permission.
 
 <!-- LH-ADOPT-03 -->
-The proposal lists exact writes, preserved files, conflicts, backups, language, source version, and host limitations. Based on `inspect` findings, also offer three opt-in enhancements for explicit user approval:
-1. **Suggested `verify.commands`**: populate `.lumine/project.json` from detected `candidateVerifyCommands` (e.g., `pnpm typecheck`, `pnpm test`, `go test ./...`).
-2. **Optional project `dev-servers` Skill**: when `candidateDevServices` are detected (web/api/worker/monorepo dev servers), follow [dev-servers recipe](dev-servers-recipe.md) to generate `.agents/skills/dev-servers/` (skip for pure libraries or doc repos).
-3. **`.gitignore` hygiene**: suggest adding any `missingGitignorePatterns` (e.g., `.lumine/local/`, `.lumine-migrations/`, `**/.artifact.json`, `**/_agent/`).
+List the files to write, preserve and back up, conflict handling, language, source version and host limitations. The Agent checks Git boundaries, workspace declarations, source entry points and project documentation to determine repository ownership and topology. Preserve explicit settings on upgrade and report any differences from `inspect`. A `go.mod` file alone cannot establish a test command, a running service, an application role or knowledge coverage.
+
+`inspect` lists manifest paths, script names and infrastructure files. It suggests commands only for declared `package.json` scripts with an identifiable package manager. Even when the candidate lists are empty, read CI configurations, project scripts and setup instructions. Apply changes within the approved proposal.
+
+1. **Project verification**. Compare root-level `candidateVerifyCommands` with CI commands and prerequisites. Confirm that the selected commands exercise the intended modules when invoked from the project root. Specify any subdirectory explicitly and record the chosen commands in `verify.commands` in `.lumine/project.json`.
+2. **Development services**. Check the working directory, startup command and dependencies for each entry in `candidateDevServices`. Reuse existing scripts first. If long-running services are needed, propose a project-specific `.agents/skills/dev-servers/` using the [dev-servers recipe](dev-servers-recipe.md). Skip this for libraries and projects without services.
+3. **Ignore rules**. Compare `missingGitignorePatterns` with `.gitignore`. Preserve existing rules and include protections for `.lumine/local/` and `.lumine-migrations/` in the same edit. For Open Artifacts, add `**/.artifact.json` and `**/_agent/` where appropriate.
 
 Follow the [migration policy](migration-policy.md) to protect existing edits and recovery logs. Keep root `AGENTS.md` concise (target ≤ 120 lines, soft cap ≤ 150 for complex multi-repository projects). Move detailed standards to the project Wiki. Do not generate root `ARCHITECTURE.md` or `docs/FRONTEND.md` by default.
 
@@ -34,10 +37,12 @@ Adoption and upgrades supply missing documentation and plan indexes at `docs/REA
 - Use **Project Plans** as the default title for `docs/plans/README.md`. After the first successful archive, create `docs/plans/archive/README.md` with the title **Archived Plans**. Link to **Archived Plans** outside the active Plan Index section. On upgrade, restore missing archive links and preserve custom headings, descriptions and reading order.
 - If the project uses `docs/references/`, the Agent maintains its `README.md` to describe the available material and access boundaries. Link it from the project documentation index. Avoid empty folders or placeholder pages.
 
+For each project Skill marked `preserve`, compare the preserved text with the new version. Keep local constraints and reconcile missing instructions within the approved scope, especially the review steps in `lumine-run`. Verify the installed text as well as the version.
+
 <!-- LH-ADOPT-04 -->
 Install the selected language's four daily Skills, writing guides, templates and runtime according to the [project contract](harness-contract.md). Keep root rules host-neutral. Check the [stage handoffs](../../assets/locales/en/skills/lumine-plan/references/stage-handoff.md) against existing requirements. Preserve valid constraints and past evidence.
 
-After setup, use `lumine-knowledge` and `./.lumine/cli wiki blueprint --json` to document the project's actual modules and decisions. Follow the [delivery instructions](../../assets/locales/en/skills/lumine-knowledge/references/delivery.md) to include the complete [Lumine Collaboration Guide](collaboration-guide.md) in the project Wiki. The agent performs this step. The installer preserves existing articles. During upgrades, review only affected content, keep stable links and identifiers, and move project-specific additions to the relevant pages before replacing any text. Keep and report unresolved edits.
+After setup, use `lumine-knowledge` and `./.lumine/cli wiki blueprint --json` to identify candidate topics. Check source, configuration and existing pages for actual coverage before documenting modules and decisions. Follow the [delivery instructions](../../assets/locales/en/skills/lumine-knowledge/references/delivery.md) to include the complete [Lumine Collaboration Guide](collaboration-guide.md) in the project Wiki. The agent performs this step. The installer preserves existing articles. During upgrades, review only affected content, keep stable links and identifiers, and move project-specific additions to the relevant pages before replacing any text. Keep and report unresolved edits.
 
 <!-- LH-ADOPT-05 -->
 Verify installation, root resolution, RepoWiki health, and host status using [Checks and evidence](runtime-checks.md) (`./.lumine/cli verify`, `./.lumine/cli wiki audit`, `./.lumine/cli adapter check current`). Run cold-start checks from root `AGENTS.md` to confirm representative tasks route cleanly to standards, the 4 daily Skills (and optional `dev-servers`), and verify **Lumine Reader** (`./.lumine/cli wiki reader start`). Report installation, automated checks, runtime verification, knowledge coverage, gaps, and next steps separately; migration `complete` does not establish content or human acceptance. Read [Coordination](worker-coordination.md) when parallel work helps.

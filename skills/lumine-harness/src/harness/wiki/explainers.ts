@@ -1,7 +1,8 @@
 import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { containedPath, hash, wikiConfig } from './files.ts';
+import { containedPath, readerDocumentPath, hash, wikiConfig } from './files.ts';
 import type { KnowledgeDocument } from './types.ts';
+import { canvasHeight } from './view-blocks.ts';
 
 export interface ExplainerAsset { id: string; documentId: string; path: string; title: string; text: string }
 
@@ -10,7 +11,22 @@ const LUMINE_CANVAS_UI_CSS = `:root{--bg:#faf7f2;--surface:#ffffff;--surface-mut
 /** Wraps an HTML fragment in a clean self-contained warm-themed document with offline UI tokens and auto-resize messaging. */
 export function wrapHtmlFragment(html: string, title: string, assetId: string): string {
   const trimmed = html.trim();
-  const resizeScript = `<script>(function(){var send=function(){try{var h=Math.max(180,Math.min(1200,Math.ceil(document.documentElement.scrollHeight)));parent.postMessage({type:'lumine:resize',asset:${JSON.stringify(assetId)},height:h},'*');}catch(e){}};parent.postMessage({type:'lumine:ready',asset:${JSON.stringify(assetId)}},'*');window.addEventListener('load',send);if(typeof ResizeObserver!=='undefined'){new ResizeObserver(send).observe(document.documentElement);}setTimeout(send,80);})();</script>`;
+  // The root scrollHeight bottoms out at the previous viewport height. Measure the body to allow shrinkage.
+  const resizeScript = `<script>(function(){
+    var asset=${JSON.stringify(assetId).replaceAll('<', '\\u003c')}, previous;
+    function send(){
+      var body=document.body, box=body.getBoundingClientRect();
+      var bottom=box.top+window.scrollY+Math.max(body.scrollHeight,box.height)+(parseFloat(getComputedStyle(body).marginBottom)||0);
+      var height=Math.max(${canvasHeight.min},Math.min(${canvasHeight.max},Math.ceil(bottom)));
+      if(height===previous)return;
+      previous=height;
+      parent.postMessage({type:'lumine:resize',asset:asset,height:height},'*');
+    }
+    parent.postMessage({type:'lumine:ready',asset:asset},'*');
+    window.addEventListener('load',send);
+    if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);
+    send();
+  })();</script>`;
   if (/<!doctype|<html\b/i.test(trimmed)) {
     if (trimmed.includes('lumine:resize')) return trimmed;
     return /<\/body>/i.test(trimmed) ? trimmed.replace(/<\/body>/i, `${resizeScript}</body>`) : `${trimmed}\n${resizeScript}`;
@@ -31,7 +47,7 @@ export function readExplainer(root: string, documentId: string, id: string, doc?
         const docDir = path.posix.dirname(doc.path);
         const rel = path.posix.normalize(path.posix.join(docDir, inline.src));
         const base = containedPath(root, wikiRoot, false);
-        const target = containedPath(base, rel.startsWith(`${wikiRoot}/`) ? rel.slice(wikiRoot.length + 1) : inline.src);
+        const target = readerDocumentPath(base, rel.startsWith(`${wikiRoot}/`) ? rel.slice(wikiRoot.length + 1) : inline.src);
         if (!statSync(target).isFile() || statSync(target).size > 512_000) throw new Error('EXPLAINER_TOO_LARGE');
         rawHtml = readFileSync(target, 'utf8');
       }
@@ -44,7 +60,7 @@ export function readExplainer(root: string, documentId: string, id: string, doc?
   // 2. Direct relative .html file under wiki root (zero registry.json ceremony!)
   if (/\.html$/i.test(id) && !path.isAbsolute(id) && !id.includes('\\') && !id.split('/').includes('..')) {
     const base = containedPath(root, wikiRoot);
-    const target = containedPath(base, id.replace(/^\.\//, ''));
+    const target = readerDocumentPath(base, id.replace(/^\.\//, ''));
     if (!statSync(target).isFile() || statSync(target).size > 512_000) throw new Error('EXPLAINER_TOO_LARGE');
     const html = readFileSync(target, 'utf8');
     if (html.includes('\0')) throw new Error('EXPLAINER_NOT_TEXT');
@@ -66,7 +82,7 @@ export function readExplainer(root: string, documentId: string, id: string, doc?
   }
   const asset = registry.entries.find((item) => item.id === id && item.documentId === documentId);
   if (!asset) throw new Error('EXPLAINER_NOT_REGISTERED');
-  const target = containedPath(base, asset.path);
+  const target = readerDocumentPath(base, asset.path);
   if (!statSync(target).isFile() || statSync(target).size > 512_000) throw new Error('EXPLAINER_TOO_LARGE');
   const html = readFileSync(target, 'utf8');
   if (html.includes('\0')) throw new Error('EXPLAINER_NOT_TEXT');

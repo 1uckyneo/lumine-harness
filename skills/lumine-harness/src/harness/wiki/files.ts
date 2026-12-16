@@ -49,6 +49,14 @@ export function isExcluded(relative: string): boolean {
   const parts = relative.split('/');
   return parts.some((part) => SKIP_COMPONENTS.has(part)) || EXCLUDED.test(relative) || parts.some((part) => /^\.env(?:\.|$)|(?:secret|credential)|\.(?:pem|key|p12|pfx)$/i.test(part));
 }
+// Reader documents are intentionally visible even when ignored by Git.
+// Source snippets and validation attachments have separate, stricter rules.
+export function readerDocumentPath(root: string, relative: string): string {
+  const file = containedPath(root, relative);
+  const real = slash(path.relative(realpathSync(root), realpathSync(file)));
+  if (real !== relativePath(relative) || isExcluded(real)) throw new Error('DOCUMENT_EXCLUDED');
+  return file;
+}
 export function repositoryRoot(root: string, config: WikiConfig, repoId: string): string {
   const repo = config.repositories.find((item) => item.id === repoId);
   if (!repo) throw new Error('REPOSITORY_NOT_REGISTERED');

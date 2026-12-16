@@ -95,6 +95,12 @@ function isExcluded(relative) {
 	const parts = relative.split("/");
 	return parts.some((part) => SKIP_COMPONENTS.has(part)) || EXCLUDED.test(relative) || parts.some((part) => /^\.env(?:\.|$)|(?:secret|credential)|\.(?:pem|key|p12|pfx)$/i.test(part));
 }
+function readerDocumentPath(root, relative) {
+	const file = containedPath(root, relative);
+	const real = slash(path.relative(realpathSync(root), realpathSync(file)));
+	if (real !== relativePath(relative) || isExcluded(real)) throw new Error("DOCUMENT_EXCLUDED");
+	return file;
+}
 function repositoryRoot(root, config, repoId) {
 	const repo = config.repositories.find((item) => item.id === repoId);
 	if (!repo) throw new Error("REPOSITORY_NOT_REGISTERED");
@@ -750,4 +756,4 @@ function resolveWikiReaderDir(root, runtimeUrl) {
 }
 
 //#endregion
-export { atomicWrite, configFingerprint, containedPath, hash, inside, isExcluded, locateSourceSymbol, readJson, readSource, relativePath, repositoryRoot, resolveWikiReaderDir, slash, snapshotSources, sourcePath, walkFiles, warmSourcePaths, wikiConfig, withWikiLock, writeJson };
+export { atomicWrite, configFingerprint, containedPath, hash, inside, isExcluded, locateSourceSymbol, readJson, readSource, readerDocumentPath, relativePath, repositoryRoot, resolveWikiReaderDir, slash, snapshotSources, sourcePath, walkFiles, warmSourcePaths, wikiConfig, withWikiLock, writeJson };

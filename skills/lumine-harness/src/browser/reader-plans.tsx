@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, isValidElement, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import type { Components, ExtraProps } from 'react-markdown';
@@ -19,7 +19,7 @@ import { decode, evidenceHref, formatDate, isOffline, isStaticMode, offlineText,
 import { markdownFrontmatter, safeUrl } from './reader-markdown.tsx';
 import { drawMermaid } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet } from './reader-article.tsx';
-import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode, statusTerm } from './reader-alerts.tsx';
+import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode, statusTerm, StatusRow } from './reader-alerts.tsx';
 
 const PLAN_STATUS_META: Record<PlanPackage['status'], { zh: [string, string]; en: [string, string] }> = {
   draft: {
@@ -43,12 +43,12 @@ const PLAN_STATUS_META: Record<PlanPackage['status'], { zh: [string, string]; en
     en: ['In Progress', 'In Progress (in-progress): implementation is underway and not yet fully verified'],
   },
   verified: {
-    zh: ['已验证', '已验证（verified）：自动化、实机与知识同步已完成，等待人类签收并升格归档'],
-    en: ['Verified', 'Verified (verified): automated, runtime, and knowledge checks passed; awaiting human sign-off and archival'],
+    zh: ['已验证', '已完成自动化、实机与知识核对，等待最终验收。'],
+    en: ['Verified', 'Automated, runtime and knowledge checks completed. Awaiting final acceptance.'],
   },
   archived: {
-    zh: ['已归档', '已归档（archived）：已按内容类型升格进 RepoWiki 并移入 docs/plans/archive/'],
-    en: ['Archived', 'Archived (archived): promoted into RepoWiki and archived under docs/plans/archive/'],
+    zh: ['已归档', '方案已归档。请在验收记录中核对知识升格情况。'],
+    en: ['Archived', 'Plan archived. See the validation record for any updates to RepoWiki.'],
   },
 };
 
@@ -74,14 +74,15 @@ function boardKindLabel(kind: PlanDesignBoard['kind'], locale: Locale): string {
   return translate(locale, 'htmlPrototypes');
 }
 
-function InlineMarkdown({ text, locale }: { text: string; locale: Locale }) {
+function InlineMarkdown({ text, locale, blocks = false, plainCode = false }: { text: string; locale: Locale; blocks?: boolean; plainCode?: boolean }) {
   return (
     <Markdown
       skipHtml
       remarkPlugins={[remarkGfm, remarkCjkFriendly]}
       components={{
-        p: ({ children }) => <>{children}</>,
-        code: statusAwareCode(locale),
+        p: ({ children }) => blocks ? <p>{children}</p> : <>{children}</>,
+        img: ({ alt }) => <>{alt}</>,
+        code: plainCode ? 'code' : statusAwareCode(locale),
         a: ({ href, children }) => href && /^https?:\/\//i.test(href)
           ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
           : <>{children}</>,
@@ -262,7 +263,10 @@ function PlanMarkdownArticle({
       h3: heading('h3'),
       h4: heading('h4'),
       blockquote: ({ children }) => renderGfmBlockquote(children, undefined, locale),
-      code: statusAwareCode(locale),
+      // Keep the source legible without repeating a disputed approval as a green badge.
+      code: validationDocs.some(doc => doc.path === filePath) && plan?.acceptance.some(row => row.humanEvidenceMissing)
+        ? 'code' : statusAwareCode(locale),
+      tr: StatusRow,
       li: ({ children, className }) => <li className={className}>{decorateChangeKindBadges(children)}</li>,
       a: ({ href, children }) => {
         if (!href) return <>{children}</>;
@@ -271,7 +275,7 @@ function PlanMarkdownArticle({
           return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
         }
         if (href.startsWith('source://')) {
-          const parsed = parseSourceUri(href);
+          const parsed = parseSourceUri(href, '');
           if (parsed) {
             return (
               <a
@@ -413,7 +417,7 @@ function PlanMarkdownArticle({
                   documentId={plan?.id ?? filePath}
                   locale={locale}
                   onSource={(srcRef, symbol) => {
-                    const parsed = parseSourceUri(srcRef.startsWith('source://') ? srcRef : `source://${srcRef}`);
+                    const parsed = parseSourceUri(srcRef.startsWith('source://') ? srcRef : `source://${srcRef}`, '');
                     if (parsed) onDirectSource(parsed.repoId, parsed.path, symbol ?? parsed.symbol);
                   }}
                   prose={(text) => <Markdown skipHtml remarkPlugins={[remarkGfm, remarkCjkFriendly]} components={{ code: statusAwareCode(locale) }}>{text}</Markdown>}
@@ -698,7 +702,8 @@ function EvidenceAssetItem({ plan, asset, locale }: { plan: PlanPackage; asset: 
   );
 }
 
-export function PlansView({
+// Opening an evidence dialog must leave the originating Markdown link mounted.
+export const PlansView = memo(function PlansView({
   plans,
   groups,
   latestVerify,
@@ -794,8 +799,14 @@ export function PlansView({
   const currentValDoc = validationDocs.find((v) => v.slug === activeValSlug) ?? validationDocs[0] ?? null;
 
   const pendingHumanRows = selected && !selected.archived
-    ? selected.acceptance.filter((row) => row.human === 'pending')
+    ? selected.acceptance.filter((row) => row.human === 'pending' || row.human === 'unverified' || row.humanEvidenceMissing)
     : [];
+  const checks = latestVerify?.checks.filter(check => !check.level) ?? [];
+  const failed = latestVerify && (!latestVerify.ok || latestVerify.commandStatus === 'failed');
+  const command = latestVerify?.commandStatus;
+  const result = failed ? 'failed' : command === 'passed' ? 'passed' : 'unverified';
+  const resultLabel = failed ? 'verifyFailed' : command === 'passed' ? 'verifyPassed'
+    : command === 'skipped' ? 'verifySkipped' : command === 'not-configured' ? 'verifyUnconfigured' : 'verifyUnknown';
   const imageAssets = selected?.validationAssets.filter((a) => a.kind === 'image') ?? [];
   const evidenceAssets = selected?.validationAssets.filter((a) => a.kind === 'evidence') ?? [];
 
@@ -1012,23 +1023,22 @@ export function PlansView({
                 {subTab === 'validation' && (
                   <div className="spec-validation-view">
                     {latestVerify && (
-                      <details className="plan-verify-bar" data-ok={String(latestVerify.ok)}>
+                      <details className="plan-verify-bar" data-ok={result === 'unverified' ? undefined : String(result === 'passed')}>
                         <summary>
                           <div className="plan-verify-summary">
-                            <span className="ac-pill" data-state={latestVerify.ok ? 'passed' : 'failed'}>
-                              {latestVerify.ok ? t('verifyPassed') : t('verifyFailed')}
+                            <span className="ac-pill" data-state={result}>
+                              {t(resultLabel)}
                             </span>
                             <strong>{t('latestVerifyLabel')}</strong>
-                            <span>
-                              {latestVerify.checks.filter((c) => c.ok).length}/{latestVerify.checks.length} {t('verifyChecksCount')}
-                            </span>
+                            {checks.length > 0 && <span>{checks.filter(c => c.ok).length}/{checks.length} {t('verifyChecksCount')}</span>}
                             <small>{formatDate(locale, latestVerify.verifiedAt)}</small>
                           </div>
                         </summary>
                         <ul className="plan-verify-checks">
                           {latestVerify.checks.map((chk) => (
                             <li key={chk.name}>
-                              <span className="ac-pill" data-state={chk.ok ? 'passed' : 'failed'}>{chk.ok ? (locale === 'zh-CN' ? '通过' : 'OK') : (locale === 'zh-CN' ? '失败' : 'FAIL')}</span>
+                              {chk.level ? <span className="ac-pill" data-state={chk.level}>{t(chk.level === 'warning' ? 'verifyWarning' : 'verifyInfo')}</span>
+                                : dimPill(chk.ok ? 'passed' : 'failed', locale)}
                               <code>{chk.name}</code>
                               <span>{chk.summary}</span>
                             </li>
@@ -1063,13 +1073,14 @@ export function PlansView({
                                 <td><code>{row.acId}</code></td>
                                 <td>
                                   <strong><InlineMarkdown text={row.title} locale={locale} /></strong>
-                                  {row.description && <p className="ac-desc"><InlineMarkdown text={row.description} locale={locale} /></p>}
-                                  {row.evidenceNote && <p className="ac-evidence"><InlineMarkdown text={row.evidenceNote} locale={locale} /></p>}
+                                  {row.description && <div className="ac-desc"><InlineMarkdown text={row.description} locale={locale} blocks /></div>}
+                                  {row.evidenceNote && <p className="ac-evidence"><InlineMarkdown text={row.evidenceNote} locale={locale} plainCode={row.humanEvidenceMissing} /></p>}
+                                  {row.humanEvidenceMissing && <p className="ac-evidence ac-warning">{t('humanEvidenceMissing')}</p>}
                                 </td>
                                 <td>{dimPill(row.automated, locale)}</td>
                                 <td>{dimPill(row.runtime, locale)}</td>
                                 <td>{dimPill(row.knowledge, locale)}</td>
-                                <td>{dimPill(row.human, locale)}</td>
+                                <td>{dimPill(row.humanEvidenceMissing ? 'pending' : row.human, locale)}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -1167,4 +1178,4 @@ export function PlansView({
       )}
     </div>
   );
-}
+});

@@ -539,17 +539,23 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .spec-oa-file-btn { width: 100%; min-height: 36px; padding: 7px 12px; border: 0; border-radius: 0; background: transparent; justify-content: space-between; text-align: left; font-size: 13px; }
 .spec-oa-file-btn:hover { background: var(--accent-soft); color: var(--accent); }
 .spec-oa-file-btn span { font-size: 12px; color: var(--accent); flex: none; }
+.spec-validation-view > .table-scroll { container-type: inline-size; }
+.ac-matrix-table td:nth-child(2) { min-width: min(300px, calc(100cqi - 26px)); word-break: normal; overflow-wrap: anywhere; }
 .ac-matrix-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ac-matrix-table th, .ac-matrix-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; word-break: keep-all; overflow-wrap: break-word; }
 .ac-matrix-table th, .ac-matrix-table td:first-child { white-space: nowrap; }
 .ac-matrix-table thead th { background: #f8f4ec; font-weight: 600; font-size: 13px; }
 .ac-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ac-desc :is(ol, ul) { margin: 6px 0; padding-inline-start: 1.6em; }
+.ac-desc li + li { margin-top: 0.4em; }
+.ac-desc p { margin: 4px 0; }
 .ac-evidence { margin: 4px 0 0; font-size: 12px; color: #544b40; font-family: var(--sans); }
+.ac-evidence.ac-warning { color: #8c341d; font-weight: 600; }
 .ac-desc code, .ac-evidence code, .ac-matrix-table strong code { padding: 1px 4px; border-radius: 4px; background: #EFEBE3; font-family: var(--mono); font-size: 0.9em; }
 .ac-pill { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: #ede7da; color: #4e463c; white-space: nowrap; }
 .ac-pill[data-state="passed"], .ac-pill[data-state="approved"] { background: #dff1e3; color: #205c30; }
 .ac-pill[data-state="failed"] { background: #f8ddd6; color: #8f2d1b; }
-.ac-pill[data-state="pending"] { background: #f9edd4; color: #7d520c; }
+.ac-pill:is([data-state="pending"], [data-state="unverified"], [data-state="warning"]) { background: #f9edd4; color: #7d520c; }
 .status-term { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 8px; border-radius: 999px; background: #ede7da; color: #4e463c; font-size: .86em; font-weight: 500; line-height: 1.6; white-space: nowrap; text-decoration: none; cursor: help; }
 abbr.status-term > code { padding: 0; border-radius: 0; background: transparent; color: inherit; font-family: var(--mono); font-size: .86em; font-weight: 400; opacity: .72; }
 .status-term[data-state="passed"], .status-term[data-state="approved"] { background: #dff1e3; color: #205c30; }
@@ -704,13 +710,11 @@ abbr.status-term > code { padding: 0; border-radius: 0; background: transparent;
 }
 .lens-doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .lens-doc-card { padding: 15px 17px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
-.lens-doc-card[data-status="needs-sync"] { border-left: 4px solid #c2652a; background: #fdfaf5; }
-.lens-doc-card[data-status="synced"] { border-left: 4px solid #3c7d4d; }
+.lens-doc-card:is([data-status="needs-sync"], [data-status="needs-review"]) { border-left: 4px solid #c2652a; background: #fdfaf5; }
 .lens-doc-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
 .lens-doc-path { margin: 0; font-size: 12px; color: var(--muted); }
 .lens-sync-pill { flex: none; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
-.lens-sync-pill[data-status="synced"] { background: #dff1e3; color: #205c30; }
-.lens-sync-pill[data-status="needs-sync"] { background: #f8e2d4; color: #8c341d; }
+.lens-sync-pill:is([data-status="needs-sync"], [data-status="needs-review"]) { background: #f8e2d4; color: #8c341d; }
 .lens-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .lens-chips span { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #efe9dc; color: #473f35; }
 .lens-file-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); }

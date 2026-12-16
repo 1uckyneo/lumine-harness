@@ -155,17 +155,35 @@ const STATUS_TERMS: Record<string, { state: string; zh: [string, string]; en: [s
   failed: { state: 'failed', zh: ['失败', '已执行但结果不符合预期，修复后需要重新验证'], en: ['Failed', 'Executed but did not meet expectations; re-verify after fixing'] },
   pending: { state: 'pending', zh: ['待完成', '尚未执行或尚未确认；用于人工验收时表示等待人类签收'], en: ['Pending', 'Not yet executed or confirmed; for human acceptance it awaits sign-off'] },
   unverified: { state: 'unverified', zh: ['未验证', '当前环境拿不到证据（例如需要在宿主产品内跨会话观测），不等于通过'], en: ['Unverified', 'No evidence obtainable in this environment (e.g. needs cross-session observation in the host product); not a pass'] },
-  approved: { state: 'approved', zh: ['已验收', '人类已确认验收并留下日期或备注，AI 不得代填'], en: ['Approved', 'A human confirmed acceptance with a date or note; never filled in by AI'] },
+  approved: { state: 'approved', zh: ['已验收', '用户已明确签收，该项证据中有确认记录。仅有日期不能表明通过。'], en: ['Approved', 'The evidence for this item records explicit human sign-off. A date alone is insufficient.'] },
   na: { state: 'na', zh: ['不适用', '本次变更不涉及该维度，需要写明原因'], en: ['N/A', 'This change does not involve the dimension; state the reason'] },
 };
 STATUS_TERMS['n/a'] = STATUS_TERMS.na;
 STATUS_TERMS['not applicable'] = STATUS_TERMS.na;
 
 export function statusTerm(token: string, locale: Locale): { state: string; label: string; meaning: string } | undefined {
-  const term = STATUS_TERMS[token.trim().toLowerCase()];
-  if (!term) return undefined;
+  const key = token.trim().toLowerCase();
+  if (!Object.hasOwn(STATUS_TERMS, key)) return undefined;
+  const term = STATUS_TERMS[key];
   const [label, meaning] = term[locale === 'zh-CN' ? 'zh' : 'en'];
   return { state: term.state, label, meaning };
+}
+
+/** A glossary row already supplies the localized label in the adjacent cell. */
+export function StatusRow({ children }: { children?: ReactNode }) {
+  const cells = Children.toArray(children).filter(isValidElement<{ children?: ReactNode }>);
+  const [label, value] = cells;
+  const code = value?.props.children;
+  const token = isValidElement<{ children?: ReactNode }>(code) && code.props.children;
+  if (typeof token === 'string' && typeof label?.props.children === 'string') {
+    const text = label.props.children.trim();
+    const term = statusTerm(token, 'en');
+    if (term && (text === term.label || text === statusTerm(token, 'zh-CN')?.label || (term.state === 'na' && text === 'Not applicable'))) {
+      cells[1] = cloneElement(value, {}, <code>{token}</code>);
+      return <tr>{cells}</tr>;
+    }
+  }
+  return <tr>{children}</tr>;
 }
 
 /** Inline `code` renderer: an exact status token becomes a localized chip whose title explains it; everything else stays code. */

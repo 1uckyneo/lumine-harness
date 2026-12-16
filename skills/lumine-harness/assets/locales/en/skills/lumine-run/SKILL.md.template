@@ -22,6 +22,7 @@ When writing or reviewing validation records, incident reports or knowledge page
    ./.lumine/cli verify
    ```
    This checks project health, RepoWiki links and symbols, plan packages and human acceptance status. It runs `check taste` on changed UI files and the `verify.commands` configured in `.lumine/project.json`. The receipt `.lumine/local/verify-receipt.json` records the workspace fingerprint.
+   Treat generic taste matches as clues. Report skipped commands and uncovered paths. Run the project's required checks separately. Before closing this batch, follow the review guidance below.
 4. Check how changes affect the documentation.
    ```bash
    ./.lumine/cli wiki lens --range working
@@ -31,8 +32,16 @@ When writing or reviewing validation records, incident reports or knowledge page
    - **Automated**: backed by `./.lumine/cli verify` and test output.
    - **Runtime**: real browser/CLI runs and screenshots; mark `na` when not applicable.
    - **Knowledge**: affected `docs/repowiki/` pages verified and synced (including structure review notes).
-   - **Human**: **never self-approve**; leave as `pending` for explicit human sign-off.
+   - **Human**: **never self-approve**; leave as `pending` until explicit final acceptance. Record the actual decision on the relevant item. A date, template or neighboring approval alone is insufficient.
    - Before delivery, check `tasks/README.md`, `validation/README.md` and, when designs exist, `design/README.md`. Fill gaps and preserve the index order when updating progress or evidence.
 6. Once the user accepts delivery, update the relevant pages in `docs/repowiki/{features,architecture,decisions,guides}/`. Review uncovered modules from `wiki lens` and `DOC_TOO_BROAD` warnings from `wiki audit` to decide which pages need adding, splitting, merging or renaming. Then run `./.lumine/cli plan archive <plan-name>` to move the plan to `docs/plans/archive/`.
    - The archive command leaves both overviews untouched. On failure, leave entries in place. On success, create `docs/plans/archive/README.md` if needed, using `# Archived Plans` for a new file. Move the plan from `## Plan Index` in `docs/plans/README.md` to the same heading in the archive overview, listing it once. Fix affected links in both files and preserve custom headings, descriptions and the order of other entries.
    - Keep the `[Archived Plans](./archive/README.md)` link outside the index section of the active overview. After the last plan leaves the active group, keep its overview and note that there are no active plans.
+
+## Reviewing a delivery
+
+Batch consecutive small fixes for review. For both UI and code, prefer a read-only reviewer who did not implement the change. Choose or reuse a reviewer based on tools, permissions and access to the relevant evidence in this session. Give them the scope, constraints, version or diff, checks and known limits. Ask for reproducible findings, impact and locations. The implementing agent owns fixes.
+
+- **UI first when affected.** Inspect the real page or approved prototype. Walk the main task and relevant loading, empty, failure and recovery states. Check hierarchy, spacing, copy, long content, narrow layouts, keyboard focus and feedback. Verify persistence by reopening or refreshing when relevant. Keep only the necessary sanitized screenshots or observations. Fix confirmed issues promptly within scope, then recheck the affected paths before code review. Skip UI review if the user experience is unchanged.
+- **Review the resulting code.** Inspect the diff and its callers for behavior, edge cases, permissions, data loss, compatibility, regressions and missing tests. Fix and retest confirmed problems. If a fix changes UI, revisit it before reviewing the remaining diff. When a dependency is unsettled or a live environment is unavailable, review that code first. Record what could not be observed and revisit it when possible.
+- **Check the final version.** Follow an active review to completion without a time cutoff or duplicate assignment. If interrupted, verify its state and resume or reassign. If independent review is unavailable, self-review and disclose the limitation. A Hook event alone cannot establish that review occurred. Record method, scope, evidence, fixes and gaps with existing validation or the delivery summary. Address changes after review and rerun applicable checks. Bring the final result to the existing human acceptance step once.

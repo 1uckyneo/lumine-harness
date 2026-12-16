@@ -373,7 +373,7 @@ test("runtime verification rejects evidence outside the Harness root", async () 
 		});
 	}
 });
-test("runtime verification observes two isolated session streams passively", async () => {
+test("passive events prove neither automatic continuation nor session isolation", async () => {
 	const { appendVerificationEvent, verifyRuntimeEvidence } = await import("../core/verification.mjs");
 	const root = tempHarness();
 	try {
@@ -390,23 +390,59 @@ test("runtime verification observes two isolated session streams passively", asy
 			appendVerificationEvent(root, {
 				...input,
 				event: "stop"
-			}, { decision: {
-				action: "allow",
-				disposition: "finish",
-				shouldDeliver: false
-			} });
+			}, {
+				decision: {
+					action: "block",
+					disposition: "reject_completion",
+					shouldDeliver: true
+				},
+				observations: ["session_isolation", "automatic_continuation"]
+			});
+			appendVerificationEvent(root, {
+				...input,
+				event: "prompt_submit"
+			});
 		}
 		const result = verifyRuntimeEvidence(root, "qoder");
 		assert.equal(result.status, "runtime_observed");
 		assert.ok(result.capabilities);
-		assert.equal(result.capabilities.session_isolation.result, "passed");
-		assert.equal(result.capabilities.session_isolation.evidenceLevel, "runtime_observed");
+		assert.equal(result.capabilities.stop_gate.evidenceLevel, "runtime_observed");
+		for (const name of ["session_isolation", "automatic_continuation"]) {
+			assert.equal(result.capabilities[name].result, "not_tested");
+			assert.equal(result.capabilities[name].evidenceLevel, "official_declared");
+			assert.equal(result.capabilities[name].evidence, null);
+		}
 	} finally {
 		rmSync(root, {
 			recursive: true,
 			force: true
 		});
 	}
+});
+test("only command-position Skill invocations select a Skill", async () => {
+	const { explicitlySelectedSkillNames: select, routeHarnessPhase } = await import("../core/phase-router.mjs");
+	for (const text of [
+		"请解释 `$lumine-design` 是什么，先不要使用它。",
+		"$lumine-design 是什么意思？",
+		"What is $lumine-design?",
+		"Do not use $lumine-run",
+		"Compare $lumine-run and $lumine-plan",
+		"$lumine-design 是什么意思",
+		"使用 $lumine-run 是什么意思",
+		"$lumine-design 和 $lumine-plan 的区别",
+		"请解释以下句子：「请考虑，使用 $lumine-run 再发布」。",
+		"[$lumine-design](/foo/SKILL.md) 的含义",
+		"「使用 $lumine-run」",
+		"> 使用 $lumine-design",
+		"```\n$lumine-design\n```"
+	]) assert.deepEqual(select(text), [], text);
+	assert.deepEqual(select("使用 $lumine-run 和 $lumine-plan"), ["lumine-run", "lumine-plan"]);
+	assert.deepEqual(select("使用 $lumine-run 和 $lumine-plan 是什么意思"), []);
+	assert.deepEqual(select("使用 $security-audit 并授权 lumine-run 进入实施"), ["security-audit", "lumine-run"]);
+	assert.deepEqual(select("$lumine-run $security-audit fix bug"), ["lumine-run", "security-audit"]);
+	assert.deepEqual(select("[$lumine-design](/foo/SKILL.md) 请设计用户主页"), ["lumine-design"]);
+	assert.equal(routeHarnessPhase("Please use lumine-design")?.id, "design");
+	assert.equal(routeHarnessPhase("$lumine-plan")?.id, "plan");
 });
 
 //#endregion

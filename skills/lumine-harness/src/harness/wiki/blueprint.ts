@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { loadProjectConfig } from '../core/project-config.ts';
 import { parse as parseYaml } from '../vendor/yaml.ts';
 import { containedPath, readJson, repositoryRoot, walkFiles, wikiConfig } from './files.ts';
 import { parseViewBlock, viewFences } from './view-blocks.ts';
@@ -9,7 +10,6 @@ import type {
   BlueprintScriptEntry,
   BlueprintStackEntry,
   KnowledgeDocument,
-  Locale,
   NavigationGroupId,
   WikiBlueprint,
   WikiPillar
@@ -234,13 +234,14 @@ function addStack(list: BlueprintStackEntry[], seen: Map<string, number>, entry:
   list.push(entry);
 }
 
-function parsePackageJson(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>, scripts: BlueprintScriptEntry[], catalogs?: PnpmCatalogs): { hasFrontend: boolean; hasBackend: boolean; hasDb: boolean; hasCli: boolean } {
-  const flags = { hasFrontend: false, hasBackend: false, hasDb: false, hasCli: false };
+function parsePackageJson(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>, scripts: BlueprintScriptEntry[], catalogs?: PnpmCatalogs): { hasDb: boolean; hasCli: boolean } {
+  const flags = { hasDb: false, hasCli: false };
   const raw = safeReadText(fullPath);
   if (!raw) return flags;
   let pkg: Record<string, unknown>;
   try { pkg = JSON.parse(raw) as Record<string, unknown>; } catch { return flags; }
   const source = `${repoId}:${relative}`;
+  if (!pkg || typeof pkg !== 'object') return flags;
   if (pkg.engines && typeof pkg.engines === 'object') {
     const engines = pkg.engines as Record<string, unknown>;
     if (typeof engines.node === 'string') addStack(stack, stackSeen, { name: 'Node.js', version: engines.node, category: 'runtime', source });
@@ -262,8 +263,6 @@ function parsePackageJson(repoId: string, relative: string, fullPath: string, st
     if (!category) continue;
     const version = resolveCatalogVersion(name, rawVersion, catalogs);
     addStack(stack, stackSeen, { name, version, category, source });
-    if (['react', 'vue', 'nuxt', 'next', 'svelte', '@sveltejs/kit', '@angular/core', 'preact', 'element-plus', 'antd', 'ant-design-vue'].includes(name)) flags.hasFrontend = true;
-    if (['express', 'fastify', '@nestjs/core', 'koa', 'hono'].includes(name)) flags.hasBackend = true;
     if (category === 'database') flags.hasDb = true;
   }
   if (pkg.scripts && typeof pkg.scripts === 'object') {
@@ -277,8 +276,8 @@ function parsePackageJson(repoId: string, relative: string, fullPath: string, st
   return flags;
 }
 
-function parseGoMod(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasBackend: boolean; hasDb: boolean } {
-  const flags = { hasBackend: false, hasDb: false };
+function parseGoMod(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasDb: boolean } {
+  const flags = { hasDb: false };
   const raw = safeReadText(fullPath);
   if (!raw) return flags;
   const source = `${repoId}:${relative}`;
@@ -293,7 +292,6 @@ function parseGoMod(repoId: string, relative: string, fullPath: string, stack: B
     for (const [pattern, name, category] of KNOWN_GO_PACKAGES) {
       if (pattern.test(mod)) {
         addStack(stack, stackSeen, { name, version: ver, category, source });
-        if (category === 'framework') flags.hasBackend = true;
         if (category === 'database') flags.hasDb = true;
       }
     }
@@ -301,8 +299,8 @@ function parseGoMod(repoId: string, relative: string, fullPath: string, stack: B
   return flags;
 }
 
-function parsePyProject(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasBackend: boolean; hasDb: boolean } {
-  const flags = { hasBackend: false, hasDb: false };
+function parsePyProject(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasDb: boolean } {
+  const flags = { hasDb: false };
   const raw = safeReadText(fullPath);
   if (!raw) return flags;
   const source = `${repoId}:${relative}`;
@@ -315,7 +313,6 @@ function parsePyProject(repoId: string, relative: string, fullPath: string, stac
       if (pattern.test(cleaned)) {
         const ver = /([><=~^!]+[^"'\s,;]+)/.exec(cleaned)?.[1] ?? 'declared';
         addStack(stack, stackSeen, { name, version: ver, category, source });
-        if (category === 'framework') flags.hasBackend = true;
         if (category === 'database') flags.hasDb = true;
       }
     }
@@ -323,8 +320,8 @@ function parsePyProject(repoId: string, relative: string, fullPath: string, stac
   return flags;
 }
 
-function parseCargoToml(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasBackend: boolean; hasDb: boolean } {
-  const flags = { hasBackend: false, hasDb: false };
+function parseCargoToml(repoId: string, relative: string, fullPath: string, stack: BlueprintStackEntry[], stackSeen: Map<string, number>): { hasDb: boolean } {
+  const flags = { hasDb: false };
   const raw = safeReadText(fullPath);
   if (!raw) return flags;
   const source = `${repoId}:${relative}`;
@@ -337,7 +334,6 @@ function parseCargoToml(repoId: string, relative: string, fullPath: string, stac
     for (const [pattern, name, category] of KNOWN_RUST_PACKAGES) {
       if (pattern.test(pkg)) {
         addStack(stack, stackSeen, { name, version: v1 ?? v2 ?? 'declared', category, source });
-        if (category === 'framework') flags.hasBackend = true;
         if (category === 'database') flags.hasDb = true;
       }
     }
@@ -369,9 +365,9 @@ export function moduleKeyFor(relative: string): string {
 }
 
 export function inferDocumentPillars(doc: KnowledgeDocument): { strong: WikiPillar[]; weak: WikiPillar[] } {
-  const strong = new Set<WikiPillar>();
+  // Only an explicit topic declaration counts as a match. Lexical hints never prove coverage.
+  const strong = new Set<WikiPillar>(doc.pillars);
   const weak = new Set<WikiPillar>();
-  if (doc.pillars?.length) for (const pillar of doc.pillars) strong.add(pillar);
 
   const type = doc.type.toLowerCase();
   const titlePath = `${doc.title} ${doc.path}`;
@@ -381,29 +377,29 @@ export function inferDocumentPillars(doc: KnowledgeDocument): { strong: WikiPill
     try { return parseViewBlock(fence.value).type === 'decision'; } catch { return false; }
   });
 
-  if (type === 'overview' || doc.editorialRole === 'overview' || /(?:^|\/)README\.md$/i.test(doc.path) || /概览|总览|导读|首页|overview|getting started/i.test(titlePath)) strong.add('overview');
+  if (type === 'overview' || doc.editorialRole === 'overview' || /(?:^|\/)README\.md$/i.test(doc.path) || /概览|总览|导读|首页|overview|getting started/i.test(titlePath)) weak.add('overview');
 
-  if (type === 'structure' || /仓库结构|目录结构|目录边界|模块拓扑|模块依赖|构建分发|repository structure|module topology|workspace layout|directory map/i.test(titlePath)) strong.add('structure');
+  if (type === 'structure' || /仓库结构|目录结构|目录边界|模块拓扑|模块依赖|构建分发|repository structure|module topology|workspace layout|directory map/i.test(titlePath)) weak.add('structure');
   else if (/目录结构|仓库地图|模块边界|directory layout|module map/i.test(tagsAndHeadings)) weak.add('structure');
 
-  if (type === 'tech-stack' || type === 'stack' || /技术栈|核心依赖|依赖选型|运行时栈|tech stack|dependencies|toolchain/i.test(titlePath)) strong.add('tech-stack');
+  if (type === 'tech-stack' || type === 'stack' || /技术栈|核心依赖|依赖选型|运行时栈|tech stack|dependencies|toolchain/i.test(titlePath)) weak.add('tech-stack');
   else if (/技术栈|核心依赖|tech stack|dependencies/i.test(tagsAndHeadings)) weak.add('tech-stack');
 
-  if (type === 'architecture' || type === 'mechanism' || doc.editorialRole === 'implementation' || /架构|分层|机制|启动|链路|architecture|layering|pipeline|runtime/i.test(titlePath)) strong.add('architecture');
+  if (type === 'architecture' || type === 'mechanism' || doc.editorialRole === 'implementation' || /架构|分层|机制|启动|链路|architecture|layering|pipeline|runtime/i.test(titlePath)) weak.add('architecture');
 
-  if (type === 'business' || type === 'scenario' || type === 'feature' || type === 'features' || doc.editorialRole === 'business' || doc.editorialRole === 'scenario' || /功能|业务|流程|用户旅程|办理|排期|feature|workflow|journey/i.test(titlePath)) strong.add('features');
+  if (type === 'business' || type === 'scenario' || type === 'feature' || type === 'features' || doc.editorialRole === 'business' || doc.editorialRole === 'scenario' || /功能|业务|流程|用户旅程|办理|排期|feature|workflow|journey/i.test(titlePath)) weak.add('features');
   else if (/核心能力|工作流|capability|workflow/i.test(tagsAndHeadings)) weak.add('features');
 
-  if (type === 'data-model' || type === 'schema' || /数据模型|表结构|实体关系|数据库|持久化|状态存储|data model|schema|database|persistence|storage/i.test(titlePath) || /```mermaid[\s\S]*?\berDiagram\b/i.test(doc.body)) strong.add('data-model');
+  if (type === 'data-model' || type === 'schema' || /数据模型|表结构|实体关系|数据库|持久化|状态存储|data model|schema|database|persistence|storage/i.test(titlePath) || /```mermaid[\s\S]*?\berDiagram\b/i.test(doc.body)) weak.add('data-model');
   else if (/表结构|状态文件|数据模型|schema|persistence/i.test(tagsAndHeadings)) weak.add('data-model');
 
-  if (type === 'interface' || type === 'interfaces' || type === 'api' || type === 'protocol' || /接口|协议|契约|路由|命令|Adapter|CLI|API|RPC|MCP|Webhook|Hook|interface|contract|integration/i.test(titlePath)) strong.add('interfaces');
+  if (type === 'interface' || type === 'interfaces' || type === 'api' || type === 'protocol' || /接口|协议|契约|路由|命令|Adapter|CLI|API|RPC|MCP|Webhook|Hook|interface|contract|integration/i.test(titlePath)) weak.add('interfaces');
   else if (/接口|API|协议|CLI|Hook|endpoint|contract/i.test(tagsAndHeadings)) weak.add('interfaces');
 
-  if (type === 'decision' || type === 'decisions' || type === 'domain-language' || doc.editorialRole === 'decision' || /决策|取舍|选型|ADR|领域语言|术语|decision|adr|glossary|trade-?off/i.test(titlePath)) strong.add('decisions');
+  if (type === 'decision' || type === 'decisions' || type === 'domain-language' || doc.editorialRole === 'decision' || /决策|取舍|选型|ADR|领域语言|术语|decision|adr|glossary|trade-?off/i.test(titlePath)) weak.add('decisions');
   else if (hasDecisionBlock || /取舍|选型依据|领域语言|术语|trade-?off|rationale|glossary/i.test(tagsAndHeadings)) weak.add('decisions');
 
-  if (['guide', 'standard', 'engineering-standard', 'engineering-guide', 'runbook', 'operations', 'policy'].includes(type) || doc.editorialRole === 'standard' || doc.editorialRole === 'guide' || /开发上手|快速开始|部署|配置|环境变量|排障|故障|运维|规范|指南|quickstart|setup|config|deploy|troubleshoot|runbook|standard|guide/i.test(titlePath)) strong.add('operations');
+  if (['guide', 'standard', 'engineering-standard', 'engineering-guide', 'runbook', 'operations', 'policy'].includes(type) || doc.editorialRole === 'standard' || doc.editorialRole === 'guide' || /开发上手|快速开始|部署|配置|环境变量|排障|故障|运维|规范|指南|quickstart|setup|config|deploy|troubleshoot|runbook|standard|guide/i.test(titlePath)) weak.add('operations');
   else if (/环境变量|排障|故障|发布|上手|runbook|troubleshoot|deploy/i.test(tagsAndHeadings)) weak.add('operations');
 
   for (const pillar of strong) weak.delete(pillar);
@@ -420,18 +416,12 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
   const moduleMap = new Map<string, { repoId: string; path: string; codeFiles: number; totalFiles: number; languages: Map<string, number>; entrypoints: string[]; files: string[]; generated: boolean }>();
 
   const signals = {
-    frontend: [] as string[],
-    backend: [] as string[],
-    cli: [] as string[],
-    skillOrPlugin: [] as string[],
     dataModel: [] as string[],
     interfaces: [] as string[],
     features: [] as string[],
     operations: [] as string[]
   };
   const pushSignal = (bucket: string[], value: string) => { if (bucket.length < 10 && !bucket.includes(value)) bucket.push(value); };
-
-  let hasFrontendStack = false, hasBackendStack = false, hasDbStack = false, hasCliStack = false;
 
   for (const repo of config.repositories) {
     let repoRoot: string;
@@ -456,26 +446,20 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
         if (base === 'package.json') {
           manifests.push(relative);
           const f = parsePackageJson(repo.id, relative, fullPath, stack, stackSeen, scripts, pnpmCatalogs);
-          if (f.hasFrontend) { hasFrontendStack = true; pushSignal(signals.frontend, ref); pushSignal(signals.features, ref); }
-          if (f.hasBackend) { hasBackendStack = true; pushSignal(signals.backend, ref); pushSignal(signals.interfaces, ref); }
-          if (f.hasDb) { hasDbStack = true; pushSignal(signals.dataModel, ref); }
-          if (f.hasCli) { hasCliStack = true; pushSignal(signals.cli, ref); pushSignal(signals.interfaces, ref); }
+          if (f.hasDb) pushSignal(signals.dataModel, ref);
+          if (f.hasCli) pushSignal(signals.interfaces, ref);
         } else if (base === 'go.mod') {
           manifests.push(relative);
           const f = parseGoMod(repo.id, relative, fullPath, stack, stackSeen);
-          hasBackendStack = true;
-          if (f.hasBackend) pushSignal(signals.backend, ref);
-          if (f.hasDb) { hasDbStack = true; pushSignal(signals.dataModel, ref); }
+          if (f.hasDb) pushSignal(signals.dataModel, ref);
         } else if (base === 'pyproject.toml' || base === 'requirements.txt') {
           manifests.push(relative);
           const f = parsePyProject(repo.id, relative, fullPath, stack, stackSeen);
-          if (f.hasBackend) { hasBackendStack = true; pushSignal(signals.backend, ref); }
-          if (f.hasDb) { hasDbStack = true; pushSignal(signals.dataModel, ref); }
+          if (f.hasDb) pushSignal(signals.dataModel, ref);
         } else if (base === 'Cargo.toml') {
           manifests.push(relative);
           const f = parseCargoToml(repo.id, relative, fullPath, stack, stackSeen);
-          if (f.hasBackend) { hasBackendStack = true; pushSignal(signals.backend, ref); }
-          if (f.hasDb) { hasDbStack = true; pushSignal(signals.dataModel, ref); }
+          if (f.hasDb) pushSignal(signals.dataModel, ref);
         } else if (base === 'Makefile') {
           manifests.push(relative);
           parseMakefile(repo.id, relative, fullPath, scripts);
@@ -486,25 +470,18 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
       }
 
       // Subsystem signals
-      if (/(?:^|\/)(?:Dockerfile|docker-compose[^/]*\.ya?ml|\.env\.example|config(?:\.[^/]+)?\.ya?ml|\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml)$/i.test(relative)) {
+      if (/(?:^|\/)(?:Dockerfile|(?:docker-)?compose[^/]*\.ya?ml|\.env\.example|config(?:\.[^/]+)?\.ya?ml|\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.yml)$/i.test(relative)) {
         pushSignal(signals.operations, ref);
       }
       if (/(?:^|\/)(?:model|models|schema|schemas|prisma|migrations|entity|entities|repositories|dao)\//i.test(relative) || ext === '.sql' || /(?:^|\/)storage\.ts$/i.test(relative)) {
         pushSignal(signals.dataModel, ref);
       }
-      if (/(?:^|\/)(?:router|routers|routes|api|apis|controller|controllers|handler|handlers|endpoints|proto|mcp|adapters)\//i.test(relative) || /(?:^|\/)(?:openapi|swagger|hooks\.json|cli(?:-main)?\.[a-z]+)$/i.test(relative)) {
+      if (/(?:^|\/)(?:router|routers|routes|api|apis|controller|controllers|handler|handlers|endpoints|proto|mcp|adapters|cli|bin|cmd)\//i.test(relative) || /(?:^|\/)(?:openapi|swagger|hooks\.json|cli(?:-main)?\.[a-z]+)$/i.test(relative)) {
         pushSignal(signals.interfaces, ref);
       }
       if (/(?:^|\/)(?:views?|pages?|screens?|docs\/product-specs|specs)\//i.test(relative)) {
         pushSignal(signals.features, ref);
       }
-      if (/(?:^|\/)(?:SKILL\.md|marketplace\.json|\.agents\/plugins)/i.test(relative)) {
-        pushSignal(signals.skillOrPlugin, ref);
-      }
-      if (/(?:^|\/)(?:cli|bin|cmd)\//i.test(relative) || /(?:^|\/)cli\.[a-z]+$/i.test(relative)) {
-        pushSignal(signals.cli, ref);
-      }
-
       // Module grouping
       const modPath = moduleKeyFor(relative);
       const mapKey = `${repo.id}:${modPath}`;
@@ -526,22 +503,15 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
     repoSummaries.push({ id: repo.id, path: repo.path, available: true, manifests: manifests.slice(0, 20), fileCount: files.length });
   }
 
-  // Topology classification
-  const topology: string[] = [];
-  if (config.repositories.length > 1 || repoSummaries.some((r) => r.manifests.some((m) => m.endsWith('pnpm-workspace.yaml') || m.endsWith('turbo.json')))) topology.push('monorepo-or-multirepo');
-  if (signals.skillOrPlugin.length) topology.push('skill-or-plugin-repo');
-  if ((hasFrontendStack || signals.frontend.length) && (hasBackendStack || signals.backend.length)) topology.push('fullstack-web');
-  else if (hasBackendStack || signals.backend.length) topology.push('backend-service');
-  else if (hasFrontendStack || signals.frontend.length) topology.push('frontend-app');
-  if (hasCliStack || signals.cli.length) topology.push('cli-or-tool');
-  if (!topology.length) topology.push(stack.length ? 'library-sdk' : 'general');
+  // Dependencies and filenames are inventory. Use the project's declared topology, if any.
+  const declared = loadProjectConfig(root).topology;
+  const topology = [typeof declared === 'string' && declared.trim() ? declared
+    : config.repositories.length > 1 ? 'monorepo-or-multirepo' : 'general'];
 
   // Coverage against existing Wiki sources & source dispositions
   const coveredSourceFiles = new Set<string>();
-  const coveredPrefixes: string[] = [];
   for (const doc of documents) {
     for (const src of doc.sources) coveredSourceFiles.add(`${src.repoId}:${src.path}`);
-    for (const scope of doc.watchScopes) coveredPrefixes.push(`${scope.repoId}:${scope.path}`);
   }
   const dispositionsPath = containedPath(root, '.lumine/wiki-state/source-dispositions.json', false);
   const dispositions = existsSync(dispositionsPath)
@@ -564,10 +534,8 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
     .filter((entry) => entry.codeFiles > 0)
     .map((entry) => {
       const prefix = `${entry.repoId}:${entry.path}`;
-      const directCovered = entry.files.filter((file) => coveredSourceFiles.has(file)).length;
-      const coveredByNested = directCovered > 0 ? directCovered : [...coveredSourceFiles].filter((f) => f.startsWith(`${prefix}/`)).length;
-      const coveredByWatch = coveredPrefixes.some((p) => p === prefix || prefix.startsWith(`${p}/`));
-      const coveredFiles = coveredByNested || (coveredByWatch ? entry.codeFiles : 0);
+      // Watch scopes monitor changes. Only exact references count as documented source files.
+      const coveredFiles = entry.files.filter((file) => coveredSourceFiles.has(file)).length;
       const deferred = deferredScopes.has(prefix) || entry.files.every((file) => deferredScopes.has(file));
       const languages = [...entry.languages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([lang]) => lang);
       return {
@@ -602,7 +570,6 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
     for (const pillar of inferred.weak) weakByPillar.set(pillar, [...(weakByPillar.get(pillar) ?? []), doc.id]);
   }
 
-  const isAppLike = topology.some((item) => ['fullstack-web', 'frontend-app', 'backend-service', 'skill-or-plugin-repo'].includes(item));
   const pillars: BlueprintPillarEntry[] = PILLAR_CATALOG.map((descriptor) => {
     let applicability: BlueprintPillarEntry['applicability'] = 'required';
     let pillarSignals: string[] = [];
@@ -621,19 +588,19 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
         break;
       case 'features':
         pillarSignals = signals.features.slice(0, 6);
-        applicability = isAppLike || signals.features.length > 0 ? 'required' : 'recommended';
+        applicability = 'recommended';
         break;
       case 'data-model':
         pillarSignals = signals.dataModel.slice(0, 6);
-        applicability = hasDbStack || signals.dataModel.length > 0 ? 'required' : 'not_applicable';
+        applicability = 'recommended';
         break;
       case 'interfaces':
         pillarSignals = signals.interfaces.slice(0, 6);
-        applicability = signals.interfaces.length > 0 || hasBackendStack || hasCliStack ? 'required' : 'recommended';
+        applicability = 'recommended';
         break;
       case 'decisions':
         pillarSignals = documents.length >= 3 || modules.length >= 4 ? [`modules:${modules.length}`, `docs:${documents.length}`] : [];
-        applicability = modules.length >= 4 || documents.length >= 4 ? 'recommended' : 'recommended';
+        applicability = 'recommended';
         break;
       case 'operations':
         pillarSignals = [...signals.operations.slice(0, 4), ...scripts.slice(0, 3).map((s) => s.name)];
@@ -643,11 +610,7 @@ export function analyzeWikiBlueprint(root: string, documents: KnowledgeDocument[
     const strongDocs = strongByPillar.get(descriptor.id) ?? [];
     const weakDocs = weakByPillar.get(descriptor.id) ?? [];
     const matchedDocs = [...new Set([...strongDocs, ...weakDocs])];
-    let status: BlueprintPillarEntry['status'];
-    if (applicability === 'not_applicable' && !matchedDocs.length) status = 'not_applicable';
-    else if (strongDocs.length > 0) status = 'covered';
-    else if (weakDocs.length > 0) status = 'partial';
-    else status = 'missing';
+    const status = strongDocs.length ? 'covered' : weakDocs.length ? 'partial' : 'missing';
 
     return {
       id: descriptor.id,

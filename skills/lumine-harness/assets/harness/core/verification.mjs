@@ -97,22 +97,13 @@ function capabilityDefaults(product) {
 function summarizeCapabilities(product, events, evidence) {
 	const capabilities = capabilityDefaults(product);
 	const observedAt = events.at(-1)?.at ?? null;
-	const observations = new Set(events.flatMap((event) => event.observations ?? []).filter((name) => name !== "automatic_continuation" && !(skillReadObservability(product) === "not_observable" && ["skill_read", "pre_mutation_gate"].includes(name))));
+	const observations = new Set(events.flatMap((event) => event.observations ?? []).filter((name) => name !== "automatic_continuation" && name !== "session_isolation" && !(skillReadObservability(product) === "not_observable" && ["skill_read", "pre_mutation_gate"].includes(name))));
 	if (events.some((event) => ["session_start", "prompt_submit"].includes(event.event))) observations.add("session_context");
 	if (events.some((event) => event.skill?.source?.startsWith(".agents/skills/"))) {
 		observations.add("skill_discovery");
 		if (skillReadObservability(product) === "tool_events") observations.add("skill_read");
 	}
 	if (events.some((event) => event.event === "stop")) observations.add("stop_gate");
-	const delivered = events.some((request, index) => request.event === "stop" && request.decision?.shouldDeliver === true && ["request_continuation", "reject_completion"].includes(String(request.decision.disposition ?? "")) && events.slice(index + 1).some((next) => next.sessionIdHash === request.sessionIdHash && next.event !== "stop"));
-	if (delivered) observations.add("automatic_continuation");
-	const sessions = new Map();
-	for (const event of events) {
-		const items = sessions.get(event.sessionIdHash) ?? [];
-		items.push(event);
-		sessions.set(event.sessionIdHash, items);
-	}
-	if (sessions.size >= 2 && [...sessions.values()].every((items) => items.some((event) => ["session_start", "prompt_submit"].includes(event.event)) && items.some((event) => event.event === "stop"))) observations.add("session_isolation");
 	for (const capability of observations) {
 		if (!capabilities[capability] || capabilities[capability].result === "not_applicable") continue;
 		capabilities[capability] = {
@@ -165,7 +156,7 @@ function verifyRuntimeEvidence(root, product, options = {}) {
 		processRuntime: recordedRuntimeProcess(latestEvent.processRuntime) ?? undefined,
 		evidence,
 		capabilities: summarizeCapabilities(product, store.events, evidence),
-		messages: ["已被动观察到真实宿主 Hook 事件；这只证明对应事件被触发，不代表整个宿主已通过完整兼容性认证。"]
+		messages: ["已记录 Hook 事件。自动续跑和会话隔离仍需独立的行为验证。"]
 	};
 }
 

@@ -20,7 +20,12 @@ function readPlanIndex(overview, kind, items, paths, issues) {
 	const directory = path.posix.dirname(overview.path);
 	const targets = new Map();
 	for (const item of items) {
-		for (const key of paths(item)) if (key && !targets.has(key)) targets.set(key, item);
+		for (const key of new Set(paths(item))) {
+			if (!key) continue;
+			const matches = targets.get(key);
+			if (matches) matches.push(item);
+			else targets.set(key, [item]);
+		}
 	}
 	const useLink = (href, text) => {
 		const direct = kind === "design" ? targets.get(href) : undefined;
@@ -30,12 +35,14 @@ function readPlanIndex(overview, kind, items, paths, issues) {
 			rel = decodeURIComponent(rel);
 		} catch {}
 		const key = path.posix.join(directory, rel).replace(/\/$/, "");
-		const item = direct ?? targets.get(key);
-		if (item && !labels.has(item)) {
-			labels.set(item, text.trim().replace(/^[*_`~\s]+|[*_`~\s]+$/g, ""));
+		const matches = direct ?? targets.get(key);
+		if (matches?.some((item) => !labels.has(item))) {
+			for (const item of matches) if (!labels.has(item)) {
+				labels.set(item, text.trim().replace(/^[*_`~\s]+|[*_`~\s]+$/g, ""));
+			}
 			return;
 		}
-		const duplicate = !!item;
+		const duplicate = !!matches;
 		issues?.push({
 			code: duplicate ? "PLAN_INDEX_DUPLICATE" : "PLAN_INDEX_INVALID",
 			severity: "warning",

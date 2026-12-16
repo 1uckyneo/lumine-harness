@@ -2,94 +2,100 @@
 // Source: skills/lumine-harness/src/harness/core/verify-runner.ts
 import { loadProjectConfig, resolveProjectPath } from "./project-config.mjs";
 import { checkPlanPackages } from "./plans-manager.mjs";
+import { gitPrefix, runGit, workingChanges } from "./git-changes.mjs";
 import { checkWiki } from "../wiki/engine.mjs";
 import { analyzeChangeLens } from "../wiki/change-lens.mjs";
-import { runChecks } from "../check-main.mjs";
+import { isTasteCandidate, runChecks, scanTaste, tasteSummary } from "../check-main.mjs";
 import path from "node:path";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, writeFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
-import { execFileSync, execSync } from "node:child_process";
+import { execSync } from "node:child_process";
 
 //#region skills/lumine-harness/src/harness/core/verify-runner.ts
-const IGNORED_PREFIX = /^(?:\.lumine\/local\/|\.lumine-migrations\/|\.playwright-cli\/|\.pnpm-store\/|output\/|node_modules\/|plugins\/lumine-harness\/skills\/|skills\/lumine-harness\/assets\/(?:harness|wiki-reader)\/)/;
-const UI_EXT = /\.(?:vue|tsx|jsx|html)$/i;
 const DOC_ONLY_EXT = /\.(?:md|txt)$/i;
 const slash = (value) => value.split(path.sep).join("/");
 const sha = (value) => createHash("sha256").update(value).digest("hex");
-function runGit(cwd, args) {
+const REFERENCE_ATTACHMENT = /^docs\/references\/.*\.(?:pdf|docx?|xlsx?|pptx?|od[tps]|png|jpe?g|webp|gif|avif|bmp|tiff?|mp[34]|mov|wav|webm)$/i;
+const fingerprint = (parts) => parts.length ? sha(JSON.stringify(parts.sort())) : "clean";
+function fileDigest(file) {
 	try {
-		return execFileSync("git", args, {
-			cwd,
-			encoding: "utf8",
-			stdio: [
-				"ignore",
-				"pipe",
-				"ignore"
-			],
-			timeout: 1e4
-		});
+		const stat = lstatSync(file);
+		if (stat.isSymbolicLink()) return `link:${sha(readlinkSync(file))}`;
+		if (!stat.isFile()) return "non-file";
+		const content = stat.size <= 2e6 ? sha(readFileSync(file)) : `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+		return `${stat.mode & 511}:${content}`;
 	} catch {
-		return null;
+		return "unreadable";
 	}
 }
 function computeWorkspaceState(root) {
 	const config = loadProjectConfig(root);
 	const wikiRoot = slash(config.wiki.root).replace(/\/$/, "");
 	const changedFiles = [];
-	const hashParts = [];
-	let anyGit = false;
+	const changedWikiFiles = [];
+	const changedCodeFiles = [];
+	const unavailableRepositories = [];
+	const hashParts = [], codeParts = [];
 	for (const repo of config.repositories) {
 		const repoRoot = resolveProjectPath(root, repo.path, "repository.path");
-		const isGit = runGit(repoRoot, ["rev-parse", "--is-inside-work-tree"])?.trim() === "true";
-		if (!isGit) continue;
-		anyGit = true;
-		const porcelain = runGit(repoRoot, [
-			"status",
-			"--porcelain=v1",
-			"-uall"
-		]) ?? "";
-		for (const rawLine of porcelain.split(/\r?\n/)) {
-			if (rawLine.length < 4) continue;
-			const code = rawLine.slice(0, 2);
-			let rel = rawLine.slice(3).trim();
-			if (rel.includes(" -> ")) rel = rel.split(" -> ").pop().trim();
-			if (rel.startsWith("\"") && rel.endsWith("\"")) rel = rel.slice(1, -1);
-			rel = slash(rel);
-			if (!rel || IGNORED_PREFIX.test(rel)) continue;
-			const status = code.includes("D") ? "deleted" : code === "??" || code.includes("A") ? "added" : "modified";
-			changedFiles.push({
-				repoId: repo.id,
-				path: rel,
-				status
-			});
-			const abs = path.join(repoRoot, rel);
-			let contentDigest = "deleted";
-			if (status !== "deleted" && existsSync(abs)) {
-				try {
-					const stat = statSync(abs);
-					if (stat.isFile()) {
-						contentDigest = stat.size <= 2e6 ? sha(readFileSync(abs)) : `${stat.size}:${stat.mtimeMs}`;
-					}
-				} catch {
-					contentDigest = "unreadable";
-				}
+		const prefix = gitPrefix(repoRoot);
+		const changes = prefix === null ? null : workingChanges(repoRoot, repo.id, prefix);
+		if (!changes) {
+			unavailableRepositories.push(repo.id);
+			hashParts.push(JSON.stringify([repo.id, "unavailable"]));
+			continue;
+		}
+		const tree = runGit(repoRoot, [
+			"rev-parse",
+			"--verify",
+			"--quiet",
+			"HEAD:./"
+		])?.trim();
+		const staged = runGit(repoRoot, [
+			"diff",
+			"--cached",
+			"--raw",
+			"--no-abbrev",
+			"--no-renames",
+			"--relative",
+			"-z",
+			"--",
+			"."
+		]);
+		hashParts.push(JSON.stringify([
+			repo.id,
+			repo.path,
+			tree,
+			staged === null ? null : sha(staged)
+		]));
+		for (const file of changes) {
+			changedFiles.push(file);
+			const digest = file.status === "deleted" ? "deleted" : fileDigest(path.join(repoRoot, file.path));
+			const part = JSON.stringify([
+				repo.id,
+				file.status,
+				file.path,
+				digest
+			]);
+			hashParts.push(part);
+			const rel = path.posix.join(slash(repo.path), file.path);
+			if (rel === wikiRoot || rel.startsWith(`${wikiRoot}/`)) {
+				changedWikiFiles.push(file);
+				continue;
 			}
-			hashParts.push(`${repo.id}:${status}:${rel}:${contentDigest}`);
+			if (rel === ".lumine/wiki.lock.json" || /^docs\/(?:plans|specs|product-specs|exec-plans|validation)\//.test(rel)) continue;
+			if (REFERENCE_ATTACHMENT.test(file.path) || REFERENCE_ATTACHMENT.test(rel)) continue;
+			if (DOC_ONLY_EXT.test(file.path) && (file.path.startsWith("docs/") || /^(?:README|AGENTS|CHANGELOG|SECURITY)/i.test(file.path))) continue;
+			changedCodeFiles.push(file);
+			codeParts.push(part);
 		}
 	}
-	hashParts.sort();
-	const changedWikiFiles = changedFiles.filter((f) => f.path === wikiRoot || f.path.startsWith(`${wikiRoot}/`));
-	const changedCodeFiles = changedFiles.filter((f) => {
-		if (f.path === wikiRoot || f.path.startsWith(`${wikiRoot}/`)) return false;
-		if (f.path === ".lumine/wiki.lock.json") return false;
-		if (f.path.startsWith("docs/plans/") || f.path.startsWith("docs/specs/") || f.path.startsWith("docs/product-specs/") || f.path.startsWith("docs/exec-plans/") || f.path.startsWith("docs/validation/")) return false;
-		if (DOC_ONLY_EXT.test(f.path) && (f.path.startsWith("docs/") || /^(?:README|AGENTS|CHANGELOG|SECURITY)/i.test(f.path))) return false;
-		return true;
-	});
-	const changedUiFiles = changedCodeFiles.filter((f) => f.status !== "deleted" && UI_EXT.test(f.path));
+	const changedUiFiles = changedCodeFiles.filter((f) => f.status !== "deleted" && isTasteCandidate(f.path));
 	return {
-		fingerprint: hashParts.length ? sha(hashParts.join("\n")) : "clean",
-		isGit: anyGit,
+		fingerprint: fingerprint(hashParts),
+		codeFingerprint: fingerprint(codeParts),
+		unavailableRepositories,
+		isGit: unavailableRepositories.length < config.repositories.length,
 		changedFiles,
 		changedCodeFiles,
 		changedUiFiles,
@@ -112,7 +118,13 @@ function readVerifyReceipt(root) {
 }
 function hasValidVerifyReceipt(root, workspaceFingerprint) {
 	const receipt = readVerifyReceipt(root);
-	return Boolean(receipt && receipt.ok && receipt.workspaceFingerprint === workspaceFingerprint);
+	if (!receipt || receipt.ok !== true || receipt.workspaceFingerprint !== workspaceFingerprint || !Array.isArray(receipt.checks)) return false;
+	if (!receipt.checks.length || receipt.checks.some((step) => step?.ok !== true || typeof step.name !== "string")) return false;
+	const commands = loadProjectConfig(root).verify?.commands ?? [];
+	if (!commands.length) return receipt.commandStatus === "not-configured";
+	if (receipt.commandStatus !== "passed") return false;
+	const executed = receipt.checks.filter((step) => step.name.startsWith("cmd:"));
+	return executed.length === commands.length && executed.every((step, i) => step.name === `cmd:${commands[i]}`);
 }
 function writeVerifyReceipt(root, receipt) {
 	const file = verifyReceiptPath(root);
@@ -125,11 +137,22 @@ function runVerify(root, options = {}) {
 	const config = loadProjectConfig(root);
 	const state = computeWorkspaceState(root);
 	const checks = [];
+	const zh = config.locale === "zh-CN";
+	if (state.unavailableRepositories.length) {
+		const ids = state.unavailableRepositories.join(", ");
+		checks.push({
+			name: "git",
+			ok: true,
+			level: "warning",
+			summary: zh ? `${ids} 缺少 Git 增量依据，无法核对这些目录的代码变更和 UI 扫描范围。` : `Git change data unavailable for ${ids}. Code changes and incremental UI coverage are unknown there.`
+		});
+	}
 	const health = runChecks(root, "health");
 	checks.push({
 		name: "health",
 		ok: health.ok,
 		summary: health.ok ? "Project health & contracts passed" : `${health.issues.length} health issue(s)`,
+		...health.ok && health.issues.length ? { level: "warning" } : {},
 		...health.issues.length ? { details: health.issues.map((i) => `[${i.code}] ${i.message}`) } : {}
 	});
 	try {
@@ -153,23 +176,23 @@ function runVerify(root, options = {}) {
 		name: "plans",
 		ok: planCheck.ok,
 		summary: planCheck.ok ? `Plans & Designs passed (${planCheck.packages.length} packages)` : `${planCheck.issues.length} plan issue(s)`,
+		...planCheck.ok && planCheck.issues.length ? { level: "warning" } : {},
 		...planCheck.issues.length ? { details: planCheck.issues.map((i) => `[${i.code}] ${i.path ? `${i.path}: ` : ""}${i.message}`) } : {}
 	});
-	if (state.changedUiFiles.length > 0) {
-		const tasteDetails = [];
-		for (const file of state.changedUiFiles.slice(0, 20)) {
-			const repo = config.repositories.find((r) => r.id === file.repoId);
-			const rel = repo && repo.path !== "." ? slash(path.posix.join(repo.path, file.path)) : file.path;
-			const res = runChecks(root, "taste", rel);
-			for (const issue of res.issues) tasteDetails.push(`${issue.path ?? rel}: ${issue.message}`);
-		}
-		checks.push({
-			name: "taste",
-			ok: tasteDetails.length === 0,
-			summary: tasteDetails.length === 0 ? `UI taste check passed (${Math.min(state.changedUiFiles.length, 20)} dirty UI files)` : `${tasteDetails.length} placeholder/UI issue(s)`,
-			...tasteDetails.length ? { details: tasteDetails } : {}
-		});
-	}
+	const targets = state.changedUiFiles.map((file) => {
+		const repo = config.repositories.find((r) => r.id === file.repoId);
+		return path.posix.join(slash(repo.path), file.path);
+	});
+	const taste = scanTaste(root, targets, 20);
+	const details = [...taste.issues.map((issue) => `[${issue.code}] ${issue.message}`), ...taste.coverage.unscanned.map((file) => zh ? `超出上限，未扫描 ${file}` : `Not scanned (limit): ${file}`)];
+	checks.push({
+		name: "taste",
+		ok: taste.ok,
+		...taste.ok ? { level: details.length ? "warning" : "info" } : {},
+		coverage: taste.coverage,
+		summary: tasteSummary(taste.coverage, zh),
+		...details.length ? { details } : {}
+	});
 	if (options.designTarget) {
 		const design = runChecks(root, "design", options.designTarget);
 		checks.push({
@@ -179,8 +202,9 @@ function runVerify(root, options = {}) {
 			...design.issues.length ? { details: design.issues.map((i) => `[${i.code}] ${i.message}`) } : {}
 		});
 	}
-	const verifyCommands = Array.isArray(config.verify?.commands) ? config.verify.commands : [];
-	if (!options.skipCommands && verifyCommands.length > 0) {
+	const verifyCommands = config.verify?.commands ?? [];
+	let commandStatus = !verifyCommands.length ? "not-configured" : options.skipCommands ? "skipped" : "passed";
+	if (commandStatus === "passed") {
 		for (const cmd of verifyCommands) {
 			try {
 				execSync(cmd, {
@@ -195,6 +219,7 @@ function runVerify(root, options = {}) {
 					summary: `Passed: ${cmd}`
 				});
 			} catch (error) {
+				commandStatus = "failed";
 				const err = error;
 				const tail = [err.stderr, err.stdout].filter(Boolean).join("\n").trim().split(/\r?\n/).slice(-8);
 				checks.push({
@@ -205,17 +230,25 @@ function runVerify(root, options = {}) {
 				});
 			}
 		}
+	} else {
+		checks.push({
+			name: "commands",
+			ok: true,
+			level: "info",
+			summary: commandStatus === "skipped" ? zh ? `已跳过 ${verifyCommands.length} 条项目验证命令。` : `Skipped ${verifyCommands.length} project command(s).` : zh ? "未配置项目验证命令。" : "No project commands configured."
+		});
 	}
 	let needsSyncDocs = [];
 	try {
 		const lens = analyzeChangeLens(root, { range: "working" });
-		needsSyncDocs = lens.affectedDocuments.filter((d) => d.syncStatus === "needs-sync").map((d) => d.id);
+		needsSyncDocs = lens.affectedDocuments.map((d) => d.id);
 	} catch {}
 	const ok = checks.every((c) => c.ok);
 	const receipt = {
 		schemaVersion: 1,
 		ok,
 		workspaceFingerprint: state.fingerprint,
+		commandStatus,
 		verifiedAt: new Date().toISOString(),
 		checks,
 		needsSyncDocs,

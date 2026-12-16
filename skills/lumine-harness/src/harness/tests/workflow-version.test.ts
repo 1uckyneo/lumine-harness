@@ -46,6 +46,10 @@ test("version uses the fallback global location and reports missing or invalid m
   const file = path.join(home, ".codex/skills/lumine-harness/assets/harness/root.json");
   put(file, manifest("3.9.0"));
   assert.match(run("--version"), /Project version\s+3\.1\.0\nGlobal Skill version\s+3\.9\.0/);
+  for (const broken of ["{", manifest("invalid"), {kind: "other", distributionVersion: "1.2.3"}]) {
+    put(path.join(home, ".agents/skills/lumine-harness/assets/harness/root.json"), broken);
+    assert.equal(JSON.parse(run("version", "--json")).globalVersion, "3.9.0");
+  }
   put(file, "{");
   assert.match(run("version"), /Project version\s+3\.1\.0\nGlobal Skill version\s+unknown/);
   put(file, manifest("not-a-version"));

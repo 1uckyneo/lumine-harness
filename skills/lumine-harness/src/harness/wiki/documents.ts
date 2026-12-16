@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isMap, isPair, isSeq, parse as parseYaml, parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml';
-import { atomicWrite, containedPath, hash, readJson, slash, wikiConfig } from './files.ts';
-import { parseSections } from './sections.ts';
+import { atomicWrite, containedPath, hash, isExcluded, readJson, slash, wikiConfig } from './files.ts';
+import { diagramSource, parseSections } from './sections.ts';
 import { resolveAliasReference } from './references.ts';
 import { htmlFences, parseViewBlock, viewFences } from './view-blocks.ts';
 import type { CheckIssue, Collection, Diagram, InlineHtmlBlock, KnowledgeDocument, KnowledgeMeta, Relation, SourceRef, WikiPillar } from './types.ts';
@@ -298,6 +298,29 @@ export function mermaidStatements(code: string): string {
   return code.replace(/^[ \t]*%%.*$/gm, '').trim();
 }
 
+/** Visit the source buttons of a parsed view without reinterpreting its text as Markdown. */
+export function visitViewSources(block: ReturnType<typeof parseViewBlock>, visit: (source: string, title?: string, symbol?: string) => void) {
+  if (block.type === 'codemap') {
+    for (const item of block.items) visit(item.source, `${item.layer}：${item.role}`, item.symbol);
+  } else if (block.type === 'decision' || block.type === 'callout') {
+    if (block.source) visit(block.source, block.title);
+  } else if (block.type === 'code') {
+    if (block.source) visit(block.source, block.caption || block.title);
+  } else if (block.type === 'steps') {
+    for (const step of block.items) {
+      if (step.source) visit(step.source, step.title);
+      if (step.code?.source) visit(step.code.source, step.code.caption || step.title);
+    }
+  } else if (block.type === 'tabs') {
+    for (const tab of block.tabs) {
+      if (tab.source) visit(tab.source, tab.label, tab.symbol);
+      if (tab.code?.source) visit(tab.code.source, tab.code.caption || tab.label);
+    }
+  } else if (block.type === 'metrics') {
+    for (const item of block.items) if (item.source) visit(item.source, item.label);
+  }
+}
+
 export function parseDocument(markdown: string, relative: string, collection: Collection = 'wiki', defaultRepoId = 'project'): KnowledgeDocument {
   if (markdown.length > 2_000_000) throw new Error('DOCUMENT_TOO_LARGE');
   const { value, body, structured } = documentParts(markdown, collection);
@@ -443,27 +466,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   for (const fence of viewFences(body)) {
     let block: ReturnType<typeof parseViewBlock>;
     try { block = parseViewBlock(fence.value); } catch { continue; }
-    if (block.type === 'codemap') {
-      for (const item of block.items) attachToSection(fence.line, ensureSource(item.source, `${item.layer}：${item.role}`, item.symbol));
-    } else if (block.type === 'decision' || block.type === 'callout') {
-      if (block.source) attachToSection(fence.line, ensureSource(block.source, block.title));
-    } else if (block.type === 'code') {
-      if (block.source) attachToSection(fence.line, ensureSource(block.source, block.caption || block.title));
-    } else if (block.type === 'steps') {
-      for (const step of block.items) {
-        if (step.source) attachToSection(fence.line, ensureSource(step.source, step.title));
-        if (step.code?.source) attachToSection(fence.line, ensureSource(step.code.source, step.code.caption || step.title));
-      }
-    } else if (block.type === 'tabs') {
-      for (const tab of block.tabs) {
-        if (tab.source) attachToSection(fence.line, ensureSource(tab.source, tab.label, tab.symbol));
-        if (tab.code?.source) attachToSection(fence.line, ensureSource(tab.code.source, tab.code.caption || tab.label));
-      }
-    } else if (block.type === 'metrics') {
-      for (const item of block.items) {
-        if (item.source) attachToSection(fence.line, ensureSource(item.source, item.label));
-      }
-    }
+    visitViewSources(block, (source, label, symbol) => attachToSection(fence.line, ensureSource(source, label, symbol)));
   }
 
   if (!meta.repositories.length) meta.repositories = [...new Set(meta.sources.map((source) => source.repoId))];
@@ -524,8 +527,9 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   for (const diagram of diagrams) {
     if (hasExplicitDiagrams && !diagram.sources.length) issues.push(`DIAGRAM_SOURCES_MISSING:${diagram.id}`);
     for (const source of diagram.sources) if (!meta.sources.some((entry) => entry.id === source)) issues.push(`DIAGRAM_SOURCE_UNKNOWN:${diagram.id}:${source}`);
-    if (diagram.code.length > 50000 || (diagram.code.match(/-->|--\)|==>|->>|-->>/g)?.length ?? 0) > 300) issues.push(`DIAGRAM_TOO_LARGE:${diagram.id}`);
-    if (/%%\{|^---\s*$|\bclick\s|<\/?(?:script|iframe)|javascript:|https?:\/\//mi.test(diagram.code)) issues.push(`DIAGRAM_UNSAFE:${diagram.id}`);
+    const { tooLarge, unsafe } = diagramSource(diagram.code);
+    if (tooLarge) issues.push(`DIAGRAM_TOO_LARGE:${diagram.id}`);
+    if (unsafe) issues.push(`DIAGRAM_UNSAFE:${diagram.id}`);
   }
   if (collection === 'wiki') {
     if (!meta.summary) issues.push('SUMMARY_MISSING');
@@ -565,6 +569,7 @@ export function listDocuments(root: string, collections: Collection[] = ['wiki']
       for (const entry of readdirSync(directoryPath, { withFileTypes: true })) {
         if (entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
         const file = path.join(directoryPath, entry.name);
+        if (isExcluded(slash(path.relative(root, file)))) continue;
         if (entry.isDirectory()) {
           if (collection === 'plan' && !options.includeHistorical && /^(completed|archived|history|historical)$/i.test(entry.name)) continue;
           visit(file); continue;

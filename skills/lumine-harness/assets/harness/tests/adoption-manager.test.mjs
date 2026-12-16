@@ -4,11 +4,13 @@ import { loadProjectConfig, resolveDesignConfig } from "../core/project-config.m
 import { canonicalSkillsRoot, projectRuntimeRoot, resolveHarnessRoot } from "../core/root-resolver.mjs";
 import { discoverSharedSkills } from "../core/skill-catalog.mjs";
 import { resolveSkillPackageRoot } from "../core/runtime-layout.mjs";
+import { resolveWikiReaderDir } from "../wiki/files.mjs";
 import { getSessionStatePath } from "../core/work-status.mjs";
 import { runChecks } from "../check.mjs";
 import { applyProposal, createProposal, finalizeProposal, inspectTarget, pruneMigrations, rollbackProposal } from "../../../scripts/harness-manager.mjs";
+import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
@@ -950,7 +952,7 @@ test("deselection requires ownership metadata and does not touch unrelated unsel
 		f.clean();
 	}
 });
-test("inspectTarget detects monorepo-fullstack workspace, verify commands, dev services, missing gitignore, and upgrades preserve .lumine/wiki-navigation.json", () => {
+test("inspectTarget identifies workspace scripts without inferring app roles and upgrades preserve .lumine/wiki-navigation.json", () => {
 	const f = fixture();
 	try {
 		writeFileSync(path.join(f.root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n  - packages/*\n");
@@ -978,7 +980,8 @@ test("inspectTarget detects monorepo-fullstack workspace, verify commands, dev s
 			dependencies: { "@nestjs/core": "^11.0.0" }
 		}));
 		const inspected = inspectTarget(f.root);
-		assert.equal(inspected.topology, "monorepo-fullstack");
+		assert.equal(inspected.topology, "monorepo");
+		assert.ok(inspected.candidateDevServices.every((entry) => entry.kind === "script"));
 		assert.ok(inspected.candidateVerifyCommands.some((c) => c.includes("typecheck")));
 		assert.ok(inspected.candidateVerifyCommands.some((c) => c.includes("test")));
 		assert.ok(inspected.candidateDevServices.some((s) => s.name === "web"));
@@ -999,6 +1002,457 @@ test("inspectTarget detects monorepo-fullstack workspace, verify commands, dev s
 		assert.equal(up.operations.some((op) => op.path === ".lumine/wiki-navigation.json" && op.action === "delete"), false);
 		applyProposal(f.save(up));
 		assert.equal(readFileSync(path.join(f.root, ".lumine/wiki-navigation.json"), "utf8"), navContent);
+	} finally {
+		f.clean();
+	}
+});
+test("inspect keeps subproject scripts, manifests and infrastructure separate from service and verification decisions", () => {
+	const f = fixture();
+	try {
+		for (const dir of [
+			"server",
+			"web",
+			"custom-tool/.git"
+		]) mkdirSync(path.join(f.root, dir), { recursive: true });
+		writeFileSync(path.join(f.root, "go.mod"), "module example.org/lib\n");
+		writeFileSync(path.join(f.root, "server/go.mod"), "module example.org/lib2\n");
+		writeFileSync(path.join(f.root, "custom-tool/pyproject.toml"), "[project]\nname='tool'\n");
+		writeFileSync(path.join(f.root, "web/package.json"), JSON.stringify({ scripts: {
+			test: "custom tests",
+			"ci:check": "configured validation"
+		} }));
+		writeFileSync(path.join(f.root, "compose.yml"), "services: {}\n");
+		writeFileSync(path.join(f.root, "pnpm-workspace.yaml"), "packages: []\n");
+		const inspected = inspectTarget(f.root);
+		assert.equal(inspected.signals.monorepo, false);
+		assert.equal(inspected.signals.backend, false);
+		assert.equal(inspected.signals.database, false);
+		assert.equal(inspected.signals.dockerCompose, true);
+		assert.deepEqual(inspected.infrastructure, ["compose.yml"]);
+		assert.deepEqual(inspected.candidateDevServices, []);
+		assert.deepEqual(inspected.candidateVerifyCommands, []);
+		assert.deepEqual(inspected.manifests.find((item) => item.path === "web/package.json")?.scriptKeys, ["ci:check", "test"]);
+		for (const file of [
+			"server/go.mod",
+			"custom-tool/pyproject.toml",
+			"go.mod"
+		]) assert.ok(inspected.manifests.some((item) => item.path === file));
+		assert.deepEqual(inspected.childRepositories, ["custom-tool"]);
+		const proposal = createProposal(f.root);
+		assert.deepEqual(proposal.project.repositories, [{
+			id: "project",
+			path: "."
+		}]);
+		assert.deepEqual(proposal.project.wiki.watchScopes, [{
+			repoId: "project",
+			path: "."
+		}]);
+		assert.ok(proposal.warnings.some((line) => line.includes("custom-tool")));
+		assert.equal(proposal.project.verify, undefined);
+	} finally {
+		f.clean();
+	}
+});
+test("inspection identifies inaccessible subdirectories without losing other facts or masking root errors", (t) => {
+	const f = fixture();
+	const root = fs.realpathSync(f.root);
+	mkdirSync(path.join(root, "pgdata/.git"), { recursive: true });
+	writeFileSync(path.join(root, ".gitignore"), "pgdata/\n");
+	writeFileSync(path.join(root, "go.mod"), "module example.org/lib\n");
+	const read = fs.readdirSync;
+	let denied = path.join(root, "pgdata");
+	const fault = t.mock.method(fs, "readdirSync", (dir, options) => {
+		if (dir === denied) throw Object.assign(new Error("Cannot inspect directory"), { code: "EACCES" });
+		return read(dir, options);
+	});
+	syncBuiltinESMExports();
+	try {
+		const p = createProposal(root);
+		assert.deepEqual(p.inspect.skippedDirectories, ["pgdata"]);
+		assert.ok(p.warnings.some((line) => line.includes("pgdata")));
+		assert.deepEqual(p.inspect.manifests, [{ path: "go.mod" }]);
+		assert.deepEqual(p.inspect.childRepositories, []);
+		denied = root;
+		assert.throws(() => inspectTarget(root), /Cannot inspect directory/);
+	} finally {
+		fault.mock.restore();
+		syncBuiltinESMExports();
+		f.clean();
+	}
+});
+test("declared navigation norms precede legacy indexes without making every guide mandatory", () => {
+	for (const locale of ["zh-CN", "en"]) {
+		const f = fixture();
+		try {
+			mkdirSync(path.join(f.root, ".lumine"));
+			mkdirSync(path.join(f.root, "docs/repowiki/engineering"), { recursive: true });
+			mkdirSync(path.join(f.root, "docs/repowiki/guides"));
+			writeFileSync(path.join(f.root, "docs/repowiki/engineering/README.md"), "# Legacy\n");
+			writeFileSync(path.join(f.root, "docs/repowiki/README.md"), "---\nid: home\ntype: overview\n---\n# Overview\n");
+			writeFileSync(path.join(f.root, "docs/repowiki/guides/ui.md"), "---\nid: ui\ntype: guide\n---\n# Interface conventions\n");
+			writeFileSync(path.join(f.root, "docs/repowiki/guides/other.md"), "# Optional reading\n");
+			writeFileSync(path.join(f.root, ".lumine/wiki-navigation.json"), JSON.stringify({
+				schemaVersion: 1,
+				overview: "home",
+				unlisted: [],
+				norms: [{
+					id: "ui",
+					scope: "When editing UI"
+				}],
+				groups: [
+					{
+						id: "understand",
+						sections: []
+					},
+					{
+						id: "reference",
+						sections: []
+					},
+					{
+						id: "operate",
+						sections: [{
+							id: "standards",
+							title: "Standards",
+							documents: ["ui"]
+						}]
+					}
+				]
+			}));
+			const p = createProposal(f.root, { locale });
+			const body = Buffer.from(p.operations.find((entry) => entry.path === "AGENTS.md").content, "base64").toString();
+			assert.match(body, /\.lumine\/wiki-navigation\.json/);
+			assert.match(body, /norms/);
+			assert.doesNotMatch(body, /engineering\/README|guides\/other/);
+			assert.ok(p.warnings.some((line) => line.includes("guides")));
+		} finally {
+			f.clean();
+		}
+	}
+});
+test("unknown project schema cannot be downgraded, while unversioned projects remain upgradeable", () => {
+	const f = fixture();
+	try {
+		mkdirSync(path.join(f.root, ".lumine"));
+		const config = path.join(f.root, ".lumine/project.json");
+		writeFileSync(config, "{}");
+		assert.equal(createProposal(f.root, { mode: "upgrade" }).project.schemaVersion, 2);
+		for (const version of [
+			999,
+			"4",
+			null
+		]) {
+			const body = JSON.stringify({
+				schemaVersion: version,
+				custom: "preserve"
+			});
+			writeFileSync(config, body);
+			assert.throws(() => createProposal(f.root, { mode: "upgrade" }), /Unsupported project schemaVersion/);
+			assert.equal(readFileSync(config, "utf8"), body);
+			assert.equal(existsSync(path.join(f.root, ".lumine-migrations")), false);
+		}
+	} finally {
+		f.clean();
+	}
+});
+test("proposal and apply reject unknown manifest versions and incompatible workflow overrides before writing", () => {
+	const f = fixture();
+	try {
+		const original = f.save(createProposal(f.root));
+		mkdirSync(path.join(f.root, ".lumine"));
+		for (const [name, key] of [
+			["project", "workflowVersion"],
+			["root", "schemaVersion"],
+			["managed", "schemaVersion"]
+		]) {
+			const file = path.join(f.root, ".lumine", name + ".json");
+			const body = JSON.stringify({
+				schemaVersion: 2,
+				[key]: 888
+			});
+			writeFileSync(file, body);
+			const expected = new RegExp("Unsupported " + name + " " + key);
+			assert.throws(() => createProposal(f.root, { mode: "upgrade" }), expected);
+			assert.throws(() => applyProposal(original), expected);
+			assert.equal(readFileSync(file, "utf8"), body);
+			rmSync(file);
+			const overrides = { [".lumine/" + name + ".json"]: Buffer.from(body).toString("base64") };
+			assert.throws(() => createProposal(f.root, {
+				mode: "upgrade",
+				overrides
+			}), /Unsupported .*Version/);
+		}
+		writeFileSync(path.join(f.root, ".lumine/project.json"), "{\"schemaVersion\":2,\"workflowVersion\":3}");
+		for (const patch of [
+			{ workflowVersion: 888 },
+			{ workflowVersion: 2 },
+			{ schemaVersion: 888 }
+		]) {
+			const overrides = { ".lumine/project.json": Buffer.from(JSON.stringify(patch)).toString("base64") };
+			assert.throws(() => createProposal(f.root, {
+				mode: "upgrade",
+				overrides
+			}), /version/i);
+		}
+		assert.equal(existsSync(path.join(f.root, ".lumine-migrations")), false);
+	} finally {
+		f.clean();
+	}
+});
+test("partial config overrides preserve nested choices, replace lists and reject stale scope references", () => {
+	const f = fixture();
+	try {
+		const config = path.join(f.root, ".lumine/project.json");
+		mkdirSync(path.dirname(config));
+		const old = {
+			schemaVersion: 2,
+			workflowVersion: 2,
+			locale: "en",
+			repositories: [{
+				id: "project",
+				path: "."
+			}],
+			wiki: {
+				root: "docs/old",
+				maxCards: 2,
+				watchScopes: [{
+					repoId: "project",
+					path: "src"
+				}],
+				custom: true
+			},
+			verify: {
+				commands: ["old", "other"],
+				custom: 1
+			},
+			extensions: { team: {
+				color: "red",
+				size: 1
+			} }
+		};
+		writeFileSync(config, JSON.stringify(old));
+		const plan = (patch) => createProposal(f.root, {
+			mode: "upgrade",
+			overrides: { ".lumine/project.json": Buffer.from(JSON.stringify(patch)).toString("base64") }
+		});
+		assert.throws(() => plan({ repositories: [{
+			id: "lib",
+			path: "."
+		}] }), /registered repoId/);
+		assert.throws(() => plan({ wiki: { watchScopes: [{
+			repoId: "project",
+			path: "../outside"
+		}] } }), /escapes/);
+		assert.equal(existsSync(path.join(f.root, ".lumine-migrations")), false);
+		const file = f.save(plan({
+			wiki: { root: "docs/knowledge" },
+			verify: { commands: ["new"] },
+			extensions: { team: { size: 2 } }
+		}));
+		applyProposal(file);
+		assert.equal(finalizeProposal(file).status, "complete");
+		const actual = JSON.parse(readFileSync(config, "utf8"));
+		assert.deepEqual(actual.wiki, {
+			...old.wiki,
+			root: "docs/knowledge"
+		});
+		assert.deepEqual(actual.verify, {
+			commands: ["new"],
+			custom: 1
+		});
+		assert.deepEqual(actual.extensions.team, {
+			color: "red",
+			size: 2
+		});
+		assert.deepEqual(loadProjectConfig(f.root).wiki.watchScopes, old.wiki.watchScopes);
+		assert.deepEqual(rollbackProposal(file).conflicts, []);
+		assert.equal(readFileSync(config, "utf8"), JSON.stringify(old));
+	} finally {
+		f.clean();
+	}
+});
+test("finalization requires both ignore protections while allowing unrelated edits", () => {
+	const f = fixture();
+	try {
+		const ignore = path.join(f.root, ".gitignore");
+		const proposal = f.save(createProposal(f.root));
+		applyProposal(proposal);
+		const rules = readFileSync(ignore, "utf8");
+		for (const line of [".lumine/local/", ".lumine-migrations/"]) {
+			writeFileSync(ignore, rules + "!" + line + "\n");
+			assert.throws(() => finalizeProposal(proposal), /Restore \.gitignore protection/);
+			assert.equal(JSON.parse(readFileSync(path.join(f.root, ".lumine/root.json"), "utf8")).migrationStatus, "applied");
+		}
+		writeFileSync(ignore, "other/\n/.lumine/local/\n/.lumine-migrations/\n");
+		assert.equal(finalizeProposal(proposal).status, "complete");
+	} finally {
+		f.clean();
+	}
+});
+test("one reviewed ignore operation and explicit project choices survive interruption, resume and rollback", () => {
+	for (const resume of [true, false]) {
+		const f = fixture();
+		try {
+			const config = path.join(f.root, ".lumine/project.json");
+			const ignore = path.join(f.root, ".gitignore");
+			const original = {
+				schemaVersion: 3,
+				topology: "library-or-cli",
+				locale: "zh-CN",
+				modules: ["cli"],
+				verify: { commands: ["make ci"] },
+				extensions: { team: true },
+				repositories: [{
+					id: "lib",
+					path: "."
+				}]
+			};
+			mkdirSync(path.dirname(config));
+			writeFileSync(config, JSON.stringify(original));
+			writeFileSync(path.join(f.root, "go.mod"), "module example.org/lib\n");
+			writeFileSync(ignore, "previous/\r\n.lumine-migrations/\r\n");
+			const p = createProposal(f.root, {
+				mode: "upgrade",
+				overrides: { ".gitignore": Buffer.from("custom-docs/\r\n.lumine/local/\r\n").toString("base64") }
+			});
+			assert.equal(p.operations.filter((op) => op.path === ".gitignore").length, 1);
+			assert.ok(p.warnings.some((msg) => msg.includes(original.topology) && msg.includes(p.inspect.topology)));
+			const file = f.save(p);
+			assert.throws(() => applyProposal(file, { failAfterIgnore: true }), /ignore write/);
+			const expected = "custom-docs/\r\n.lumine/local/\r\n.lumine-migrations/\r\n";
+			assert.equal(readFileSync(ignore, "utf8"), expected);
+			if (resume) {
+				assert.equal(applyProposal(file).status, "applied");
+				assert.equal(readFileSync(ignore, "utf8"), expected);
+				const actual = JSON.parse(readFileSync(config, "utf8"));
+				for (const [key, value] of Object.entries(original)) assert.deepEqual(actual[key], value);
+				assert.equal(finalizeProposal(file).status, "complete");
+			}
+			assert.deepEqual(rollbackProposal(file).conflicts, []);
+			assert.equal(readFileSync(ignore, "utf8"), "previous/\r\n.lumine-migrations/\r\n");
+			assert.equal(readFileSync(config, "utf8"), JSON.stringify(original));
+		} finally {
+			f.clean();
+		}
+	}
+});
+test("runtime-only previews and application both reject retiring files under a custom Wiki root", () => {
+	const f = fixture();
+	try {
+		const config = {
+			schemaVersion: 2,
+			locale: "en",
+			wiki: { root: "./docs/" }
+		};
+		applyProposal(f.save(createProposal(f.root, { overrides: { ".lumine/project.json": Buffer.from(JSON.stringify(config)).toString("base64") } })));
+		const rel = "docs/index.md";
+		mkdirSync(path.join(f.root, "docs"), { recursive: true });
+		writeFileSync(path.join(f.root, rel), "# Project content\n");
+		const p = createProposal(f.root, {
+			mode: "upgrade",
+			reviewedRetirements: [rel]
+		});
+		assert.equal(p.knowledgeMode, "preserve");
+		assert.equal(p.operations.find((op) => op.path === rel)?.action, "conflict");
+		assert.ok(p.warnings.some((msg) => msg.includes("KNOWLEDGE_PRESERVE_CONFLICT") && msg.includes(rel)));
+		assert.throws(() => applyProposal(f.save(p)), /conflicts/);
+		assert.equal(readFileSync(path.join(f.root, rel), "utf8"), "# Project content\n");
+		const safe = createProposal(f.root, { mode: "upgrade" });
+		assert.equal(safe.operations.find((op) => op.path === rel)?.action, "preserve");
+		assert.equal(applyProposal(f.save(safe)).status, "applied");
+	} finally {
+		f.clean();
+	}
+});
+test("a failed local reader hint switch never completes and its original bytes are restored after resume", (t) => {
+	const f = fixture();
+	const env = process.env.LUMINE_READER_DIR;
+	delete process.env.LUMINE_READER_DIR;
+	const rel = ".lumine/local/reader-source.json";
+	const hint = path.join(f.root, rel);
+	const older = path.join(f.root, "old-reader");
+	const original = JSON.stringify({
+		readerDir: older,
+		original: true
+	});
+	try {
+		const initial = f.save(createProposal(f.root));
+		applyProposal(initial);
+		finalizeProposal(initial);
+		mkdirSync(older);
+		writeFileSync(path.join(older, "index.html"), "Previous reader");
+		writeFileSync(hint, original);
+		const proposal = createProposal(f.root, { mode: "upgrade" });
+		const file = f.save(proposal);
+		const op = proposal.operations.find((item) => item.path === rel);
+		assert.equal(op.action, "write");
+		assert.equal(op.mode, 384);
+		const rename = fs.renameSync;
+		const fault = t.mock.method(fs, "renameSync", (from, to) => {
+			if (to === path.join(proposal.targetRoot, rel)) throw new Error("Write denied for reader-source.json");
+			rename(from, to);
+		});
+		syncBuiltinESMExports();
+		try {
+			assert.throws(() => applyProposal(file), /Write denied for reader-source.json/);
+		} finally {
+			fault.mock.restore();
+			syncBuiltinESMExports();
+		}
+		assert.throws(() => finalizeProposal(file), /incomplete/);
+		assert.equal(fs.readdirSync(path.dirname(hint)).some((name) => name.startsWith("reader-source.json.lumine-")), false);
+		assert.equal(readFileSync(hint, "utf8"), original);
+		assert.equal(resolveWikiReaderDir(f.root), older);
+		assert.equal(applyProposal(file).status, "applied");
+		assert.equal(resolveWikiReaderDir(f.root), path.dirname(op.source));
+		assert.equal(JSON.parse(readFileSync(path.join(f.root, ".lumine/managed.json"), "utf8")).files[rel], undefined);
+		assert.equal(finalizeProposal(file).status, "complete");
+		assert.deepEqual(rollbackProposal(file).conflicts, []);
+		assert.equal(readFileSync(hint, "utf8"), original);
+		assert.equal(resolveWikiReaderDir(f.root), older);
+	} finally {
+		if (env !== undefined) process.env.LUMINE_READER_DIR = env;
+		f.clean();
+	}
+});
+test("a reviewed first-adoption config supplies explicit scope and commands without promoting sibling repositories", () => {
+	const f = fixture();
+	try {
+		for (const dir of ["core/.git", "other/.git"]) mkdirSync(path.join(f.root, dir), { recursive: true });
+		const selected = {
+			schemaVersion: 2,
+			locale: "zh-CN",
+			topology: "library-or-cli",
+			selectedAdapters: ["codex"],
+			repositories: [{
+				id: "library",
+				path: "core"
+			}],
+			verify: { commands: ["make check"] }
+		};
+		const p = createProposal(f.root, { overrides: { ".lumine/project.json": Buffer.from(JSON.stringify(selected)).toString("base64") } });
+		const file = f.save(p);
+		assert.equal(applyProposal(file).status, "awaiting_host_verification");
+		const config = JSON.parse(readFileSync(path.join(f.root, ".lumine/project.json"), "utf8"));
+		for (const [key, value] of Object.entries(selected)) assert.deepEqual(config[key], value);
+		assert.deepEqual(config.wiki.watchScopes, [{
+			repoId: "library",
+			path: "."
+		}]);
+		assert.ok(existsSync(path.join(f.root, ".codex/hooks.json")));
+		assert.deepEqual(rollbackProposal(file).conflicts, []);
+	} finally {
+		f.clean();
+	}
+});
+test("a later negation cannot expose the migration journal after a reviewed ignore override", () => {
+	const f = fixture();
+	try {
+		const body = ".lumine/local/\n.lumine-migrations/\n!.lumine-migrations/\n";
+		const p = createProposal(f.root, { overrides: { ".gitignore": Buffer.from(body).toString("base64") } });
+		const action = p.operations.find((op) => op.path === ".gitignore");
+		assert.equal(Buffer.from(action.content, "base64").toString(), body + ".lumine-migrations/\n");
+		applyProposal(f.save(p));
+		assert.ok(!inspectTarget(f.root).missingGitignorePatterns.includes(".lumine-migrations/"));
 	} finally {
 		f.clean();
 	}

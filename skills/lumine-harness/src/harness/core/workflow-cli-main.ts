@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { readRootManifest, requireHarnessRoot } from "./root-resolver.ts";
 import { globalSkillAssetRoots } from "./runtime-layout.ts";
@@ -11,14 +11,14 @@ function distributionVersion(value: unknown): string | null {
 }
 
 function globalSkillVersion(): string | null {
-  try {
-    const assets = globalSkillAssetRoots().find((directory) => existsSync(path.join(directory, "harness/root.json")));
-    if (!assets) return null;
-    const manifest = JSON.parse(readFileSync(path.join(assets, "harness/root.json"), "utf8"));
-    return manifest?.kind === "lumine-root" ? distributionVersion(manifest.distributionVersion) : null;
-  } catch {
-    return null;
+  for (const assets of globalSkillAssetRoots()) {
+    try {
+      const manifest = JSON.parse(readFileSync(path.join(assets, "harness/root.json"), "utf8"));
+      const version = manifest?.kind === "lumine-root" && distributionVersion(manifest.distributionVersion);
+      if (version) return version;
+    } catch { /* An unreadable installation must not hide a valid fallback. */ }
   }
+  return null;
 }
 
 function versions(root: string) {
@@ -109,9 +109,12 @@ export function runWorkflowCli(): void {
     }
     if (argv[0] === "verify") {
       const receipt = result as ReturnType<typeof runVerify>;
-      console.log(zh ? `Lumine 验收核检：${receipt.ok ? "通过" : "未通过"}` : `Lumine verify: ${receipt.ok ? "passed" : "failed"}`);
+      const partial = receipt.commandStatus === "skipped";
+      console.log(zh
+        ? `Lumine 验证：${!receipt.ok ? "未通过" : partial ? "部分完成，已跳过项目命令" : "已执行检查通过"}`
+        : `Lumine verify: ${!receipt.ok ? "failed" : partial ? "partial (project commands skipped)" : "executed checks passed"}`);
       for (const check of receipt.checks) {
-        console.log(`  [${check.ok ? "OK" : "FAIL"}] ${check.name}: ${check.summary}`);
+        console.log(`  [${check.level?.toUpperCase() ?? (check.ok ? "OK" : "FAIL")}] ${check.name}: ${check.summary}`);
         for (const line of check.details ?? []) console.log(`    - ${line}`);
       }
       if (receipt.needsSyncDocs.length > 0) {

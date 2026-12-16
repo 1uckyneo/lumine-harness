@@ -85,9 +85,9 @@
   | `failed` | 失败 | 已执行但结果不符合预期，修复后需要重新验证 |
   | `pending` | 待完成 | 尚未执行或尚未确认；用于人工验收时表示等待人类签收 |
   | `unverified` | 未验证 | 当前环境拿不到证据（例如需要在宿主产品内跨会话观测），不等于通过 |
-  | `approved` | 已验收 | 人类已确认验收并留下日期或备注，只用于人工验收，AI 不得代填 |
+  | `approved` | 已验收 | 该项有明确的人类签收证据，只用于人工验收，AI 不得代填 |
   | `na` | 不适用 | 本次变更不涉及该维度，需要写明原因 |
-- **严禁 AI 自填人工验收**：在未归档方案包中，AI 必须将人工验收保持为 `pending`，等待人类明确确认并记录日期/备注后才可标记 `approved`（否则 `./.lumine/cli plan check` 报 `HUMAN_ACCEPTANCE_PREMATURE`）。
+- **人工验收由用户决定。** 在用户明确签收前保持 `pending`。签收后在对应项的证据栏写明“用户已签收”和确认的内容。只写日期无法证明签收。运行 `./.lumine/cli plan check` 可定位缺少依据的记录（`HUMAN_ACCEPTANCE_PREMATURE`）。
 - **先按内容类型升格并做结构复核，再归档**：交付经人类确认后，先按内容类型分流写入 `docs/repowiki/`，再执行 `./.lumine/cli plan archive <方案名称>` 整包移入 `docs/plans/archive/`：
 
   | 规格内容 | 交付后写入 |

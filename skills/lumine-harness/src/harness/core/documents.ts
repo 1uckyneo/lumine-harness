@@ -6,6 +6,7 @@ export interface ContractIssue {
   severity?: "error" | "warning";
   message: string;
   path?: string;
+  line?: number;
   remediation: string;
 }
 

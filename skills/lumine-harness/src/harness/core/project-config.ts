@@ -73,7 +73,12 @@ export function resolveDesignConfig(root: string, raw?: unknown, selectedDir?: s
 
 export function loadProjectConfig(root: string): ProjectConfig {
   const file = resolveProjectPath(root, ".lumine/project.json", "project config");
-  const raw = existsSync(file) ? object(JSON.parse(readFileSync(file, "utf8")), "project config") : {};
+  return parseProjectConfig(root, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+}
+
+/** Validate the effective configuration before a migration writes it or the Runtime uses it. */
+export function parseProjectConfig(root: string, value: unknown, selectedDir?: string): ProjectConfig {
+  const raw = object(value, "project config");
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== 2 && raw.schemaVersion !== 3 && raw.schemaVersion !== 4) throw new Error("Unsupported project schemaVersion; use the upgrade tool.");
   if (raw.workflowVersion !== undefined && raw.workflowVersion !== 2 && raw.workflowVersion !== 3) throw new Error("Unsupported workflowVersion");
   const locale = raw.locale ?? "en";
@@ -113,7 +118,7 @@ export function loadProjectConfig(root: string): ProjectConfig {
   }
   return {
     ...raw, schemaVersion: raw.schemaVersion === 4 ? 4 : raw.schemaVersion === 3 ? 3 : 2, locale, displayName: typeof raw.displayName === "string" ? raw.displayName.trim() : undefined, workflowVersion: raw.workflowVersion === 3 ? 3 : 2, repositories,
-    design: resolveDesignConfig(root, raw.design),
+    design: resolveDesignConfig(root, raw.design, selectedDir),
     ...(verifyCommands ? { verify: { commands: verifyCommands as string[] } } : {}),
     wiki: { root: wikiRoot, watchScopes, maxCards: positive(wiki.maxCards, 6, "wiki.maxCards"), maxContextChars: positive(wiki.maxContextChars, 12000, "wiki.maxContextChars") },
     selectedAdapters: [...new Set(adapters)] as HarnessProduct[],

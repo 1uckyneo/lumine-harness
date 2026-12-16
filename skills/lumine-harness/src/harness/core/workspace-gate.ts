@@ -14,6 +14,7 @@ interface GateSessionRecord {
   product: HarnessProduct;
   sessionId: string;
   baselineFingerprint: string;
+  baselineCodeFingerprint: string;
   lastBlockedFingerprint: string | null;
   updatedAt: string;
 }
@@ -63,6 +64,7 @@ export function recordSessionBaseline(root: string, product: HarnessProduct, ses
     product,
     sessionId,
     baselineFingerprint: state.fingerprint,
+    baselineCodeFingerprint: state.codeFingerprint,
     lastBlockedFingerprint: existing?.baselineFingerprint === state.fingerprint ? existing.lastBlockedFingerprint : null,
     updatedAt: new Date().toISOString(),
   };
@@ -89,7 +91,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
   }
 
   // 2. Only Wiki / Docs changed (no code changes) -> run fast in-process wiki check if Wiki changed.
-  if (state.changedCodeFiles.length === 0) {
+  if (state.changedCodeFiles.length === 0 || state.codeFingerprint === record?.baselineCodeFingerprint) {
     if (state.changedWikiFiles.length > 0) {
       try {
         const wiki = checkWiki(root);
@@ -106,6 +108,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
             product,
             sessionId,
             baselineFingerprint: record?.baselineFingerprint ?? "clean",
+            baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
             lastBlockedFingerprint: state.fingerprint,
             updatedAt: new Date().toISOString(),
           });
@@ -138,6 +141,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
       product,
       sessionId,
       baselineFingerprint: record?.baselineFingerprint ?? "clean",
+      baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
       lastBlockedFingerprint: state.fingerprint,
       updatedAt: new Date().toISOString(),
     });
@@ -167,6 +171,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
     product,
     sessionId,
     baselineFingerprint: record?.baselineFingerprint ?? "clean",
+    baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
     lastBlockedFingerprint: state.fingerprint,
     updatedAt: new Date().toISOString(),
   });
@@ -174,9 +179,9 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
   let impactHint = "";
   try {
     const lens = analyzeChangeLens(root, { range: "working" });
-    const needsSync = lens.affectedDocuments.filter((d) => d.syncStatus === "needs-sync");
+    const needsSync = lens.affectedDocuments;
     if (needsSync.length > 0) {
-      impactHint = `\nAffected Repo Wiki page(s) needing review/sync: ${needsSync.slice(0, 6).map((d) => d.id).join(", ")}.`;
+      impactHint = `\nAffected Repo Wiki page(s) to review: ${needsSync.slice(0, 6).map((d) => d.id).join(", ")}.`;
     }
   } catch { /* optional */ }
 

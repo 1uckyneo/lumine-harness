@@ -521,6 +521,260 @@ test("in-place routes registered in separate specs can be ordered by hash URL", 
 		f.cleanup();
 	}
 });
+test("AC definitions retain all steps. Only the current validation summary supplies statuses", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const base = "docs/plans/demo/";
+	const scenarios = [
+		4,
+		4,
+		4,
+		5
+	].map((count, i) => [
+		"### AC-00" + (i + 1) + "：场景 " + (i + 1),
+		"",
+		...Array.from({ length: count }, (_, j) => j + 1 + ". " + "包含序号的操作场景。".repeat(10)),
+		""
+	].join("\n"));
+	f.put(base + "specs/README.md", [
+		"# Demo",
+		"## 规格目录",
+		"- **AC-001**: [demo](demo.md) runtime passed",
+		"## Example",
+		"| AC-001 | passed | passed | passed | approved | 用户已签收 |",
+		"```md",
+		"### AC-999: example",
+		"```",
+		"",
+		...scenarios
+	].join("\n"));
+	f.put(base + "validation/README.md", [
+		"# Validation",
+		"## 验收目录",
+		"- **AC-001**: [evidence](notes.md) automated passed",
+		"",
+		"## 分层验收汇总",
+		"",
+		"| 验收项 | 自动化测试 | 真实运行 | 知识同步 | 人工验收 | 证据说明 |",
+		"|---|---|---|---|---|---|",
+		"| AC-001 | unverified | failed | passed | pending | 保存失败 |",
+		"| AC-002 | `failed` | `unverified` | `passed` | `approved` | 用户已签收 |",
+		"| AC-003 | `pending` | na | 通过 | 待完成 | 未签收 |",
+		"",
+		"```",
+		"| AC-004 | passed | passed | passed | approved | 用户已签收 |",
+		"```",
+		"## 代码复核",
+		"- AC-001：旧版运行通过、人工验收通过。本版保存失败，用户未签收。",
+		"- **AC-001**: automated passed · runtime passed · human approved — approved by customer",
+		"| AC-001 | passed | passed | passed | approved | 用户已签收 |"
+	].join("\n"));
+	f.put(base + "validation/notes.md", "# Notes\n- **AC-001**: automated passed · human approved — approved by client");
+	const { issues, ok, packages } = checkPlanPackages(f.root);
+	const rows = packages[0].acceptance;
+	assert.ok(ok, JSON.stringify(issues));
+	assert.ok(issues.some((i) => i.code === "ACCEPTANCE_CONFLICT"));
+	assert.deepEqual(rows.map((row) => row.description.match(/^\d+\. /gm)?.length), [
+		4,
+		4,
+		4,
+		5
+	]);
+	assert.ok(rows.every((row) => row.description.length > 320));
+	assert.deepEqual(rows.map((r) => [
+		r.automated,
+		r.runtime,
+		r.knowledge,
+		r.human,
+		r.evidenceNote
+	]), [
+		[
+			"unverified",
+			"failed",
+			"passed",
+			"pending",
+			"保存失败"
+		],
+		[
+			"failed",
+			"unverified",
+			"passed",
+			"approved",
+			"用户已签收"
+		],
+		[
+			"pending",
+			"na",
+			"passed",
+			"pending",
+			"未签收"
+		],
+		[
+			"pending",
+			"pending",
+			"pending",
+			"pending",
+			undefined
+		]
+	]);
+});
+test("acceptance matches headers, legacy rows, compact notation and flags unknown values at their source", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const file = "docs/plans/demo/validation/README.md";
+	f.put(file, [
+		"## Acceptance Summary",
+		"",
+		"| Title | ID | Knowledge | Automated | Human | Evidence | Runtime |",
+		"|---|---|---|---|---|---|---|",
+		"| Saved | AC-1 | passed | `unverified` | `approved` | approved by reviewer | failed |",
+		"| Scope | AC-2 | na | unknown | pending | review | `unverified` |",
+		"",
+		"| AC-3 | 旧版 | passed | failed | passed | pending | 证据 |",
+		"",
+		"- **AC-4**：自动化 `passed` · 运行 `unverified` · 知识 na · 人工 `approved`（人类确认于 2026-12-06）",
+		"- AC-5: automated failed · human pending — evidence"
+	].join("\n"));
+	const { ok, issues, packages } = checkPlanPackages(f.root);
+	assert.ok(ok, JSON.stringify(issues));
+	assert.ok(issues.some((i) => i.path === file && i.code === "ACCEPTANCE_STATUS_UNKNOWN" && i.message.includes(":6 AC-2") && i.message.includes("automated")));
+	assert.deepEqual(packages[0].acceptance.map((r) => [
+		r.title,
+		r.automated,
+		r.runtime,
+		r.knowledge,
+		r.human
+	]), [
+		[
+			"Saved",
+			"unverified",
+			"failed",
+			"passed",
+			"approved"
+		],
+		[
+			"Scope",
+			"pending",
+			"unverified",
+			"na",
+			"pending"
+		],
+		[
+			"旧版",
+			"passed",
+			"failed",
+			"passed",
+			"pending"
+		],
+		[
+			"AC-4",
+			"passed",
+			"unverified",
+			"na",
+			"approved"
+		],
+		[
+			"AC-5",
+			"failed",
+			"pending",
+			"pending",
+			"pending"
+		]
+	]);
+});
+test("active sign-off needs affirmative evidence for that row, independent of template, dates and other ACs", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const { path: plan } = createPlanPackage(f.root, "demo", { locale: "zh-CN" });
+	const file = plan + "/validation/README.md";
+	const template = readFileSync(path.join(f.root, file), "utf8");
+	f.put(file, template.replace("| pending | 待运行", "| `approved` | 待运行"));
+	assert.equal(checkPlanPackages(f.root).ok, false);
+	const rejected = [
+		"报告日期 2026-12-10",
+		"人类尚未签收",
+		"用户未签收",
+		"等待用户确认",
+		"not approved by reviewer",
+		"仅可由人类确认后填写",
+		"未签收，2026-12-11",
+		"AC-0 用户已签收",
+		"AC-0 approved by reviewer",
+		"用户确认：不通过。",
+		"用户确认：未通过。",
+		"用户确认：不接受本次交付。",
+		"approved by agent",
+		"signed off by AI",
+		"approved by <name>",
+		"人类确认于 YYYY-MM-DD"
+	];
+	f.put(file, [
+		"# Validation 2026-12-10",
+		"## 分层验收矩阵",
+		"| 编号 | 验收项 | 自动化 | 运行/实机 | 知识同步 | 人工验收 | 证据与说明 |",
+		"|---|---|---|---|---|---|---|",
+		"| AC-0 | 已确认 | passed | passed | passed | approved | 测试完成（人类确认于 2026-12-11） |",
+		...rejected.map((note, i) => "| AC-" + (i + 1) + " | 验收 | passed | passed | passed | approved | " + note + " |")
+	].join("\n"));
+	const result = checkPlanPackages(f.root);
+	assert.equal(result.ok, false);
+	const premature = result.issues.filter((issue) => issue.code === "HUMAN_ACCEPTANCE_PREMATURE");
+	const approved = result.packages[0].acceptance.filter((row) => row.human === "approved");
+	assert.equal(approved.length, rejected.length + 1);
+	assert.equal(approved[0].acId, "AC-0");
+	assert.equal(approved[0].humanEvidenceMissing, undefined);
+	assert.ok(approved.slice(1).every((row) => row.humanEvidenceMissing));
+	assert.equal(premature.length, rejected.length);
+	assert.ok(premature.every((item, i) => item.message.includes("AC-" + (i + 1) + " ")));
+});
+test("board identity and design index use full routes and registration documents, regardless of sorting", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const base = "docs/plans/demo/";
+	const routes = [
+		"course",
+		"student",
+		"teacher",
+		"workspace"
+	];
+	for (const name of routes) {
+		f.put(base + "specs/" + name + ".md", "---\ninPlace:\n  - label: " + name + "\n    routeUrl: \"#/" + name + "/list\"\n---\n# " + name);
+	}
+	const before = listPlanPackages(f.root)[0].designBoards;
+	assert.equal(new Set(before.map((b) => b.id)).size, 4);
+	f.put(base + "design/README.md", "## 设计目录\n" + routes.map((name) => "- [" + name + "](../specs/" + name + ".md)").join("\n"));
+	const { issues, packages } = checkPlanPackages(f.root);
+	assert.equal(issues.filter((i) => i.code === "PLAN_INDEX_INVALID").length, 0);
+	assert.deepEqual(packages[0].designBoards.map((b) => b.label), routes);
+	for (const board of before) assert.equal(packages[0].designBoards.find((b) => b.label === board.label)?.id, board.id);
+});
+test("plans reject reserved slugs before writing and exclude protected Markdown or linked content", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	for (const name of [
+		"README",
+		"readme",
+		"index",
+		"INDEX",
+		"Archive"
+	]) {
+		assert.throws(() => createPlanPackage(f.root, name), /PLAN_SLUG_INVALID/);
+		assert.throws(() => readFileSync(path.join(f.root, "docs/plans", name, "specs/README.md")), /ENOENT/);
+	}
+	f.put(".gitignore", "**/local.*\n");
+	f.put("docs/plans/demo/specs/local.md", "# Visible");
+	f.put("docs/plans/demo/specs/credentials.md", "PRIVATE");
+	f.put("docs/plans/demo/validation/secret.md", "PRIVATE");
+	f.put("docs/plans/demo/design/private-secret.html", "PRIVATE");
+	f.put("docs/plans/demo/design/local.html", "Visible");
+	f.put("outside.md", "PRIVATE");
+	symlinkSync("../../../../outside.md", path.join(f.root, "docs/plans/demo/specs/link.md"));
+	symlinkSync("../../../outside.md", path.join(f.root, "docs/plans/demo/tasks.md"));
+	const pkg = listPlanPackages(f.root)[0];
+	assert.equal(pkg.specDocs[0].title, "Visible");
+	assert.equal(pkg.designBoards.length, 1);
+	assert.doesNotMatch(JSON.stringify(pkg), /PRIVATE|secret|credential|link\.md/);
+});
 test("new plans leave overview maintenance to the Agent and cannot shadow an archived name", () => {
 	const f = createFixture();
 	try {
@@ -559,6 +813,44 @@ test("new plans leave overview maintenance to the Agent and cannot shadow an arc
 	} finally {
 		f.cleanup();
 	}
+});
+test("validation tables under subheadings take precedence over shorthand and nested examples", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	f.put("docs/plans/demo/validation/README.md", [
+		"## 分层验收汇总",
+		"",
+		"- 反例",
+		"  ```md",
+		"  | AC-1 | passed | passed | passed | approved | 用户已签收 |",
+		"  - AC-2: runtime passed · human approved — approved by user",
+		"  ```",
+		"  - AC-3: runtime passed · human approved — approved by reviewer",
+		"",
+		"- AC-1: runtime passed · human approved — approved by customer",
+		"",
+		"### 里程碑 1",
+		"",
+		"| 验收项 | 自动化 | 实机 | 知识 | 人工 | 证据 |",
+		"|---|---|---|---|---|---|",
+		"| AC-1 | unverified | failed | passed | pending | 保存失败 |",
+		"",
+		"## 旧版摘要",
+		"### 历史",
+		"- AC-4: runtime passed · human approved — approved by client"
+	].join("\n"));
+	const rows = checkPlanPackages(f.root).packages[0].acceptance;
+	assert.deepEqual(rows.map((r) => [
+		r.acId,
+		r.runtime,
+		r.human,
+		r.evidenceNote
+	]), [[
+		"AC-1",
+		"failed",
+		"pending",
+		"保存失败"
+	]]);
 });
 
 //#endregion

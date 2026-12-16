@@ -151,7 +151,9 @@ export interface ChangeLensDocEntry {
   title: string;
   path: string;
   pillars: WikiPillar[];
-  syncStatus: 'synced' | 'needs-sync';
+  syncStatus: 'needs-review';
+  documentChanged: boolean;
+  freshness: Freshness;
   matchedFiles: string[];
   modifiedSymbols: string[];
 }
@@ -178,6 +180,7 @@ export interface ChangeLensReport {
   hasPulledRange?: boolean;
   pulledRangeLabel?: string;
   fallbackNote?: string;
+  unavailableRepositories?: string[];
   changedFiles: Array<{ repoId: string; path: string; status: 'added' | 'modified' | 'deleted' }>;
   affectedDocuments: ChangeLensDocEntry[];
   baselineDriftDocs?: ChangeLensDriftDoc[];

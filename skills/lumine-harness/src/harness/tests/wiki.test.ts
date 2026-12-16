@@ -80,6 +80,10 @@ test('Mermaid captions are optional, single-line and independent of document met
     assert.equal(diagram.id, 'login-sequence');
     assert.equal(diagram.title, '登录流程');
     assert.deepEqual(diagram.sources, ['login-source']);
+    const check = (caption: string) => parseDocument(data.markdown.replace('%% caption: 用户提交后建立会话。', caption), '登录与会话.md')
+      .issues.some(issue => issue.startsWith('DIAGRAM_UNSAFE'));
+    assert.equal(check('%% caption: Click Save to submit. Learning curve: gradual.'), false);
+    assert.equal(check('%% caption: Click Save to submit.\nclick A callback'), true);
   } finally { data.close(); }
 });
 

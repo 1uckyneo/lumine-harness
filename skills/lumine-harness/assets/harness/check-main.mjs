@@ -8,7 +8,7 @@ import { checkProjectContracts } from "./core/project-checks.mjs";
 import { commandLocale, formatCommandError, formatHumanIssue } from "./core/messages.mjs";
 import { checkInstructionEntrypoints } from "./core/instruction-entrypoints.mjs";
 import path from "node:path";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 
 //#region skills/lumine-harness/src/harness/check-main.ts
 const REQUIRED_SKILLS = [
@@ -41,6 +41,79 @@ const EVIDENCE_LEVELS = new Set([
 	"runtime_observed",
 	"behavior_verified"
 ]);
+const isTasteCandidate = (file) => /\.(?:vue|html|tsx|jsx)$/i.test(file);
+function tasteSummary(coverage, zh) {
+	const { candidates, scanned, unscanned, failed } = coverage;
+	return zh ? `UI 源码提示（Vue、HTML、TSX、JSX），候选 ${candidates}，已扫描 ${scanned}，超出上限 ${unscanned.length}，读取失败 ${failed.length}。实际界面需另行复核。` : `UI source hints (Vue, HTML, TSX, JSX): ${candidates} candidates, ${scanned} scanned, ${unscanned.length} over limit, ${failed.length} read errors. Review rendered UI separately.`;
+}
+/** Explicit directories have no file cap. Automatic verification shares a single cap across repositories. */
+function scanTaste(root, targets, limit = Infinity) {
+	const coverage = {
+		candidates: 0,
+		scanned: 0,
+		unscanned: [],
+		failed: []
+	};
+	const issues = [];
+	const walk = (relative) => {
+		try {
+			const file = resolveProjectPath(root, relative, "taste target");
+			const stat = lstatSync(file);
+			if (stat.isDirectory()) {
+				for (const item of readdirSync(file, { withFileTypes: true })) {
+					if (![
+						".git",
+						"node_modules",
+						"dist",
+						".lumine"
+					].includes(item.name) && !item.isSymbolicLink()) walk(path.posix.join(relative, item.name));
+				}
+				return;
+			}
+			if (!stat.isFile()) throw new Error("Expected a regular file or directory");
+			if (!isTasteCandidate(file)) return;
+			if (++coverage.candidates > limit) {
+				coverage.unscanned.push(relative);
+				return;
+			}
+			const source = readFileSync(file, "utf8");
+			coverage.scanned++;
+			let line = 1, cursor = 0;
+			for (const segment of source.matchAll(/>([^<>]*)</g)) {
+				for (const hit of segment[1].matchAll(/TODO|FIXME|placeholder|待开发|测试文案/gi)) {
+					const position = segment.index + 1 + hit.index;
+					line += source.slice(cursor, position).split("\n").length - 1;
+					cursor = position;
+					issues.push({
+						code: "VISIBLE_PLACEHOLDER",
+						severity: "warning",
+						path: relative,
+						line,
+						message: `${relative}:${line} — possible temporary UI copy (${hit[0]})`,
+						remediation: "Check whether this text is visible in the rendered UI."
+					});
+				}
+			}
+		} catch (error) {
+			coverage.failed.push(relative);
+			const code = error.code ?? "invalid path or file type";
+			issues.push({
+				code: "TASTE_READ_ERROR",
+				path: relative,
+				message: `Cannot scan ${relative} (${code})`,
+				remediation: "Check the path, type and read permissions."
+			});
+		}
+	};
+	for (const target of targets) walk(target);
+	return {
+		ok: coverage.failed.length === 0,
+		scope: "taste",
+		issues,
+		coverage,
+		evidenceLevel: "repository_checked"
+	};
+}
 /** Read-only structural checks. A passing check never grants implementation permission or proves host behavior. */
 function runChecks(root, command = "health", target) {
 	const issues = [];
@@ -109,24 +182,6 @@ function runChecks(root, command = "health", target) {
 			}
 		}
 		for (const product of config.selectedAdapters) if (!value.products?.[product]) fail(`No capability declaration for ${product}`, "Restore the selected Adapter manifest.", "MISSING_ADAPTER");
-	};
-	const checkTaste = () => {
-		if (!target) throw new Error("check taste requires an explicit file or directory; it does not scan unrelated repositories");
-		const start = rel(target);
-		const walk = (file) => {
-			if (readdirSync(path.dirname(file), { withFileTypes: true }).find((item) => item.name === path.basename(file))?.isDirectory()) {
-				for (const item of readdirSync(file, { withFileTypes: true })) if (![
-					".git",
-					"node_modules",
-					"dist",
-					".lumine"
-				].includes(item.name) && !item.isSymbolicLink()) walk(path.join(file, item.name));
-			} else if (/\.(vue|html|tsx|jsx)$/.test(file)) {
-				const source = readFileSync(file, "utf8");
-				if (/>[^<]*(?:TODO|FIXME|placeholder|待开发|测试文案)[^<]*</i.test(source)) fail(`Potential user-visible placeholder: ${path.relative(root, file)}`, "Review the rendered UI and replace temporary copy if visible.", "VISIBLE_PLACEHOLDER", path.relative(root, file));
-			}
-		};
-		walk(start);
 	};
 	const checkDesign = (designTarget) => {
 		let file = designTarget;
@@ -213,8 +268,8 @@ function runChecks(root, command = "health", target) {
 				else checkDesign(target);
 				break;
 			case "taste":
-				checkTaste();
-				break;
+				if (!target) throw new Error("check taste requires a project-relative file or directory");
+				return scanTaste(root, [target]);
 			case "all":
 				checkHealth();
 				checkAdapters();
@@ -225,7 +280,7 @@ function runChecks(root, command = "health", target) {
 		fail(error instanceof Error ? error.message : String(error), "Correct the reported input or project contract; diagnostics do not authorize repair.", "CHECK_ERROR");
 	}
 	return {
-		ok: issues.length === 0,
+		ok: issues.every((issue) => issue.severity === "warning"),
 		scope: command,
 		issues,
 		evidenceLevel: "repository_checked"
@@ -242,7 +297,8 @@ function runCheckCli() {
 		const locale = commandLocale(process.argv.slice(2));
 		if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
 		else {
-			console.log(locale === "zh-CN" ? `Lumine 检查 ${result.scope}：${result.ok ? "通过" : "未通过"}` : `Lumine check ${result.scope}: ${result.ok ? "passed" : "failed"}`);
+			if (result.coverage) console.log(tasteSummary(result.coverage, locale === "zh-CN"));
+			else console.log(locale === "zh-CN" ? `Lumine 检查 ${result.scope}：${result.ok ? "通过" : "未通过"}` : `Lumine check ${result.scope}: ${result.ok ? "passed" : "failed"}`);
 			for (const issue of result.issues) console.log(formatHumanIssue(issue, locale));
 		}
 		if (!result.ok) process.exitCode = 1;
@@ -253,4 +309,4 @@ function runCheckCli() {
 }
 
 //#endregion
-export { runCheckCli, runCheckCommand, runChecks };
+export { isTasteCandidate, runCheckCli, runCheckCommand, runChecks, scanTaste, tasteSummary };

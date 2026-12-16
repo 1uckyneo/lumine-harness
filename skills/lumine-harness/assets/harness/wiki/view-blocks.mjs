@@ -3,6 +3,10 @@
 import { parseDocument } from "../vendor/yaml.mjs";
 
 //#region skills/lumine-harness/src/harness/wiki/view-blocks.ts
+const canvasHeight = {
+	min: 180,
+	max: 1200
+};
 function object(value, label) {
 	if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label}: expected an object`);
 	return value;
@@ -213,7 +217,7 @@ function parseViewBlock(yaml) {
 				text: text(row.text, "text")
 			};
 			if (row.height !== undefined) {
-				if (!Number.isInteger(row.height) || Number(row.height) < 180 || Number(row.height) > 1200) throw new Error("height: expected 180–1200");
+				if (!Number.isInteger(row.height) || Number(row.height) < canvasHeight.min || Number(row.height) > canvasHeight.max) throw new Error("height: expected 180–1200");
 				result.height = Number(row.height);
 			}
 			if (row.input !== undefined) {
@@ -466,7 +470,7 @@ function parseHtmlFenceAttrs(info, fallbackIndex) {
 	const blockId = attrs.id && /^[a-zA-Z][a-zA-Z0-9_.-]*$/.test(attrs.id) ? attrs.id : `html-${fallbackIndex}`;
 	const title = attrs.title?.trim() || `Interactive HTML ${fallbackIndex}`;
 	const rawHeight = attrs.height ? Number(attrs.height) : undefined;
-	const height = rawHeight !== undefined && Number.isInteger(rawHeight) && rawHeight >= 180 && rawHeight <= 1200 ? rawHeight : undefined;
+	const height = rawHeight !== undefined && Number.isInteger(rawHeight) && rawHeight >= canvasHeight.min && rawHeight <= canvasHeight.max ? rawHeight : undefined;
 	const src = attrs.src?.trim() || undefined;
 	return {
 		id: blockId,
@@ -520,4 +524,4 @@ function viewMarkdownText(markdown) {
 }
 
 //#endregion
-export { htmlFences, lumineFenceKind, markdownFences, parseHtmlFenceAttrs, parseViewBlock, stripHtmlToText, viewBlockText, viewFences, viewMarkdownText };
+export { canvasHeight, htmlFences, lumineFenceKind, markdownFences, parseHtmlFenceAttrs, parseViewBlock, stripHtmlToText, viewBlockText, viewFences, viewMarkdownText };

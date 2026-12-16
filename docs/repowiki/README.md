@@ -75,8 +75,10 @@ flowchart LR
   D -->|需要| V["design/ 原型预览\n确认后回写 specs/"]
   D -->|无需| T["tasks/ 改动蓝图\n弹性把关开工"]
   V --> T
-  T --> R["实施与 cli verify\nvalidation/ 分层验收"]
-  R --> K["升格进 repowiki/features/\n整包归档 + Change Lens"]
+  T --> R["实施、基础验证与变更透视"]
+  R --> Review["按影响审查 UI 和代码，修复并复验"]
+  Review --> H["一次最终人工验收"]
+  H --> K["按内容维护知识，归档方案包"]
 ```
 
 `specs/` 记清楚产品做成什么样，`design/` 让界面先看再做，`tasks/` 记清楚分几步改哪些文件，`validation/` 保留实测证据，`docs/repowiki/`（`features/`、`architecture/`、`decisions/`、`guides/`）按分工沉淀今天系统如何工作与为何这样选型。机制细节见 [Skill 体系与工作流](architecture/Skill体系与工作流.md) 与 [无状态验收与停止门禁](architecture/无状态验收与停止门禁.md)。
@@ -109,7 +111,7 @@ items:
 
 | 文件 | 职责 |
 | --- | --- |
-| [README.zh-CN.md](source://README.zh-CN.md) | 面向使用者的中文快速开始、自然对话示范与双源安装入口 |
+| [README.zh-CN.md](source://README.zh-CN.md) | 面向使用者的快速开始、双源安装与 v4.0.0 的 CI 迁移说明 |
 | [docs/README.md](source://docs/README.md) | 本仓资料职责导航与常用命令入口 |
 | [AGENTS.md](source://AGENTS.md) | Lumine Harness 源码仓库维护者协作约定 |
 | [reader.tsx#ReaderApp](source://skills/lumine-harness/src/browser/reader.tsx#ReaderApp) | Lumine 阅读器主界面入口 |

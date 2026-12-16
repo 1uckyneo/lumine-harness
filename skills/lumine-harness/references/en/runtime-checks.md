@@ -1,32 +1,37 @@
 # Checks and evidence
 
-`.lumine/cli` provides deterministic checks for project structure, references, symbol anchors, plan package contracts, and configured verification commands. These never replace human semantic judgment on product trade-offs, visual quality, or business sign-off.
+`.lumine/cli` checks project structure, references, symbol anchors and plan packages, and runs the project's selected verification commands. The Agent checks behavior, UI quality and documentation against the implementation. A human accepts the final deliverable once.
 
-## Core objective verification commands
+## Common commands
 
 ```bash
-./.lumine/cli verify                     # One-click check: health + RepoWiki + plans + dirty UI taste + verify.commands
-./.lumine/cli check health               # Verify root, config, AGENTS standards links, and distribution integrity
-./.lumine/cli plan check                 # Validate docs/plans/ design links and premature human-approval guard
-./.lumine/cli wiki audit                 # Audit 9 pillars, symbol anchors, diagram clarity, and text walls
-./.lumine/cli wiki lens --range working  # Trace current workspace edits to changed symbols and impacted RepoWiki pages
-./.lumine/cli adapter check current      # Inspect current host setup and passive runtime observations
+./.lumine/cli verify                     # Check project health, RepoWiki, plans and UI source, then run project commands
+./.lumine/cli check health               # Check the root, configuration, AGENTS standards links and distribution
+./.lumine/cli check taste <path>         # Find possible temporary copy in a file or directory
+./.lumine/cli plan check                 # Check design references and evidence for human sign-off
+./.lumine/cli wiki audit                 # Check symbol anchors and flag possible coverage and readability issues
+./.lumine/cli wiki lens --range working  # Trace file and symbol changes to affected pages
+./.lumine/cli adapter check current      # Inspect current host setup and recorded runtime events
 ./.lumine/cli adapter status selected    # Summarize static readiness and runtime evidence for selected hosts
 ```
 
-- Read-only diagnosis runs `check health`, `wiki audit`, or `wiki lens` directly without editing files or converting findings into repair authorization.
-- After code changes, `./.lumine/cli verify` writes a workspace-bound `.lumine/local/verify-receipt.json` evaluated by stateless host stop gates.
+For read-only diagnosis, run `check health`, `wiki audit` or `wiki lens`. Findings do not authorize repairs.
 
-## Knowledge and host evidence boundaries
+## Interpreting results
 
-- `check health` validates local links, anchors, and self-links inside root `AGENTS.md`'s standards section; cold-start content review is still required to ensure complete rule coverage.
-- `wiki check` / `wiki audit` verify structure, links, symbols, and diagram clarity; semantic accuracy still requires reading source.
-- Report static Doctor checks, passive Hook runtime observations, and continuation receipts separately; never report `not_tested`, `not_observable`, or `not_applicable` as passed.
+- `check health` validates local links, anchors and self-links under Required standards in root `AGENTS.md`. Start from that file with representative tasks to check that applicable rules are discoverable. Warnings such as duplicate index entries remain visible. Only errors fail the check.
+- `check taste` reports paths, line numbers and possible temporary copy in Vue, HTML, TSX and JSX source. Generic hints are advisory. Invalid inputs and read errors still fail. Directories are scanned recursively. This command does not run project commands. Replace any CI dependency on placeholder failures with project-defined checks.
+- Across registered repositories, `verify` automatically scans up to 20 changed UI files. It reports candidate and scanned counts, paths beyond the cap and read failures. Non-Git directories lack incremental evidence. For UI changes, the Agent still opens the actual page, fixes issues and retests affected behavior.
+- `verify` runs `verify.commands` from the project root and fails if a command fails. It writes `.lumine/local/verify-receipt.json`. The `ok` field describes executed checks. The `commandStatus` field distinguishes `passed`, `failed`, `skipped` and `not-configured`. Skipping configured commands with `--skip-commands` provides partial verification. If no project commands are configured, do not report project tests as passed.
+- Hosts with Stop support compare code fingerprints to distinguish changes during the turn from pre-existing edits. After a code change, Stop checks the whole workspace fingerprint and verification results. Skipped project commands cannot satisfy that check. Stop reminds once per unchanged state. Permission to stop proves neither review nor acceptance.
+- `wiki check` and `wiki audit` inspect structure, links and symbols. Even when `wiki lens` reports an edited page or a `current` fingerprint, the Agent still checks its text and diagrams against source behavior.
+- Report static configuration, observed Hook events and verified host behavior separately. Input after Stop cannot prove automatic continuation. Two sessions starting and stopping cannot prove isolation. Never count `not_tested`, `not_observable` or `not_applicable` as passed.
 
-## Layered acceptance reporting
+## Four evidence layers, one final sign-off
 
-Always report close-out results in four separate layers (and record them in `docs/plans/<plan-name>/validation/README.md` when applicable):
-1. **Automated**: `./.lumine/cli verify` and test command output.
-2. **Runtime**: live **Lumine Reader** (`./.lumine/cli wiki reader start`), applicable dev servers (`dev-servers`), or real browser/CLI screenshots and logs (`na` when inapplicable).
-3. **Knowledge**: `docs/repowiki/` pages impacted per `wiki lens` synced with `.lumine/wiki.lock.json`, and lasting features promoted to `docs/repowiki/features/`.
-4. **Human**: explicit human sign-off; **AI never self-approves human acceptance**.
+Report each layer separately. For an existing plan package, record results in `docs/plans/<plan-name>/validation/README.md`.
+
+1. **Automated**. Include `verify` results, project commands actually run, failures and skipped checks.
+2. **Runtime**. Record browser or CLI actions, screenshots and logs. Check Lumine Reader (`./.lumine/cli wiki reader start`) and local project services such as `dev-servers` where relevant. Mark inapplicable checks `na` and explain any missing prerequisites.
+3. **Knowledge**. Record affected pages, content review, edits and updates to `.lumine/wiki.lock.json`. After human acceptance, promote durable knowledge by topic in RepoWiki. Use `features/` for behavior and business rules, `architecture/` for current structure and local trade-offs, `decisions/` for cross-module decisions and `guides/` for standards and operations. Archiving a plan alone cannot establish promotion.
+4. **Human**. Code and UI reviews feed the existing final human acceptance. The Agent must never mark this layer as passed without explicit human confirmation.

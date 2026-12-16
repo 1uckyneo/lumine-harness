@@ -67,9 +67,11 @@ async function runWikiCommand(argv: string[]): Promise<void> {
     }
     else if (Array.isArray(data.affectedDocuments) && typeof data.rangeLabel === 'string') {
       const lens = value as ReturnType<typeof analyzeChangeLens>;
+      const missing = lens.unavailableRepositories?.join(', ');
       lines = [
-        zh ? `架构变更透视（${lens.rangeLabel}）：变更文件 ${lens.summary.changedFiles} | 受影响知识页 ${lens.summary.affectedDocs}（待同步 ${lens.summary.needsSyncDocs}）| 变动符号 ${lens.summary.changedSymbols} | 未纳管源码 ${lens.summary.unmappedFiles}` : `Change Lens (${lens.rangeLabel}): ${lens.summary.changedFiles} changed files | ${lens.summary.affectedDocs} affected docs (${lens.summary.needsSyncDocs} needs-sync) | ${lens.summary.changedSymbols} symbols | ${lens.summary.unmappedFiles} unmapped`,
-        ...lens.affectedDocuments.map((d) => `  [${d.syncStatus}] ${d.id} · ${d.title} (${d.matchedFiles.length} files${d.modifiedSymbols.length ? `, symbols: ${d.modifiedSymbols.slice(0, 4).join(', ')}` : ''})`),
+        ...(missing ? [zh ? `${missing} 缺少 Git 增量依据。统计仅涵盖可读取的范围。` : `Git change data unavailable for ${missing}. Counts cover only readable ranges.`] : []),
+        zh ? `架构变更透视（${lens.rangeLabel}）：变更文件 ${lens.summary.changedFiles} | 受影响知识页 ${lens.summary.affectedDocs}（待复核 ${lens.summary.needsSyncDocs}）| 变动符号 ${lens.summary.changedSymbols} | 未纳管源码 ${lens.summary.unmappedFiles}` : `Change Lens (${lens.rangeLabel}): ${lens.summary.changedFiles} changed files | ${lens.summary.affectedDocs} affected docs (${lens.summary.needsSyncDocs} need review) | ${lens.summary.changedSymbols} symbols | ${lens.summary.unmappedFiles} unmapped`,
+        ...lens.affectedDocuments.map((d) => `  [${d.syncStatus}, ${d.documentChanged ? 'doc-changed' : 'doc-unchanged'}, ${d.freshness}] ${d.id} · ${d.title} (${d.matchedFiles.length} files${d.modifiedSymbols.length ? `, symbols: ${d.modifiedSymbols.slice(0, 4).join(', ')}` : ''})`),
         ...(lens.uncoveredModules?.length ? [zh ? '结构信号：以下模块有改动但没有 RepoWiki 文档覆盖：' : 'Structure signal: changed modules without RepoWiki coverage:', ...lens.uncoveredModules.map((m) => `  ${m.repoId}:${m.module} (${m.fileCount} ${zh ? '个文件' : 'files'}${m.addedCount ? (zh ? `，新增 ${m.addedCount}` : `, ${m.addedCount} added`) : ''})`)] : []),
         ...(lens.unmappedFiles.length ? [zh ? '新增未纳管源码：' : 'Unmapped code files:', ...lens.unmappedFiles.slice(0, 10).map((f) => `  ${f.repoId}:${f.path}`)] : [])
       ];

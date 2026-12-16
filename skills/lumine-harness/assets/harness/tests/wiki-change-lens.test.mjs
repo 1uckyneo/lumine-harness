@@ -4,15 +4,16 @@ import { syncWiki } from "../wiki/engine.mjs";
 import { analyzeChangeLens, extractFileSymbols } from "../wiki/change-lens.mjs";
 import { exportWikiSite } from "../wiki/export.mjs";
 import { serveWiki } from "../wiki/server.mjs";
+import { runWikiCli } from "../wiki.mjs";
 import path from "node:path";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import os from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 
 //#region skills/lumine-harness/src/harness/tests/wiki-change-lens.test.ts
-function createGitFixture() {
+function createGitFixture(extraPath) {
 	const root = mkdtempSync(path.join(os.tmpdir(), "lumine-lens-"));
 	const put = (rel, content) => {
 		const file = path.join(root, rel);
@@ -53,12 +54,14 @@ function createGitFixture() {
 		"summary: Handles charges.",
 		"question: How are cards charged?",
 		"pillars: [features]",
+		...extraPath ? [`watch: ${JSON.stringify([extraPath])}`] : [],
 		"---",
 		"",
 		"# Billing Engine",
 		"",
 		"See [chargeCard](source://src/billing.ts#chargeCard)."
 	].join("\n"));
+	if (extraPath) put(extraPath, "export function moved() { return 1; }\n");
 	put("reader/index.html", "<html>Reader</html>");
 	put("reader/reader.js", "console.log(1);");
 	syncWiki(root, [], { all: true });
@@ -67,6 +70,7 @@ function createGitFixture() {
 	return {
 		root,
 		put,
+		git,
 		assetsRoot: path.join(root, "reader"),
 		clean: () => rmSync(root, {
 			recursive: true,
@@ -80,7 +84,7 @@ test("extractFileSymbols detects TypeScript and Go functions/types cleanly", () 
 	const goSyms = extractFileSymbols("package api\nfunc (s *Srv) CreateUser() {}\ntype UserDTO struct {}\n", "api/user.go");
 	assert.ok(goSyms.has("CreateUser") && goSyms.has("UserDTO"));
 });
-test("analyzeChangeLens maps modified symbols to needs-sync Wiki docs, serves /api/lens, and exports data/lens.json", async () => {
+test("analyzeChangeLens maps modified symbols to Wiki pages needing review, serves /api/lens, and exports data/lens.json", async () => {
 	const f = createGitFixture();
 	let server;
 	try {
@@ -89,13 +93,31 @@ test("analyzeChangeLens maps modified symbols to needs-sync Wiki docs, serves /a
 		assert.equal(report.summary.changedFiles, 1);
 		assert.equal(report.affectedDocuments.length, 1);
 		assert.equal(report.affectedDocuments[0].id, "billing");
-		assert.equal(report.affectedDocuments[0].syncStatus, "needs-sync");
+		assert.equal(report.affectedDocuments[0].syncStatus, "needs-review");
+		assert.equal(report.affectedDocuments[0].documentChanged, false);
+		assert.equal(report.affectedDocuments[0].freshness, "stale");
+		assert.ok(report.changedSymbols.some((s) => s.symbol === "chargeCard" && s.change === "modified"));
 		assert.ok(report.changedSymbols.some((s) => s.symbol === "retryCharge" && s.change === "added"));
 		assert.ok(report.changedSymbols.some((s) => s.symbol === "refundCard" && s.change === "removed"));
+		f.put(".lumine/local/verify-receipt.json", JSON.stringify({
+			schemaVersion: 1,
+			ok: true,
+			verifiedAt: "2026-01-01",
+			commandStatus: "skipped",
+			checks: [{
+				name: "commands",
+				ok: true,
+				level: "info",
+				summary: "Skipped project commands.",
+				details: ["local evidence"]
+			}]
+		}));
 		server = await serveWiki(f.root, {
 			port: 0,
 			assetsRoot: f.assetsRoot
 		});
+		const plans = await fetch(`${server.url}/api/plans`).then((r) => r.json());
+		assert.equal(plans.latestVerify.commandStatus, "skipped");
 		const res = await fetch(`${server.url}/api/lens?range=working`);
 		assert.equal(res.status, 200);
 		const json = await res.json();
@@ -103,8 +125,52 @@ test("analyzeChangeLens maps modified symbols to needs-sync Wiki docs, serves /a
 		const outDir = path.join(f.root, "exported");
 		await exportWikiSite(f.root, outDir, { assetsRoot: f.assetsRoot });
 		assert.equal(existsSync(path.join(outDir, "data/lens.json")), true);
+		const offline = JSON.parse(readFileSync(path.join(outDir, "data/plans.json"), "utf8"));
+		assert.deepEqual(offline.latestVerify, plans.latestVerify);
+		assert.equal(offline.latestVerify.checks[0].details, undefined);
 	} finally {
 		await server?.close();
+		f.clean();
+	}
+});
+test("lens identifies unavailable Git ranges even when another repository has a readable worktree", async () => {
+	const f = createGitFixture();
+	const previousWrite = process.stdout.write;
+	try {
+		const analyze = () => analyzeChangeLens(f.root, { range: "working" });
+		const config = JSON.parse(readFileSync(path.join(f.root, ".lumine/project.json"), "utf8"));
+		config.repositories.unshift({
+			id: "missing",
+			path: "absent"
+		});
+		f.put(".lumine/project.json", JSON.stringify(config));
+		f.git("add", ".lumine/project.json");
+		f.git("commit", "-m", "register another repository");
+		assert.deepEqual(analyze().unavailableRepositories, ["missing"]);
+		f.put("src/added.ts", "export const added = 1;");
+		const partial = analyze();
+		assert.equal(partial.rangeLabel, "working tree vs HEAD");
+		assert.deepEqual(partial.changedFiles.map((file) => file.path), ["src/added.ts"]);
+		assert.deepEqual(partial.unavailableRepositories, ["missing"]);
+		renameSync(path.join(f.root, ".git"), path.join(f.root, ".git-disabled"));
+		const unavailable = analyze();
+		assert.equal(unavailable.rangeLabel, "non-git");
+		assert.deepEqual(unavailable.unavailableRepositories, ["missing", "project"]);
+		let captured = "";
+		process.stdout.write = ((chunk) => {
+			captured += chunk.toString();
+			return true;
+		});
+		await runWikiCli([
+			"lens",
+			"--range",
+			"working",
+			"--root",
+			f.root
+		]);
+		assert.match(captured, /Git change data unavailable for missing, project/);
+	} finally {
+		process.stdout.write = previousWrite;
 		f.clean();
 	}
 });
@@ -164,6 +230,52 @@ test("analyzeChangeLens groups unmapped code changes into uncoveredModules struc
 		assert.ok(modules.some((m) => m.module === "packages/fresh" && m.addedCount === 1 && m.fileCount === 1));
 		assert.ok(modules.some((m) => m.module === "packages/busy" && m.addedCount === 0 && m.fileCount === 2));
 		assert.equal(modules.some((m) => m.module === "packages/quiet"), false);
+	} finally {
+		f.clean();
+	}
+});
+test("working, initial and commit diffs keep exact Git paths and attribute both sides of a move", () => {
+	const oldName = "src/旧 文件 -> 条目.ts";
+	const newName = "src/新	文件.ts";
+	const f = createGitFixture(oldName);
+	try {
+		const initial = analyzeChangeLens(f.root, { range: "HEAD~1..HEAD" });
+		assert.equal(initial.fallbackNote, "single-commit");
+		assert.ok(initial.changedFiles.some((file) => file.path === oldName && file.status === "added"));
+		f.git("mv", oldName, newName);
+		f.put("src/末尾.ts", "export function extra() {}\n");
+		const working = analyzeChangeLens(f.root, { range: "working" });
+		f.git("add", "-A");
+		f.git("commit", "-m", "Move file");
+		const committed = analyzeChangeLens(f.root, { range: "HEAD~1..HEAD" });
+		for (const report of [working, committed]) {
+			assert.equal(report.summary.changedFiles, 3);
+			assert.deepEqual(report.affectedDocuments.find((doc) => doc.id === "billing")?.matchedFiles, [`project:${oldName}`]);
+			assert.ok(report.changedFiles.some((file) => file.path === oldName && file.status === "deleted"));
+			assert.ok(report.changedFiles.some((file) => file.path === newName && file.status === "added"));
+			assert.ok(report.changedFiles.some((file) => file.path === "src/末尾.ts" && file.status === "added"));
+			assert.ok(report.changedSymbols.some((sym) => sym.path === oldName && sym.symbol === "moved" && sym.change === "removed"));
+			assert.ok(report.changedSymbols.some((sym) => sym.path === newName && sym.symbol === "moved" && sym.change === "added"));
+		}
+	} finally {
+		f.clean();
+	}
+});
+test("a typo edit and a current source fingerprint never certify content or changes to a neighboring symbol", () => {
+	const f = createGitFixture();
+	try {
+		f.put("src/billing.ts", "export function chargeCard() { return true; }\nexport function refundCard() { return true; }\n");
+		const file = "docs/repo-wiki/billing.md";
+		f.put(file, readFileSync(path.join(f.root, file), "utf8").replace("Handles charges.", "Handles card charges."));
+		syncWiki(f.root, [], { all: true });
+		const report = analyzeChangeLens(f.root, { range: "working" });
+		const doc = report.affectedDocuments.find((entry) => entry.id === "billing");
+		assert.equal(doc?.documentChanged, true);
+		assert.equal(doc?.freshness, "current");
+		assert.equal(doc?.syncStatus, "needs-review");
+		assert.equal(report.summary.needsSyncDocs, 1);
+		assert.equal(report.changedSymbols.some((sym) => sym.symbol === "chargeCard"), false);
+		assert.deepEqual(doc?.modifiedSymbols, []);
 	} finally {
 		f.clean();
 	}

@@ -25,10 +25,13 @@ const ZH = {
 	ADAPTER_CONTRACT: ["Adapter 能力说明缺少必要字段。", "恢复完整契约，并区分配置、静态检查和真实运行证据。"],
 	ADAPTER_EVIDENCE: ["Adapter 的证据状态无效。", "使用合法状态，不把静态测试写成真实宿主已生效。"],
 	MISSING_ADAPTER: ["所选 Adapter 没有对应能力声明。", "核对项目所选宿主与安装的分发包。"],
+	TASTE_READ_ERROR: ["无法读取待扫描的文件或目录。", "检查路径、文件类型和读取权限。"],
 	VISIBLE_PLACEHOLDER: ["界面源码可能含有用户可见的临时文案。", "在真实页面核对是否可见，再按当前授权范围处理。"],
 	PLAN_DESIGN_MISSING: ["方案包引用的设计文件不存在。", "核对 docs/plans/<方案名称>/design/ 中的相对路径。"],
 	PLAN_STRUCTURE_MIXED: ["方案包同时存在外层 spec.md/tasks.md 与 specs/tasks 目录。", "建议将正文统一收拢到 specs/ 与 tasks/ 目录，避免双轨维护。"],
-	HUMAN_ACCEPTANCE_PREMATURE: ["活跃方案包中存在未附人类确认记录的已验收标记。", "请保持 human 状态为 pending，待人类实机确认后再标记通过。"],
+	HUMAN_ACCEPTANCE_PREMATURE: ["该验收项标记为已验收，但缺少签收依据。", "人类最终确认前保持 pending。确认后，在该项证据栏记录签收说明。"],
+	ACCEPTANCE_STATUS_UNKNOWN: ["验收状态无法识别，暂按待完成显示。", "请核对对应验收项和状态列。"],
+	ACCEPTANCE_CONFLICT: ["同一验收项有不同结果，当前显示第一条记录。", "请在验收汇总中保留当前结果，历史说明移到汇总之外。"],
 	PLAN_INDEX_DUPLICATE: ["目录中重复引用了同一项。", "请保留一条目录链接，其他引用可移至正文。"],
 	PLAN_INDEX_INVALID: ["目录中的链接失效或指向其他分组。", "请核对目标路径，跨组引用可移到目录小节之外。"],
 	PLAN_DOC_TITLE_MISMATCH: ["方案包文档标题、文件名与目录链接文字不一致（标签页显示 H1，目录显示链接文字）。", "请让文档 H1 包含文件名核心（去掉编号前缀），并让总览目录链接文字与 H1 或文件名一致。"],
@@ -44,7 +47,7 @@ function formatCommandError(error, locale) {
 	const detail = error instanceof Error ? error.message : String(error);
 	if (locale === "en") return `${detail}\nReview the command arguments, Harness root, and file paths before retrying.`;
 	let guidance = "核对命令参数、项目根目录与文件格式，再重试。";
-	if (/PLAN_SLUG_INVALID/i.test(detail)) guidance = "方案名称包含不允许的字符或路径穿越，请使用简洁的中文或字母数字名称（不含 / \\ : * ? \" < > |）。";
+	if (/PLAN_SLUG_INVALID/i.test(detail)) guidance = "请使用简洁的中文或字母数字名称，避开 archive、index、README 等保留名和路径分隔符。";
 	if (/collid|ambiguous|ALREADY_EXISTS/i.test(detail)) guidance = "目标名称或路径已存在冲突，请选择不同的名称。";
 	return `操作未完成。${guidance}\n技术详情：${detail}`;
 }

@@ -21,10 +21,13 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 [Open Artifacts](https://open-artifacts.ai/zh/) 可选。团队共享设计时，建议将文件放到 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`。可用 `--open-artifact-dir <目录>` 指定已有的父目录，升级时省略该参数会保留原设置。用户询问兼容性时，查阅官网最新说明，核对当前宿主。未经授权不安装外部插件。
 
 <!-- LH-ADOPT-03 -->
-提案列出精确写入、保留、冲突、备份、语言、来源版本和宿主限制，同时根据 `inspect` 输出向用户提议三项可选增强（均需用户确认后落地）：
-1. **自动建议 `verify.commands`**：依据 `inspect` 探测到的 `candidateVerifyCommands`（如 `pnpm typecheck`、`pnpm test`、`go test ./...`），经用户确认后写入 `.lumine/project.json`。
-2. **按需生成项目 `dev-servers` Skill**：若 `inspect` 探测到 `candidateDevServices`（前后端、多端或 Worker 开发服务），按 [服务启停扩展配方](dev-servers-recipe.md) 向用户提议生成 `.agents/skills/dev-servers/`（纯库或无服务仓不生成）。
-3. **补齐 `.gitignore` 卫生规则**：若 `inspect` 报告 `missingGitignorePatterns`（如 `.lumine/local/`、`.lumine-migrations/`、`**/.artifact.json`、`**/_agent/`），在提案中建议补齐，防止本机运行态、Open Artifacts 私有通道与浏览器缓存污染仓库。
+提案逐项列出将写入、保留、备份的文件和冲突处理方式，并标明语言、来源版本与宿主限制。Agent 根据 Git 边界、工作区声明、源码入口和项目说明核实仓库归属与拓扑。升级时保留项目显式配置，说明与 `inspect` 发现的差异。仅有 `go.mod` 不能确定验证命令、常驻服务、架构类型或知识覆盖情况。
+
+`inspect` 列出清单路径、脚本名和基础设施文件。只有能确定包管理器时，才从 `package.json` 已声明的脚本中提取命令候选。候选为空时，Agent 仍需查阅 CI、项目脚本和使用说明。以下变更按已确认的提案范围执行。
+
+1. **项目验证**。核对根目录的 `candidateVerifyCommands`、CI 实际执行的命令和前置条件。确认命令从项目根目录执行时能覆盖目标模块，再把选定命令写入 `.lumine/project.json` 的 `verify.commands`。子目录的命令需明确工作目录。
+2. **开发服务**。逐项核实 `candidateDevServices` 的工作目录、启动方式和依赖，优先复用已有管理脚本。确需常驻服务时，按[服务启停扩展配方](dev-servers-recipe.md)提议生成 `.agents/skills/dev-servers/`。纯库或无服务仓跳过。
+3. **忽略规则**。对照 `missingGitignorePatterns` 核实 `.gitignore`。保留原规则，在同一份变更里补齐 `.lumine/local/`、`.lumine-migrations/` 的保护。使用 Open Artifacts 时按需补充 `**/.artifact.json`、`**/_agent/`。
 
 按 [迁移策略](migration-policy.md) 保护实际内容和恢复状态。安装维护的同一具体范围已有授权时不重复询问；新范围或不可安全决定的冲突再请求用户决定。用户级配置和外部动作遵守独立授权范围。
 
@@ -36,10 +39,12 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 - 新建总览时，`docs/plans/README.md` 默认用「项目方案」作标题，首次归档成功后创建的 `docs/plans/archive/README.md` 用「归档方案」。在进行中总览的「方案目录」小节外链接「归档方案」。升级时核对并补齐已有归档的入口，保留项目自定的标题、说明和目录顺序。
 - 项目有 `docs/references/` 时，由 Agent 维护其中的 `README.md`，说明现有参考资料的用途和访问边界，从项目资料导航链接过去。没有可列出的资料时，不创建空目录或占位页。
 
+逐项检查提案中标为 `preserve` 的项目 Skill。保留项目约束，对照新版在授权范围内合并缺失的指引，尤其核实 `lumine-run` 的审查步骤。升级后检查实际生效的正文和版本。
+
 <!-- LH-ADOPT-04 -->
 按[项目合同](harness-contract.md)安装所选语言的四个日常 Skill、写作指南、模板及运行文件。对照[阶段交接指导](../assets/skills/lumine-plan/references/stage-handoff.md)核对已有规则，保留有效约束和历史证据。根规则保持宿主中立，单独维护所选 Adapter 的配置。
 
-接入后由 Agent 使用 `lumine-knowledge`，运行 `./.lumine/cli wiki blueprint --json`，按[建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)记录项目已有的模块和决定。按[交付说明](../assets/skills/lumine-knowledge/references/delivery.md)把[《Lumine 协作指南》](collaboration-guide.md)完整正文放进项目 RepoWiki。安装器保留已有知识，升级时由 Agent 核对受影响的内容，保留文档 ID 和链接。先将项目特有的有效补充合并到相应文章，再更新通用正文。遇到无法确定去向的人工修改，保留原稿并说明。
+接入后由 Agent 使用 `lumine-knowledge`，运行 `./.lumine/cli wiki blueprint --json`，对照源码、配置和现有文档复核候选主题与覆盖缺口，再按[建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)记录已有模块和决定。按[交付说明](../assets/skills/lumine-knowledge/references/delivery.md)把[《Lumine 协作指南》](collaboration-guide.md)完整正文放进项目 RepoWiki。安装器保留已有知识，升级时由 Agent 核对受影响的内容，保留文档 ID 和链接。先将项目特有的有效补充合并到相应文章，再更新通用正文。遇到无法确定去向的人工修改，保留原稿并说明。
 
 <!-- LH-ADOPT-05 -->
 完成后按 [检查与证据](runtime-checks.md) 运行 `./.lumine/cli verify`、`./.lumine/cli wiki audit` 与 `./.lumine/cli adapter check current` 验证分发、根解析和实际宿主状态，并从根 `AGENTS.md` 出发做冷启动验证：核对代表性任务能否准确路由到适用工程规范和四个日常 Skill（及可选 `dev-servers`），确认 **Lumine 阅读器**（`./.lumine/cli wiki reader start`）导航、离线 Mermaid 图解与源码抽屉正常。分别报告安装完成、自动化检查、运行/实机验证、知识覆盖、未验证项与下一步；迁移 `complete` 不表示内容齐备或人类验收完成。需要并行时读 [协作](worker-coordination.md)。

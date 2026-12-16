@@ -52,6 +52,7 @@ function recordSessionBaseline(root, product, sessionId) {
 		product,
 		sessionId,
 		baselineFingerprint: state.fingerprint,
+		baselineCodeFingerprint: state.codeFingerprint,
 		lastBlockedFingerprint: existing?.baselineFingerprint === state.fingerprint ? existing.lastBlockedFingerprint : null,
 		updatedAt: new Date().toISOString()
 	};
@@ -73,7 +74,7 @@ function evaluateWorkspaceStopGate(input, options) {
 	if (state.changedFiles.length === 0 || record && state.fingerprint === record.baselineFingerprint) {
 		return decision("finish", { shouldDeliver: false });
 	}
-	if (state.changedCodeFiles.length === 0) {
+	if (state.changedCodeFiles.length === 0 || state.codeFingerprint === record?.baselineCodeFingerprint) {
 		if (state.changedWikiFiles.length > 0) {
 			try {
 				const wiki = checkWiki(root);
@@ -90,6 +91,7 @@ function evaluateWorkspaceStopGate(input, options) {
 						product,
 						sessionId,
 						baselineFingerprint: record?.baselineFingerprint ?? "clean",
+						baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
 						lastBlockedFingerprint: state.fingerprint,
 						updatedAt: new Date().toISOString()
 					});
@@ -120,6 +122,7 @@ function evaluateWorkspaceStopGate(input, options) {
 			product,
 			sessionId,
 			baselineFingerprint: record?.baselineFingerprint ?? "clean",
+			baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
 			lastBlockedFingerprint: state.fingerprint,
 			updatedAt: new Date().toISOString()
 		});
@@ -145,15 +148,16 @@ function evaluateWorkspaceStopGate(input, options) {
 		product,
 		sessionId,
 		baselineFingerprint: record?.baselineFingerprint ?? "clean",
+		baselineCodeFingerprint: record?.baselineCodeFingerprint ?? "clean",
 		lastBlockedFingerprint: state.fingerprint,
 		updatedAt: new Date().toISOString()
 	});
 	let impactHint = "";
 	try {
 		const lens = analyzeChangeLens(root, { range: "working" });
-		const needsSync = lens.affectedDocuments.filter((d) => d.syncStatus === "needs-sync");
+		const needsSync = lens.affectedDocuments;
 		if (needsSync.length > 0) {
-			impactHint = `\nAffected Repo Wiki page(s) needing review/sync: ${needsSync.slice(0, 6).map((d) => d.id).join(", ")}.`;
+			impactHint = `\nAffected Repo Wiki page(s) to review: ${needsSync.slice(0, 6).map((d) => d.id).join(", ")}.`;
 		}
 	} catch {}
 	const autoDeliver = continuationDeliveryFor(product, { disposition: "reject_completion" }) === "automatic";

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import DOMPurify from 'dompurify';
+import { diagramSource } from '../harness/wiki/sections.ts';
 import type { Diagram, KnowledgeDocument, Locale } from '../harness/wiki/types.ts';
 import { alignFlowchart } from './reader-flowchart.ts';
 import { translate } from './reader-common.ts';
@@ -11,12 +12,6 @@ export type DiagramWalkthrough = { index: number; steps: { id: string; title: st
 
 let mermaidPromise: Promise<typeof import('mermaid')> | null = null;
 let renderCount = 0;
-
-function allowedDiagram(code: string): boolean {
-  return code.length <= 50_000
-    && (code.match(/-->|--\)|==>|->>|-->>/g)?.length ?? 0) <= 300
-    && !/%%\{|^---\s*$|\bclick\s|<\/?(?:script|iframe)|javascript:|https?:\/\//mi.test(code);
-}
 
 function showDiagramAssetError(target: Element, locale: Locale): void {
   const message = target.ownerDocument.createElement('p');
@@ -39,7 +34,8 @@ export async function drawMermaid(
   target: Element, diagram: Diagram, locale: Locale,
   loadMermaid: () => Promise<typeof import('mermaid')> = () => import('mermaid'),
 ): Promise<SVGSVGElement | null> {
-  if (!allowedDiagram(diagram.code)) {
+  const { code, unsafe, tooLarge } = diagramSource(diagram.code);
+  if (unsafe || tooLarge) {
     target.textContent = translate(locale, 'diagramError');
     target.classList.add('diagram-error');
     return null;
@@ -88,7 +84,7 @@ export async function drawMermaid(
     return null;
   }
   try {
-    const { svg } = await mermaid.render(`lumine-diagram-${++renderCount}`, diagram.code, target);
+    const { svg } = await mermaid.render(`lumine-diagram-${++renderCount}`, code, target);
     target.innerHTML = DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },
       FORBID_TAGS: ['foreignObject', 'script', 'image'],
@@ -98,7 +94,7 @@ export async function drawMermaid(
     element?.setAttribute('aria-label', diagram.title);
     element?.setAttribute('role', 'img');
     if (element) {
-      alignFlowchart(element, diagram.code);
+      alignFlowchart(element, code);
       const box = element.viewBox.baseVal;
       if (box.width && box.height) {
         element.setAttribute('width', String(Math.ceil(box.width)));

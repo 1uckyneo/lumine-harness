@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { doctorAdapter, formatSkillResult } from "../adapter-manager.ts";
+import { formatSkillResult } from "../adapter-manager.ts";
 import { findHarnessRoot } from "../core/root-resolver.ts";
 import { inspectSharedSkillCatalog } from "../core/skill-catalog.ts";
 import { evaluateStopPolicy } from "../core/stop-policy.ts";
@@ -48,7 +48,6 @@ interface HookConfigFixture {
 
 const HARNESS_DIR = resolveHarnessRuntimeRoot(import.meta.url);
 const ROOT = resolveSkillAssetsRoot(import.meta.url);
-const SOURCE_ASSET_MODE = path.basename(ROOT) === "assets";
 
 function sourcePath(relative: string): string {
   if (relative.startsWith(".lumine/")) return path.join(HARNESS_DIR, relative.slice(".lumine/".length));
@@ -293,10 +292,4 @@ test("skills inspect CLI formats a single Skill descriptor", () => {
   const output = JSON.parse(formatSkillResult({ name: "lumine-run", file: "/private/path/SKILL.md" })) as Record<string, unknown>;
   assert.equal(output.name, "lumine-run");
   assert.equal("file" in output, false);
-});
-
-test("Doctor keeps product-side setup and partial semantics visible", { skip: SOURCE_ASSET_MODE }, () => {
-  assert.equal(doctorAdapter("opencode", { cwd: ROOT }).status, "partial");
-  assert.equal(doctorAdapter("trae", { cwd: ROOT }).status, "needs_manual_app_step");
-  assert.equal(doctorAdapter("deepseek-harness", { cwd: ROOT }).status, "needs_manual_app_step");
 });

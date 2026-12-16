@@ -52,6 +52,20 @@ function fixture(selected = ["qoder"], locale = "zh-CN") {
 	writeSkill(root, "security-audit", "Audit project security boundaries");
 	return root;
 }
+test("Doctor keeps product-side setup and partial semantics visible", (t) => {
+	const root = fixture([
+		"opencode",
+		"trae",
+		"deepseek-harness"
+	]);
+	t.after(() => rmSync(root, {
+		recursive: true,
+		force: true
+	}));
+	assert.equal(doctorAdapter("opencode", { cwd: root }).status, "partial");
+	assert.equal(doctorAdapter("trae", { cwd: root }).status, "needs_manual_app_step");
+	assert.equal(doctorAdapter("deepseek-harness", { cwd: root }).status, "needs_manual_app_step");
+});
 test("adapter status current does not guess when no runtime identity exists", () => {
 	const root = fixture();
 	try {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChangeLensReport, Locale } from '../harness/wiki/types.ts';
-import { changeKindLabel, documentHref, fetchLensData, formatLensRangeLabel, isStaticMode, pillarLabel, translate } from './reader-common.ts';
+import { changeKindLabel, documentHref, fetchLensData, formatLensRangeLabel, isStaticMode, lensReviewCount, pillarLabel, translate } from './reader-common.ts';
 
 export function LensView({ locale, onDocument, onDirectSource }: {
   locale: Locale;
@@ -31,7 +31,9 @@ export function LensView({ locale, onDocument, onDirectSource }: {
   ];
 
   const driftDocs = report?.baselineDriftDocs ?? [];
-  const totalNeedsSync = report ? Math.max(report.summary.needsSyncDocs, report.summary.baselineDriftDocs ?? driftDocs.length) : 0;
+  const totalNeedsReview = report ? lensReviewCount(report) : 0;
+  const missing = report?.unavailableRepositories?.join(', ');
+  const incomplete = !!missing || report?.rangeLabel === 'non-git';
 
   return (
     <div className="workbench-page lens-page">
@@ -56,7 +58,12 @@ export function LensView({ locale, onDocument, onDirectSource }: {
 
       {report && !loading && (
         <>
-          <dl className="lens-telemetry" aria-label={t('lensTitle')}>
+          {incomplete && (
+            <div className="status-panel lens-empty-panel" role="status">
+              <p>{missing && <strong style={{ overflowWrap: 'anywhere' }}>{missing} </strong>}{t('lensUnavailable')}</p>
+            </div>
+          )}
+          {(!incomplete || report.summary.changedFiles > 0) && <dl className="lens-telemetry" aria-label={t('lensTitle')}>
             <div className="lens-stat">
               <dt>{t('lensChangedFiles')}</dt>
               <dd>
@@ -68,17 +75,15 @@ export function LensView({ locale, onDocument, onDirectSource }: {
               <dt>{t('lensAffectedDocs')}</dt>
               <dd>
                 <strong>{report.summary.affectedDocs}</strong>
-                <small>{Math.max(0, report.summary.affectedDocs - report.summary.needsSyncDocs)} {t('lensSynced')}</small>
+                <small>{report.affectedDocuments.filter(doc => doc.documentChanged).length} {t('lensEdited')}</small>
               </dd>
             </div>
-            <div className="lens-stat" data-tone={totalNeedsSync > 0 ? 'warn' : 'good'}>
+            <div className="lens-stat" data-tone={totalNeedsReview > 0 ? 'warn' : 'good'}>
               <dt>{t('lensNeedsSync')}</dt>
               <dd>
-                <strong>{totalNeedsSync}</strong>
+                <strong>{totalNeedsReview}</strong>
                 <small>
-                  {totalNeedsSync > 0
-                    ? (locale === 'zh-CN' ? '建议复核并同步' : 'Review & sync suggested')
-                    : (locale === 'zh-CN' ? '知识与源码一致' : 'Wiki in sync')}
+                  {totalNeedsReview > 0 ? t('lensReviewHint') : t('lensNoReview')}
                 </small>
               </dd>
             </div>
@@ -89,7 +94,7 @@ export function LensView({ locale, onDocument, onDirectSource }: {
                 <small>{locale === 'zh-CN' ? '函数 / 类 / 类型导出' : 'Functions / classes / types'}</small>
               </dd>
             </div>
-          </dl>
+          </dl>}
 
           {driftDocs.length > 0 && (
             <section className="lens-section lens-drift-panel">
@@ -120,9 +125,9 @@ export function LensView({ locale, onDocument, onDirectSource }: {
             </section>
           )}
 
-          {report.summary.changedFiles === 0 ? (
+          {report.summary.changedFiles === 0 ? !incomplete && (
             <div className="status-panel lens-empty-panel">
-              <p>{range === 'working' ? t('lensCleanWorkingHint') : t('lensNoChanges')}</p>
+              <p>{report.mode === 'working' ? t('lensCleanWorkingHint') : t('lensNoChanges')}</p>
               {!isStaticMode() && range === 'working' && (
                 <div className="lens-empty-actions">
                   {report.hasPulledRange && (
@@ -169,16 +174,20 @@ export function LensView({ locale, onDocument, onDirectSource }: {
                   <h2>{t('lensAffectedDocs')} <span className="inline-count">({report.affectedDocuments.length})</span></h2>
                   <div className="lens-doc-grid">
                     {report.affectedDocuments.map((doc) => (
-                      <article key={doc.id} className="lens-doc-card" data-status={doc.syncStatus}>
+                      <article key={doc.id} className="lens-doc-card" data-status="needs-review">
                         <div className="lens-doc-head">
                           <a href={documentHref(doc.id)} onClick={(e) => { e.preventDefault(); onDocument(doc.id); }}>
                             <strong>{doc.title}</strong>
                           </a>
-                          <span className="lens-sync-pill" data-status={doc.syncStatus}>
-                            {t(doc.syncStatus === 'synced' ? 'lensSynced' : 'lensPendingSync')}
+                          <span className="lens-sync-pill" data-status="needs-review">
+                            {t('lensPendingSync')}
                           </span>
                         </div>
                         <p className="lens-doc-path"><code>{doc.path}</code></p>
+                        <div className="lens-chips">
+                          {typeof doc.documentChanged === 'boolean' && <span>{t(doc.documentChanged ? 'lensEdited' : 'lensNotEdited')}</span>}
+                          <span>{t(doc.freshness ?? 'unverified')}</span>
+                        </div>
                         {!!doc.pillars.length && (
                           <div className="lens-chips">{doc.pillars.map((p) => <span key={p}>{pillarLabel(locale, p)}</span>)}</div>
                         )}

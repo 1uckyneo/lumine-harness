@@ -15,6 +15,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import ignoreRules from "ignore";
+import { parse as parseYaml } from "yaml";
 import { fileURLToPath } from "node:url";
 import {
   inspectLegacy,
@@ -29,9 +31,10 @@ import {
   restoreLegacy,
 } from "../migration/legacy.ts";
 import { planKnowledgeMigration } from "../migration/knowledge.ts";
-import { resolveDesignConfig } from "../harness/core/project-config.ts";
+import { parseProjectConfig } from "../harness/core/project-config.ts";
 import { AI_WORKFLOW_SURFACES, isHarnessProduct, ROOT_ADAPTER_ENTRIES } from "../harness/core/products.ts";
-import { withWikiLock } from "../harness/wiki/files.ts";
+import { inside, isExcluded, withWikiLock } from "../harness/wiki/files.ts";
+import { NAVIGATION_PATH, validateNavigation } from "../harness/wiki/navigation-contract.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT =
   path.basename(path.dirname(here)) === "src"
@@ -86,6 +89,7 @@ export interface ProposalOptions {
 }
 const hash = (v: string | Uint8Array) =>
   createHash("sha256").update(v).digest("hex");
+const READER_SOURCE = ".lumine/local/reader-source.json";
 const READER_LICENSE_SEPARATOR = "\n\n--------------------\n\n";
 const RETAINED_READER_ASSET = /^\.lumine\/wiki-reader\/chunks\/[^/]+\.js(?:\.LEGAL\.txt)?$/;
 const RETIRED_DOCUMENT_SEEDS = ["docs/index.md", "docs/workflow-artifacts.md", "docs/FRONTEND.md"];
@@ -138,9 +142,14 @@ function target(root: string, rel: string): string {
 function atomic(f: string, content: Uint8Array, mode = 0o644) {
   mkdirSync(path.dirname(f), { recursive: true });
   const tmp = f + ".lumine-" + randomUUID() + ".tmp";
-  writeFileSync(tmp, content, { mode });
-  renameSync(tmp, f);
-  chmodSync(f, mode);
+  try {
+    writeFileSync(tmp, content, { mode });
+    renameSync(tmp, f);
+    chmodSync(f, mode);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    throw error;
+  }
 }
 function git(root: string, args: string[]): string {
   try {
@@ -153,183 +162,150 @@ function git(root: string, args: string[]): string {
     return "";
   }
 }
-interface DetectedDevService {
-  name: string;
-  path: string;
-  kind: "frontend" | "backend" | "worker" | "fullstack" | "container-stack";
-  commandHint: string;
+const MANIFESTS = new Set([
+  "package.json", "go.mod", "pyproject.toml", "requirements.txt", "Cargo.toml", "pom.xml",
+  "build.gradle", "build.gradle.kts", "Makefile", "turbo.json", "pnpm-workspace.yaml",
+  "pnpm-lock.yaml", "yarn.lock", "package-lock.json", "bun.lock", "bun.lockb",
+]);
+const COMPOSE = /^(?:docker-)?compose(?:\.[^.]+)*\.ya?ml$/i;
+
+function packageManager(pkg: Config, names: Set<string>) {
+  if (typeof pkg.packageManager === "string") return /^(npm|pnpm|yarn|bun)(?:@|$)/.exec(pkg.packageManager)?.[1];
+  const managers = [
+    names.has("pnpm-lock.yaml") || names.has("pnpm-workspace.yaml") ? "pnpm" : "",
+    names.has("yarn.lock") ? "yarn" : "",
+    names.has("package-lock.json") ? "npm" : "",
+    names.has("bun.lock") || names.has("bun.lockb") ? "bun" : "",
+  ].filter(Boolean);
+  return managers.length === 1 ? managers[0] : undefined;
 }
 
-function detectPackageManager(root: string): "pnpm" | "yarn" | "bun" | "npm" {
-  try {
-    const pkgPath = path.join(root, "package.json");
-    if (existsSync(pkgPath)) {
-      const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { packageManager?: unknown };
-      if (typeof pkg.packageManager === "string") {
-        if (pkg.packageManager.startsWith("pnpm")) return "pnpm";
-        if (pkg.packageManager.startsWith("yarn")) return "yarn";
-        if (pkg.packageManager.startsWith("bun")) return "bun";
-      }
-    }
-  } catch { /* ignore */ }
-  if (existsSync(path.join(root, "pnpm-lock.yaml")) || existsSync(path.join(root, "pnpm-workspace.yaml"))) return "pnpm";
-  if (existsSync(path.join(root, "yarn.lock"))) return "yarn";
-  if (existsSync(path.join(root, "bun.lock")) || existsSync(path.join(root, "bun.lockb"))) return "bun";
-  return "npm";
-}
-
-function collectWorkspaceDirs(root: string): string[] {
-  const dirs = new Set<string>();
-  const addChildDirs = (parentRel: string) => {
-    const abs = path.join(root, parentRel);
-    if (!existsSync(abs) || !statSync(abs).isDirectory()) return;
-    for (const entry of readdirSync(abs, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules") continue;
-      dirs.add(slash(path.join(parentRel, entry.name)));
-    }
-  };
-  for (const container of ["apps", "packages", "services"]) addChildDirs(container);
-  for (const single of ["web", "frontend", "client", "admin", "server", "backend", "api", "worker"]) {
-    const abs = path.join(root, single);
-    if (existsSync(abs) && statSync(abs).isDirectory() && (existsSync(path.join(abs, "package.json")) || existsSync(path.join(abs, "go.mod")) || existsSync(path.join(abs, "pyproject.toml")) || existsSync(path.join(abs, "pom.xml")))) {
-      dirs.add(single);
-    }
-  }
-  return [...dirs].sort();
-}
-
-function classifyNodePackage(dirAbs: string): { isFrontend: boolean; isBackend: boolean; isWorker: boolean; devScript?: string } {
-  const pkgFile = path.join(dirAbs, "package.json");
-  let deps: Record<string, string> = {};
-  let scripts: Record<string, string> = {};
-  if (existsSync(pkgFile)) {
+function workspacePatterns(root: string, names: Set<string>, workspaces?: unknown): string[] {
+  let packages: unknown = Array.isArray(workspaces) ? workspaces : (workspaces as Config)?.packages;
+  if (names.has("pnpm-workspace.yaml")) {
     try {
-      const pkg = JSON.parse(readFileSync(pkgFile, "utf8")) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string>; scripts?: Record<string, string> };
-      deps = { ...pkg.dependencies, ...pkg.devDependencies };
-      scripts = pkg.scripts ?? {};
-    } catch { /* ignore */ }
+      packages = parseYaml(readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8"), { maxAliasCount: 0 })?.packages;
+    } catch { return []; }
   }
-  const hasAnyDep = (names: string[]) => names.some((n) => n in deps);
-  const isFrontend = hasAnyDep(["vite", "react", "vue", "nuxt", "next", "svelte", "@sveltejs/kit", "@angular/core"])
-    || ["vite.config.ts", "vite.config.mts", "vite.config.js", "nuxt.config.ts", "next.config.ts", "next.config.mjs", "src/views"].some((f) => existsSync(path.join(dirAbs, f)));
-  const isBackend = hasAnyDep(["@nestjs/core", "express", "fastify", "koa", "hono", "@hono/node-server", "elysia"])
-    || ["nest-cli.json", "go.mod", "pom.xml", "pyproject.toml"].some((f) => existsSync(path.join(dirAbs, f)));
-  const baseName = path.basename(dirAbs).toLowerCase();
-  const isWorker = !isFrontend && (baseName.includes("worker") || baseName.includes("queue") || (hasAnyDep(["bullmq", "agenda", "bee-queue"]) && !isBackend));
-  const devScript = scripts.dev ? "dev" : scripts["start:dev"] ? "start:dev" : undefined;
-  return { isFrontend, isBackend, isWorker, devScript };
+  return Array.isArray(packages) ? packages.filter((item) => typeof item === "string" && item.trim()) : [];
 }
 
 export function inspectTarget(input: string) {
   const root = realpathSync(path.resolve(input));
-  const childRepositories = readdirSync(root, { withFileTypes: true })
-    .filter(
-      (e) =>
-        e.isDirectory() &&
-        !e.name.startsWith(".") &&
-        existsSync(path.join(root, e.name, ".git")),
-    )
-    .map((e) => e.name)
-    .sort();
-  const workspaceDirs = collectWorkspaceDirs(root);
-  const isMonorepo = existsSync(path.join(root, "pnpm-workspace.yaml"))
-    || existsSync(path.join(root, "turbo.json"))
-    || workspaceDirs.some((d) => d.startsWith("apps/") || d.startsWith("packages/"));
-  const roots = [root, ...childRepositories.map((r) => path.join(root, r))];
-  const scanDirs = [...new Set([...roots, ...workspaceDirs.map((rel) => path.join(root, rel))])];
-  let backend = false;
-  let frontend = false;
-  const candidateDevServices: DetectedDevService[] = [];
-  const pm = detectPackageManager(root);
-
-  for (const dirAbs of scanDirs) {
-    const rel = slash(path.relative(root, dirAbs)) || ".";
-    const info = classifyNodePackage(dirAbs);
-    if (info.isBackend || info.isWorker) backend = true;
-    if (info.isFrontend) frontend = true;
-    if (rel !== "." && (info.devScript || existsSync(path.join(dirAbs, "go.mod")))) {
-      const kind: DetectedDevService["kind"] = info.isFrontend && info.isBackend
-        ? "fullstack"
-        : info.isFrontend
-          ? "frontend"
-          : info.isWorker
-            ? "worker"
-            : "backend";
-      const commandHint = existsSync(path.join(dirAbs, "go.mod"))
-        ? "go run ."
-        : `${pm} run ${info.devScript}`;
-      candidateDevServices.push({ name: path.basename(rel), path: rel, kind, commandHint });
-    }
-  }
-  const rootInfo = classifyNodePackage(root);
-  if (!candidateDevServices.length && rootInfo.devScript) {
-    candidateDevServices.push({
-      name: path.basename(root),
-      path: ".",
-      kind: rootInfo.isFrontend && rootInfo.isBackend ? "fullstack" : rootInfo.isFrontend ? "frontend" : "backend",
-      commandHint: `${pm} run ${rootInfo.devScript}`
-    });
-  }
-  const composeFile = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"].find((f) => existsSync(path.join(root, f)));
-  if (composeFile) {
-    candidateDevServices.push({ name: "docker-compose", path: composeFile, kind: "container-stack", commandHint: "docker compose up -d" });
-  }
-
+  const childRepositories: string[] = [];
+  const workspacePackages: string[] = [];
+  const manifests: { path: string; scriptKeys?: string[] }[] = [];
+  const infrastructure: string[] = [];
+  const candidateDevServices: { name: string; path: string; kind: "script"; commandHint: string }[] = [];
   const candidateVerifyCommands: string[] = [];
-  const rootPkgFile = path.join(root, "package.json");
-  if (existsSync(rootPkgFile)) {
+  const skippedDirectories: string[] = [];
+  const dirs = ["."];
+  let workspaceManager: string | undefined;
+  let patterns: string[] = [];
+  let isMonorepo = false;
+  // Inspect immediate directories and standard package containers without following symlinks.
+  // A script key is evidence of a declaration, not a service role or permission to run it.
+  for (const rel of dirs) {
+    let entries;
     try {
-      const pkg = JSON.parse(readFileSync(rootPkgFile, "utf8")) as { scripts?: Record<string, string> };
-      const scripts = pkg.scripts ?? {};
-      const runPrefix = pm === "npm" ? "npm run" : pm;
-      for (const scriptName of ["typecheck", "lint", "test"]) {
-        if (typeof scripts[scriptName] === "string" && !/no test specified/i.test(scripts[scriptName])) {
-          candidateVerifyCommands.push(`${runPrefix} ${scriptName}`);
+      entries = readdirSync(path.join(root, rel), { withFileTypes: true });
+    } catch (error) {
+      if (rel === "." || !["EACCES", "EPERM", "ENOENT"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      skippedDirectories.push(rel);
+      continue;
+    }
+    const names = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
+    const child = rel !== "." && entries.some((e) => e.name === ".git" && (e.isFile() || e.isDirectory()));
+    if (child) childRepositories.push(rel);
+    if (rel === "." || ["apps", "packages", "services"].includes(rel)) {
+      for (const entry of entries) {
+        const dir = slash(path.join(rel, entry.name));
+        if (entry.isDirectory() && !entry.name.startsWith(".") && !isExcluded(dir)) dirs.push(dir);
+      }
+    }
+    if (rel === "." && !names.has("package.json")) {
+      patterns = workspacePatterns(root, names);
+      workspaceManager = packageManager({}, names);
+    }
+    const found = [...names].filter((name) => MANIFESTS.has(name)).sort();
+    if (rel !== "." && found.length) workspacePackages.push(rel);
+    for (const name of names) {
+      if (COMPOSE.test(name) || name === "Dockerfile") infrastructure.push(slash(path.join(rel, name)));
+    }
+    for (const name of found) {
+      const file = slash(path.join(rel, name));
+      if (name !== "package.json") {
+        manifests.push({ path: file });
+        continue;
+      }
+      let pkg: Config;
+      try { pkg = readJson(path.join(root, file)); }
+      catch { manifests.push({ path: file }); continue; }
+      const scripts = pkg?.scripts && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts) ? pkg.scripts : {};
+      const scriptKeys = Object.keys(scripts).filter((key) => typeof scripts[key] === "string" && scripts[key].trim()).sort();
+      manifests.push({ path: file, scriptKeys });
+      const localManager = packageManager(pkg ?? {}, names);
+      if (rel === ".") {
+        patterns = workspacePatterns(root, names, pkg?.workspaces);
+        workspaceManager = localManager;
+      }
+      const member = rel !== "." && !child &&
+        patterns.some((pattern) => !pattern.startsWith("!") && path.matchesGlob(rel, pattern)) &&
+        !patterns.some((pattern) => pattern.startsWith("!") && path.matchesGlob(rel, pattern.slice(1)));
+      if (member) isMonorepo = true;
+      const manager = localManager ?? (member && !pkg?.packageManager ? workspaceManager : undefined);
+      if (!manager) continue;
+      const dev = scriptKeys.find((key) => key === "dev" || key === "start:dev");
+      if (dev) candidateDevServices.push({
+        name: path.basename(path.join(root, rel)), path: rel, kind: "script", commandHint: manager + " run " + dev,
+      });
+      if (rel === ".") {
+        for (const key of ["typecheck", "lint", "test"]) {
+          if (scriptKeys.includes(key) && !/no test specified/i.test(scripts[key]))
+            candidateVerifyCommands.push((manager === "npm" ? "npm run" : manager) + " " + key);
         }
       }
-    } catch { /* ignore */ }
+    }
   }
-  if (existsSync(path.join(root, "go.mod"))) candidateVerifyCommands.push("go test ./...");
+  const ignorePath = target(root, ".gitignore");
+  const ignore = existsSync(ignorePath) ? readFileSync(ignorePath, "utf8") : "";
+  const missingGitignorePatterns = [
+    ...missingProtections(ignore),
+    ...["**/.artifact.json", "**/_agent/"].filter((p) => !ignore.split(/\r?\n/).includes(p)),
+  ];
 
-  const ignorePath = path.join(root, ".gitignore");
-  const ignoreLines = existsSync(ignorePath) ? readFileSync(ignorePath, "utf8").split(/\r?\n/).map((line) => line.trim()) : [];
-  const missingGitignorePatterns = [".lumine/local/", ".lumine-migrations/", "**/.artifact.json", "**/_agent/"].filter((p) => !ignoreLines.includes(p));
-
-  const nodeProject = existsSync(rootPkgFile);
+  const nodeProject = manifests.some((entry) => entry.path === "package.json");
   return {
     schemaVersion: 2,
     targetRoot: root,
-    childRepositories,
-    workspacePackages: workspaceDirs,
+    childRepositories: childRepositories.sort(),
+    workspacePackages: workspacePackages.sort(),
+    skippedDirectories: skippedDirectories.sort(),
+    manifests,
+    infrastructure: infrastructure.sort(),
     hasGit: git(root, ["rev-parse", "--show-toplevel"]) === root,
     gitStatus: git(root, ["status", "--porcelain=v1", "-uall"]),
-    topology: childRepositories.length
-      ? "workspace-with-child-repos"
-      : isMonorepo && backend && frontend
-        ? "monorepo-fullstack"
-        : backend && frontend
-          ? "single-fullstack"
-          : backend
-            ? "backend-only"
-            : frontend
-              ? "frontend-only"
-              : nodeProject
-                ? "library-or-cli"
-                : "unknown-traditional",
+    topology: childRepositories.length ? "workspace-with-child-repos" : isMonorepo ? "monorepo" : "unknown-traditional",
     signals: {
-      backend,
-      frontend,
+      // Keep the v3 JSON/env keys. A manifest alone establishes none of these application roles.
+      backend: false,
+      frontend: false,
       monorepo: isMonorepo,
-      dockerCompose: Boolean(composeFile),
+      dockerCompose: infrastructure.some((file) => COMPOSE.test(path.basename(file))),
       nodeProject,
-      database: backend || Boolean(composeFile),
-      libraryOrCli: nodeProject && !frontend && !backend,
+      database: false,
+      libraryOrCli: false,
     },
     candidateVerifyCommands,
     candidateDevServices,
     missingGitignorePatterns,
     aiWorkflowSurfaces: AI_WORKFLOW_SURFACES.filter((f) => existsSync(path.join(root, f))),
   };
+}
+function missingProtections(body: string, requireExplicit = true): string[] {
+  const lines = body.split(/\r?\n/);
+  const rules = ignoreRules().add(body);
+  return [".lumine/local/", ".lumine-migrations/"].filter((p) => (requireExplicit && !lines.includes(p)) || !rules.ignores(p));
 }
 function localized(relative: string, locale: Locale): string {
   const local = path.join(SKILL_ROOT, "assets/locales", locale, relative);
@@ -387,11 +363,35 @@ function sourceMap(locale: Locale, adapters: string[], bundleReader = false): Ma
   }
   return map;
 }
+function standardsEntry(root: string, wikiRoot: string, locale: Locale, warnings: string[]) {
+  const zh = locale === "zh-CN";
+  const nav = target(root, NAVIGATION_PATH);
+  if (existsSync(nav)) {
+    try {
+      const navigation = validateNavigation(readJson(nav));
+      if (navigation.norms.length) {
+        // Keep a single index, with its per-task scopes. A guides directory grants no authority.
+        return zh
+          ? "[按任务必读的规范](<" + NAVIGATION_PATH + ">)。按 `norms` 中的适用范围核对对应文档。"
+          : "[Required reading by task](<" + NAVIGATION_PATH + ">). Check each document against its scope in `norms`.";
+      }
+    } catch {
+      warnings.push(zh ? "无法解析 .lumine/wiki-navigation.json，请核对规范声明。" : "Check the norms in .lumine/wiki-navigation.json. The navigation contract is invalid.");
+    }
+  }
+  const entry = slash(path.join(wikiRoot, "engineering/README.md"));
+  const file = target(root, entry);
+  if (existsSync(file) && lstatSync(file).isFile() && readFileSync(file, "utf8").trim())
+    return `[${zh ? "工程规范与按任务必读" : "Engineering standards and required reading"}](<${entry}>)`;
+  return zh ? "本项目尚未声明规范附件。已有仓库和子仓规则按其适用范围执行。"
+    : "No standards attachment is declared here yet. Existing repository and child-repository rules retain their scope.";
+}
 function renderRootTemplate(
   content: string,
   root: string,
   project: Config,
   locale: Locale,
+  warnings: string[],
 ): string {
   const zh = locale === "zh-CN",
     map = project.repositories
@@ -406,18 +406,11 @@ function renderRootTemplate(
   const wikiEntry = existsSync(wikiFile) && lstatSync(wikiFile).isFile() && readFileSync(wikiFile, "utf8").trim()
     ? wikiIndex
     : slash(project.wiki.root);
-  const standardsEntry = slash(path.join(project.wiki.root, "engineering/README.md"));
-  const standardsFile = target(root, standardsEntry);
-  const hasStandards = existsSync(standardsFile) && lstatSync(standardsFile).isFile() && readFileSync(standardsFile, "utf8").trim();
   const values: Record<string, string> = {
     project_name: path.basename(root),
     wiki_entry: wikiEntry,
     wiki_docs_entry: slash(path.relative("docs", wikiEntry)),
-    standards_entry: hasStandards
-      ? `[${zh ? "工程规范与按任务必读" : "Engineering standards and required reading"}](<${standardsEntry}>)`
-      : zh
-        ? "本项目尚未声明规范附件；已有仓库／子仓规则按其适用范围执行。"
-        : "No standards attachment is declared here yet; existing repository and child-repository rules retain their scope.",
+    standards_entry: content.includes("{{standards_entry}}") ? standardsEntry(root, project.wiki.root, locale, warnings) : "",
     implementation_surface: zh
       ? "登记仓库及其相对位置：\n" + map
       : "Registered repositories and their relative locations:\n" + map,
@@ -432,6 +425,39 @@ function sign(p: Omit<Proposal, "integrity"> | Proposal): string {
   const { integrity: _, ...v } = p as Proposal;
   return hash(JSON.stringify(v));
 }
+// Merge reviewed keys only. Arrays (including repositories, scopes and commands) replace whole lists.
+function mergeConfig(base: Config, patch: Config): Config {
+  const isObject = (value: unknown): value is Config => !!value && typeof value === "object" && !Array.isArray(value);
+  return { ...base, ...Object.fromEntries(Object.entries(patch).map(([key, value]) => [
+    key, Object.hasOwn(base, key) && isObject(base[key]) && isObject(value) ? mergeConfig(base[key], value) : value,
+  ])) };
+}
+
+function checkVersions(name: string, value: Config, legacy = false) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid manifest: " + name);
+  const supported = name === "project" ? (legacy ? [1, 2, 3, 4] : [2, 3, 4]) : [1, 2];
+  if (value.schemaVersion !== undefined && !supported.includes(value.schemaVersion))
+    throw new Error("Unsupported " + name + " schemaVersion: " + value.schemaVersion);
+  if (value.workflowVersion !== undefined && ![1, 2, 3].includes(value.workflowVersion))
+    throw new Error("Unsupported " + name + " workflowVersion: " + value.workflowVersion);
+}
+
+function checkManifestContent(relative: string, encoded: string) {
+  const name = /^\.lumine\/(project|root|managed)\.json$/.exec(relative)?.[1];
+  if (name) checkVersions(name, JSON.parse(Buffer.from(encoded, "base64").toString()));
+}
+
+function installedManifests(root: string) {
+  const read = (name: string) => {
+    const file = target(root, ".lumine/" + name + ".json");
+    if (!existsSync(file)) return;
+    const value = readJson(file);
+    checkVersions(name, value);
+    return value;
+  };
+  return { project: read("project"), marker: read("root") ?? {}, managed: read("managed") };
+}
+
 export function createProposal(
   input: string,
   options: ProposalOptions = {},
@@ -439,72 +465,77 @@ export function createProposal(
   const inspect = inspectTarget(input),
     root = inspect.targetRoot;
   const legacy = inspectLegacy(root);
-  const configFile = path.join(root, ".lumine/project.json");
-  const current = existsSync(configFile)
-    ? readJson(configFile)
-    : legacy.project;
-  if (existsSync(configFile) && legacy.exists) {
-    const marker = path.join(root, ".lumine/root.json");
-    const m = existsSync(marker) ? readJson(marker) : {};
-    if (!m.migrationId || typeof m.migrationId !== "string") throw new Error("Conflicting active roots; recover the incomplete migration first.");
-    const previousProposal = target(root, `.lumine-migrations/${m.migrationId}/proposal.json`);
+  const { project: installed, marker: oldMarker, managed: installedManaged } = installedManifests(root);
+  const current = installed ?? legacy.project;
+  if (!installed && legacy.exists) checkVersions("project", current, true);
+  if (installed && legacy.exists) {
+    const { migrationId } = oldMarker;
+    if (!migrationId || typeof migrationId !== "string") throw new Error("Conflicting active roots; recover the incomplete migration first.");
+    const previousProposal = target(root, `.lumine-migrations/${migrationId}/proposal.json`);
     if (!existsSync(previousProposal)) throw new Error("Conflicting active roots: migration identity has no recovery proposal.");
     const previous = readJson(previousProposal) as Proposal;
-    if (previous.targetRoot !== root || previous.proposalId !== m.migrationId || sign(previous) !== previous.integrity) throw new Error("Conflicting active roots: migration identity mismatch.");
+    if (previous.targetRoot !== root || previous.proposalId !== migrationId || sign(previous) !== previous.integrity) throw new Error("Conflicting active roots: migration identity mismatch.");
   }
-  const locale = options.locale ?? current.locale ?? "en";
+  const overrides = options.overrides ?? {};
+  const custom = overrides[".lumine/project.json"] !== undefined
+    ? JSON.parse(Buffer.from(overrides[".lumine/project.json"], "base64").toString()) : undefined;
+  const locale = options.locale ?? custom?.locale ?? current.locale ?? "en";
   if (!["zh-CN", "en"].includes(locale))
     throw new Error("locale must be zh-CN or en");
   const adapters =
     options.adapters === undefined
-      ? (current.selectedAdapters ?? [])
+      ? (custom?.selectedAdapters ?? current.selectedAdapters ?? [])
       : options.adapters === "none"
         ? []
         : [...new Set(options.adapters.split(",").filter(Boolean))];
-  if (adapters.some((x: string) => !isHarnessProduct(x)))
+  if (!Array.isArray(adapters) || adapters.some((x: string) => !isHarnessProduct(x)))
     throw new Error("Unknown adapter");
   const proposalId = randomUUID();
-  const project: Config = convertLegacyProject(
-    current,
-    inspect.childRepositories,
-  );
+  // Discovery alone must not register a child repository or expand its watch scope.
+  let project: Config = convertLegacyProject(current, []);
+  if (installed && current.modules !== undefined) project.modules = current.modules;
   Object.assign(project, {
     schemaVersion: current.schemaVersion === 4 || current.schemaVersion === 3 ? current.schemaVersion : 2,
     workflowVersion: 3,
     locale,
-    topology: inspect.topology,
+    topology: current.topology ?? inspect.topology,
     selectedAdapters: adapters,
   });
   if (options.modules)
     project.modules = options.modules
       .split(",")
       .filter((x) => x !== "generated");
-  project.wiki ??= {
-    root: "docs/repowiki",
-    watchScopes: project.repositories.map((r: any) => ({
-      repoId: r.id,
-      path: ".",
-    })),
-    maxCards: 6,
-    maxContextChars: 12000,
-  };
-  const overrides = options.overrides ?? {};
-  if (overrides[".lumine/project.json"]) {
-    const custom = JSON.parse(
-      Buffer.from(overrides[".lumine/project.json"], "base64").toString(),
-    );
-    if (custom.locale !== locale || custom.schemaVersion !== project.schemaVersion)
+  if (custom !== undefined) {
+    if (!custom || typeof custom !== "object" || Array.isArray(custom) ||
+        (custom.locale !== undefined && custom.locale !== locale) ||
+        (custom.schemaVersion !== undefined && custom.schemaVersion !== project.schemaVersion) ||
+        (custom.workflowVersion !== undefined && custom.workflowVersion < current.workflowVersion))
       throw new Error("Config override must match proposal language and version");
-    Object.assign(project, custom);
+    project = mergeConfig(project, custom);
     project.selectedAdapters = adapters;
   }
-  project.design = resolveDesignConfig(root, project.design, options.openArtifactDir);
-  const previousFile = path.join(root, ".lumine/managed.json");
-  const previous = existsSync(previousFile)
-    ? (readJson(previousFile).files ?? {})
-    : legacy.managed;
+  // Validate references with the Runtime without dropping project-specific extension keys.
+  const parsed = parseProjectConfig(root, project, options.openArtifactDir);
+  project.wiki ??= parsed.wiki;
+  project.wiki.root ??= parsed.wiki.root;
+  project.design = parsed.design;
+  const previous = installedManaged ? (installedManaged.files ?? {}) : legacy.managed;
   const operations: Operation[] = [];
-  const retirementWarnings: string[] = [];
+  const warnings: string[] = [];
+  if (inspect.skippedDirectories.length) warnings.push(locale === "zh-CN"
+    ? "未能读取以下目录，探测结果不完整 " + inspect.skippedDirectories.join(", ")
+    : "Inspection is incomplete. Could not read " + inspect.skippedDirectories.join(", "));
+  if (project.topology !== inspect.topology) warnings.push(locale === "zh-CN"
+    ? `沿用显式 topology ${project.topology}。探测结果为 ${inspect.topology}，请核对实际形态。`
+    : `Using configured topology ${project.topology}. Inspect reported ${inspect.topology}. Verify the actual project structure.`);
+  const unregistered = inspect.childRepositories.filter((relative) => !project.repositories.some((repo: Config) => repo.path === relative));
+  if (unregistered.length) warnings.push(locale === "zh-CN"
+    ? "发现未登记的子仓，请核对归属与授权范围后再登记 " + unregistered.join(", ")
+    : "Check ownership and permissions before registering these detected child repositories " + unregistered.join(", "));
+  const guides = target(root, slash(path.join(project.wiki.root, "guides")));
+  if (existsSync(guides)) warnings.push(locale === "zh-CN"
+    ? "请对照已有授权核对 guides 中哪些指南按任务必读。"
+    : "Check existing authorizations to decide which guides are required for each task.");
   const add = (
     rel: string,
     body: Uint8Array,
@@ -553,15 +584,18 @@ export function createProposal(
     let body = readFileSync(f);
     if (rel === "AGENTS.md" || rel === "ARCHITECTURE.md" || rel === "docs/README.md") {
       body = Buffer.from(
-        renderRootTemplate(body.toString(), root, project, locale),
+        renderRootTemplate(body.toString(), root, project, locale, warnings),
       );
     }
     add(rel, body, f, rel.endsWith("/cli") ? 0o755 : 0o644);
   }
   if (options.sourceSelfUse) add(".lumine/cli", Buffer.from('#!/usr/bin/env bash\nset -euo pipefail\nLUMINE_SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"\nexec "$LUMINE_SOURCE_ROOT/skills/lumine-harness/assets/harness/cli" "$@"\n'), undefined, 0o755, true);
   for (const [rel, content] of Object.entries(overrides)) {
+    if (rel !== slash(path.relative(root, target(root, rel)))) throw new Error("Non-canonical override path: " + rel);
+    checkManifestContent(rel, content);
     if (
       [
+        ".gitignore",
         ".lumine/project.json",
         ".lumine/root.json",
         ".lumine/managed.json",
@@ -572,18 +606,16 @@ export function createProposal(
     const body = Buffer.from(content, "base64");
     const source = i >= 0 && operations[i].after === hash(body) ? operations[i].source : undefined;
     if (i >= 0) operations.splice(i, 1);
-    add(rel, body, source, 0o644, true);
+    add(rel, body, source, rel === READER_SOURCE ? 0o600 : 0o644, true);
   }
-  const ignoreFile = path.join(root, ".gitignore"),
-    ignore = existsSync(ignoreFile) ? readFileSync(ignoreFile, "utf8") : "";
-  const patterns = [".lumine/local/", ".lumine-migrations/"];
-  const updated =
-    ignore +
-    (ignore && !ignore.endsWith("\n") ? "\n" : "") +
-    patterns
-      .filter((p) => !ignore.split("\n").includes(p))
-      .map((p) => p + "\n")
-      .join("");
+  const ignoreFile = target(root, ".gitignore");
+  const ignore = overrides[".gitignore"] !== undefined
+    ? Buffer.from(overrides[".gitignore"], "base64").toString("utf8")
+    : existsSync(ignoreFile) ? readFileSync(ignoreFile, "utf8") : "";
+  const newline = ignore.includes("\r\n") ? "\r\n" : "\n";
+  const missing = missingProtections(ignore);
+  const updated = !missing.length ? ignore
+    : ignore + (ignore && !ignore.endsWith("\n") ? newline : "") + missing.join(newline) + newline;
   add(".gitignore", Buffer.from(updated), undefined, 0o644, true);
   add(
     ".lumine/project.json",
@@ -592,15 +624,12 @@ export function createProposal(
     0o644,
     true,
   );
-  const oldMarker = existsSync(path.join(root, ".lumine/root.json"))
-    ? readJson(path.join(root, ".lumine/root.json"))
-    : {};
   const marker = {
     ...oldMarker,
     schemaVersion: 2,
     kind: "lumine-root",
     projectId: oldMarker.projectId ?? randomUUID(),
-    distributionVersion: "3.10.0",
+    distributionVersion: "4.0.0",
     instructions: "AGENTS.md",
     skills: options.sourceSelfUse
       ? "skills/lumine-harness/assets/skills"
@@ -610,6 +639,24 @@ export function createProposal(
     migrationStatus: "applied",
   };
   add(".lumine/root.json", Buffer.from(json(marker)), undefined, 0o644, true);
+  // The local pointer uses the same signed write, backup and rollback as the runtime.
+  // It is never installer-owned in managed.json. Bundled assets take precedence.
+  const readerDir = path.join(SKILL_ROOT, "assets/wiki-reader");
+  const readerIndex = path.join(readerDir, "index.html");
+  if (!options.bundleReader && overrides[READER_SOURCE] === undefined) {
+    if (existsSync(readerIndex)) {
+      const currentHint = target(root, READER_SOURCE);
+      let hint = json({ readerDir, updatedAt: new Date().toISOString() });
+      if (existsSync(currentHint) && lstatSync(currentHint).isFile()) {
+        const previousHint = readFileSync(currentHint, "utf8");
+        try { if (JSON.parse(previousHint)?.readerDir === readerDir) hint = previousHint; }
+        catch { /* Back up the exact previous bytes before replacing an unreadable hint. */ }
+      }
+      add(READER_SOURCE, Buffer.from(hint), readerIndex, 0o600, true);
+    } else warnings.push(locale === "zh-CN"
+      ? "未找到共享阅读器资源。保留本机来源，请核对实际加载位置。"
+      : "Shared reader assets are missing. Keeping the local source. Verify the assets actually loaded.");
+  }
   for (const [rel, body] of convertLegacySessions(root)) {
     if (!existsSync(target(root, rel))) add(rel, Buffer.from(body));
   }
@@ -621,7 +668,7 @@ export function createProposal(
     let before: string | null;
     try { before = fingerprint(target(root, rel)); }
     catch {
-      retirementWarnings.push(locale === "zh-CN"
+      warnings.push(locale === "zh-CN"
         ? `保留 ${rel}：无法安全核对文件类型或路径；请检查原件并完成资料归位，不自动退休。`
         : `Preserve ${rel}: its path or file type cannot be assessed safely. Inspect and reconcile the original; it will not be retired automatically.`);
       continue;
@@ -629,7 +676,7 @@ export function createProposal(
     if (!before) continue;
     const reviewed = reviewedRetirements.has(rel);
     operations.push({ path: rel, action: reviewed ? "delete" : "preserve", before, after: reviewed ? null : before });
-    if (!reviewed) retirementWarnings.push(locale === "zh-CN"
+    if (!reviewed) warnings.push(locale === "zh-CN"
       ? `保留 ${rel}：先归位有效内容并修复活动引用，再将该路径加入 --reviewed-retirements；受管默认文件也不自动删除。`
       : `Preserve ${rel}: reconcile valid content and repair active references, then include this path in --reviewed-retirements. Even an unchanged managed default is not deleted automatically.`);
   }
@@ -654,7 +701,7 @@ export function createProposal(
     if (!before) continue;
     const ownedAndUnchanged = meta?.source === "lumine-harness" && meta.hash === before;
     operations.push({ path: rel, action: ownedAndUnchanged ? "delete" : "conflict", before, after: null });
-    if (!ownedAndUnchanged) retirementWarnings.push(locale === "zh-CN"
+    if (!ownedAndUnchanged) warnings.push(locale === "zh-CN"
       ? `取消选择 ${adapter} 时保留 ${rel}：文件已修改或缺少安装器所有权记录。请通过已审阅的提案覆盖指定最终内容，仅移除 Lumine 入口并保留其他设置。`
       : `Deselecting ${adapter} preserves ${rel}: the file was modified or has no installer ownership record. Supply a reviewed proposal override containing the final configuration, removing only the Lumine entry and preserving other settings.`);
   }
@@ -705,7 +752,7 @@ export function createProposal(
   const conversions = knowledgeMode === "convert" ? [planKnowledgeMigration(root, project.wiki.root)] : [];
   for (const conversion of conversions) {
     for (const issue of conversion.issues) {
-      retirementWarnings.push(`${issue.code}: ${issue.path}: ${issue.message}`);
+      warnings.push(`${issue.code}: ${issue.path}: ${issue.message}`);
       if (!operations.some((op) => op.path === issue.path)) operations.push({ path: issue.path, action: "conflict", before: fingerprint(target(root, issue.path)), after: null });
     }
     for (const change of conversion.changes) {
@@ -737,6 +784,14 @@ export function createProposal(
     0o644,
     true,
   );
+  if (knowledgeMode === "preserve") {
+    for (const op of operations) {
+      if (writesPreservedKnowledge(root, project.wiki.root, op)) {
+        warnings.push("KNOWLEDGE_PRESERVE_CONFLICT: " + op.path);
+        op.action = "conflict";
+      }
+    }
+  }
   const mode = options.mode ?? (legacy.exists ? "migrate" : "adopt");
   const previousAdapters = Array.isArray(current.selectedAdapters) ? [...current.selectedAdapters].sort() : [];
   const nextAdapters = [...project.selectedAdapters].sort();
@@ -766,7 +821,7 @@ export function createProposal(
             locale === "zh-CN" ? "历史文档保留，项目专有约束通过已审阅内容转换。迁移完成前需要刷新宿主并核实新入口的实际调用。" : "Historical documents are preserved; project-specific workflow and Skill constraints require reviewed conversion. Host configuration must be refreshed before finalization.",
           ]
         : []),
-      ...retirementWarnings,
+      ...warnings,
     ],
   };
   p.integrity = sign(p);
@@ -775,17 +830,33 @@ export function createProposal(
 function recoveryDir(p: Proposal) {
   return target(p.targetRoot, ".lumine-migrations/" + p.proposalId);
 }
+function writesPreservedKnowledge(root: string, wikiRoot: string, op: Operation): boolean {
+  return (op.action === "delete" || op.action === "write") &&
+    (op.path.startsWith(".lumine/wiki-state/") || op.path === ".lumine/wiki.lock.json" ||
+      inside(path.resolve(root, wikiRoot), path.resolve(root, op.path)));
+}
 function verify(p: Proposal, checkSources = true) {
   if (p.schemaVersion !== 2 || sign(p) !== p.integrity)
     throw new Error("Proposal integrity mismatch");
   if (p.knowledgeMode !== undefined && !["preserve", "convert"].includes(p.knowledgeMode)) throw new Error("Unknown proposal knowledge mode");
-  if (p.knowledgeMode === "preserve" && p.operations.some((op) => op.action !== "preserve" && (op.path.startsWith(".lumine/wiki-state/") || op.path === ".lumine/wiki.lock.json" || op.path.startsWith(`${p.project.wiki.root}/`)))) throw new Error("KNOWLEDGE_PRESERVE_CONFLICT: a runtime-only upgrade cannot rewrite Wiki content or state");
+  if (p.knowledgeMode === "preserve" && p.operations.some((op) => writesPreservedKnowledge(p.targetRoot, p.project.wiki.root, op))) throw new Error("KNOWLEDGE_PRESERVE_CONFLICT: a runtime-only upgrade cannot rewrite Wiki content or state");
   if (realpathSync(p.targetRoot) !== p.targetRoot)
     throw new Error("Project identity changed");
+  if (checkSources) {
+    const current = installedManifests(p.targetRoot).project;
+    const proposed = parseProjectConfig(p.targetRoot, p.project);
+    if (p.project.schemaVersion === undefined || (current &&
+        (proposed.schemaVersion < current.schemaVersion || proposed.workflowVersion < current.workflowVersion)))
+      throw new Error("Project format downgrade. Recreate the proposal with a compatible manager.");
+  }
+  const seen = new Set<string>();
   for (const op of p.operations) {
-    target(p.targetRoot, op.path);
+    const file = target(p.targetRoot, op.path);
+    if (checkSources && seen.has(file)) throw new Error("Duplicate proposal operation: " + op.path);
+    seen.add(file);
     if (op.content && hash(Buffer.from(op.content, "base64")) !== op.after)
       throw new Error("Invalid operation content");
+    if (checkSources && op.content && op.action === "write") checkManifestContent(op.path, op.content);
     if (checkSources && op.source && fingerprint(op.source) !== op.sourceHash)
       throw new Error("Distribution changed: " + op.path);
   }
@@ -855,7 +926,6 @@ export function applyProposal(
 ) {
   const p = JSON.parse(readFileSync(proposalFile, "utf8")) as Proposal;
   verify(p);
-  if (p.project.design !== undefined) resolveDesignConfig(p.targetRoot, p.project.design);
   return withWikiLock(p.targetRoot, () => applyVerifiedProposal(p, options));
 }
 function applyVerifiedProposal(p: Proposal, options: { failAfter?: number; failAfterWrite?: number; failAfterIgnore?: boolean }) {
@@ -959,17 +1029,6 @@ function applyVerifiedProposal(p: Proposal, options: { failAfter?: number; failA
       rmSync(readerTarget, { recursive: true, force: true });
     }
   } catch { /* non-fatal */ }
-  // Record the shared Skill/Plugin wiki-reader path in local machine config so target repos stay lean without copying ~15 MB assets.
-  try {
-    const readerDir = path.join(SKILL_ROOT, "assets/wiki-reader");
-    if (existsSync(path.join(readerDir, "index.html"))) {
-      atomic(
-        target(p.targetRoot, ".lumine/local/reader-source.json"),
-        Buffer.from(json({ readerDir, updatedAt: new Date().toISOString() })),
-        0o600,
-      );
-    }
-  } catch { /* non-fatal */ }
   const needsHostVerification = p.requiresHostVerification ?? p.project.selectedAdapters.length > 0;
   journal.appliedAt ??= new Date().toISOString();
   journal.status = needsHostVerification
@@ -1003,7 +1062,7 @@ function rollbackVerifiedProposal(p: Proposal) {
   if (originalConfig && hash(Buffer.from(originalConfig.content, "base64")) !== configOperation?.before) throw new Error("STORAGE_ROLLBACK_CONFIG_BACKUP_INVALID: preserve the recovery journal and restore its verified configuration backup before rollback.");
   const originalSchema = originalConfig ? JSON.parse(Buffer.from(originalConfig.content, "base64").toString("utf8")).schemaVersion : undefined;
   const currentSchema = existsSync(currentConfig) ? readJson(currentConfig).schemaVersion : undefined;
-  if ((currentSchema === 3 || currentSchema === 4) && (originalSchema ?? 0) < currentSchema) {
+  if ((currentSchema === 3 || currentSchema === 4) && (originalSchema ?? 0) < currentSchema && fingerprint(currentConfig) !== configOperation?.before) {
     throw new Error(`STORAGE_ROLLBACK_REQUIRED: use wiki storage recover <operation-id> --rollback before reinstalling an older Runtime that cannot write schema ${currentSchema}.`);
   }
   // The signed proposal determines whether this is preservation or one-time
@@ -1037,7 +1096,7 @@ function rollbackVerifiedProposal(p: Proposal) {
       }
       if (
         op.path === ".gitignore" &&
-        !body.toString().split("\n").includes(".lumine-migrations/")
+        missingProtections(body.toString()).includes(".lumine-migrations/")
       )
         body = Buffer.from(body.toString() + "\n.lumine-migrations/\n");
       atomic(f, body, b.mode);
@@ -1068,6 +1127,9 @@ function finalizeVerifiedProposal(p: Proposal, evidenceFile?: string) {
     throw new Error("Migration application is incomplete; resume the proposal before finalization.");
   if (j.status === "complete")
     return { status: "complete", proposalId: p.proposalId };
+  const ignore = target(p.targetRoot, ".gitignore");
+  const missing = missingProtections(existsSync(ignore) ? readFileSync(ignore, "utf8") : "", false);
+  if (missing.length) throw new Error("Restore .gitignore protection before finalization: " + missing.join(", "));
   const needsHostVerification = p.requiresHostVerification ?? p.project.selectedAdapters.length > 0;
   if (needsHostVerification || (p.project.selectedAdapters.length > 0 && evidenceFile)) {
     if (!evidenceFile)
@@ -1099,7 +1161,7 @@ function finalizeVerifiedProposal(p: Proposal, evidenceFile?: string) {
     if (
       op.action === "preserve" ||
       (!op.source &&
-        ![".lumine/project.json", ".lumine/root.json", ".lumine/managed.json", ".lumine/cli"].includes(op.path) &&
+        ![".lumine/project.json", ".lumine/root.json", ".lumine/managed.json", ".lumine/cli", READER_SOURCE].includes(op.path) &&
         !p.legacy?.bridges[op.path])
     )
       continue;
@@ -1272,6 +1334,7 @@ async function main() {
           TOPOLOGY: v.topology,
           HAS_GIT: Number(v.hasGit),
           CHILD_REPOS: v.childRepositories.join(",") || "none",
+          SKIPPED_DIRECTORIES: v.skippedDirectories.join(",") || "none",
           BACKEND_SIGNAL: Number(v.signals.backend),
           FRONTEND_SIGNAL: Number(v.signals.frontend),
           NODE_PROJECT_SIGNAL: Number(v.signals.nodeProject),

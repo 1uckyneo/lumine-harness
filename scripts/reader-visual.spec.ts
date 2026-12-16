@@ -34,8 +34,7 @@ test('article typography, keyboard navigation and same-page anchors', async ({ p
   const loadedFonts = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family));
   expect(loadedFonts.some((family) => family.includes('Noto Sans SC'))).toBe(true);
   expect(loadedFonts.some((family) => family.includes('Noto Serif SC'))).toBe(true);
-  expect(typography.width).toBeGreaterThanOrEqual(680);
-  expect(typography.width).toBeLessThanOrEqual(760);
+  expect(typography.width).toBeCloseTo(860, 0);
   await expect(page.locator('.doc-header h1')).toHaveCSS('font-size', '34px');
   expect(await page.locator('.doc-header h1').evaluate((element) => getComputedStyle(element).fontFamily)).toContain('Noto Serif SC');
   const requests: string[] = [];
@@ -98,14 +97,19 @@ test('search keeps excerpts compact and exposes more matches on demand', async (
   await assertNoDocumentOverflow(page);
 });
 
-test('diagram keeps natural text size and offers keyboard zoom', async ({ page }, info) => {
+test('inline diagram fits the reading column and offers keyboard zoom', async ({ page }, info) => {
   await article(page);
   const figure = page.locator('.diagram').first();
   await figure.scrollIntoViewIfNeeded();
-  const svg = figure.locator('.diagram-canvas svg');
+  const svg = figure.locator('.diagram-canvas svg[role="img"][viewBox]');
   await expect(svg).toBeVisible({ timeout: 30000 });
-  const sizing = await svg.evaluate((element) => ({ natural: (element as SVGSVGElement).viewBox.baseVal.width, rendered: element.getBoundingClientRect().width }));
-  expect(sizing.rendered).toBeGreaterThanOrEqual(sizing.natural - 1);
+  const sizing = await svg.evaluate((element) => ({
+    natural: (element as SVGSVGElement).viewBox.baseVal.width,
+    rendered: element.getBoundingClientRect().width,
+    available: element.parentElement!.clientWidth,
+  }));
+  expect(sizing.rendered).toBeGreaterThan(0);
+  expect(Math.abs(sizing.rendered - Math.min(sizing.natural, sizing.available))).toBeLessThanOrEqual(1);
   await figure.getByRole('button').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -180,8 +184,7 @@ test('linked steps and isolated explainer explain a real maintenance mechanism',
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   const explanation = page.locator('#impact-experiment');
-  await expect(explanation.locator('iframe')).toHaveCount(0);
-  await explanation.getByRole('button', { name: '打开交互示例', exact: true }).click();
+  await expect(explanation.locator('iframe')).toHaveCount(1);
   const frameElement = explanation.locator('iframe');
   await expect(frameElement).toHaveAttribute('sandbox', 'allow-scripts');
   const frame = page.frameLocator('#impact-experiment iframe');
@@ -205,10 +208,11 @@ test('linked steps and isolated explainer explain a real maintenance mechanism',
   const accessibility = await new AxeBuilder({ page }).analyze();
   await writeFile(info.outputPath('source-sample-accessibility.json'), JSON.stringify(accessibility.violations, null, 2));
   expect(accessibility.violations).toEqual([]);
-  await explanation.getByRole('button', { name: '收起交互示例', exact: true }).click();
+  await explanation.getByRole('button', { name: '收起', exact: true }).click();
+  await expect(frameElement).toHaveCount(0);
   await page.route('**/api/explainer?*', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'Unavailable' }));
-  await explanation.getByRole('button', { name: '打开交互示例', exact: true }).click();
-  await expect(explanation).toContainText('交互示例暂时无法显示，上方说明仍可完整阅读');
+  await explanation.getByRole('button', { name: '展开', exact: true }).click();
+  await expect(explanation).toContainText('交互画布暂时无法显示，上方文字说明仍可完整阅读');
   await expect(page.locator('#keep-meaning-complete')).toBeAttached();
   await expect(explanation.locator('iframe')).toHaveCount(0);
 });

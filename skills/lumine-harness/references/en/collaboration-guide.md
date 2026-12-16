@@ -85,6 +85,8 @@ If you explicitly ask to start straight after reviewing a spec or prototype, the
 
 ## Check the evidence behind each result
 
+Before delivery, the agent checks any affected UI, fixes confirmed problems and reviews the resulting code. Both reviews prefer an independent read-only reviewer. The agent reports self-review or missing evidence. You decide on the final result once.
+
 > **You**　Do we know that Lin and Xu can't both get the spot? Separate what you tested from what we still need to check.
 
 Suppose the first report says “Registration verified” and includes only a screenshot of the waitlist message. Ask for a breakdown in `validation/README.md`.

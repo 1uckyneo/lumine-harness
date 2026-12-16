@@ -50,7 +50,11 @@ function resolveDesignConfig(root, raw, selectedDir) {
 }
 function loadProjectConfig(root) {
 	const file = resolveProjectPath(root, ".lumine/project.json", "project config");
-	const raw = existsSync(file) ? object(JSON.parse(readFileSync(file, "utf8")), "project config") : {};
+	return parseProjectConfig(root, existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+}
+/** Validate the effective configuration before a migration writes it or the Runtime uses it. */
+function parseProjectConfig(root, value, selectedDir) {
+	const raw = object(value, "project config");
 	if (raw.schemaVersion !== undefined && raw.schemaVersion !== 2 && raw.schemaVersion !== 3 && raw.schemaVersion !== 4) throw new Error("Unsupported project schemaVersion; use the upgrade tool.");
 	if (raw.workflowVersion !== undefined && raw.workflowVersion !== 2 && raw.workflowVersion !== 3) throw new Error("Unsupported workflowVersion");
 	const locale = raw.locale ?? "en";
@@ -107,7 +111,7 @@ function loadProjectConfig(root) {
 		displayName: typeof raw.displayName === "string" ? raw.displayName.trim() : undefined,
 		workflowVersion: raw.workflowVersion === 3 ? 3 : 2,
 		repositories,
-		design: resolveDesignConfig(root, raw.design),
+		design: resolveDesignConfig(root, raw.design, selectedDir),
 		...verifyCommands ? { verify: { commands: verifyCommands } } : {},
 		wiki: {
 			root: wikiRoot,
@@ -125,4 +129,4 @@ function loadProjectConfig(root) {
 }
 
 //#endregion
-export { loadProjectConfig, resolveDesignConfig, resolveProjectPath };
+export { loadProjectConfig, parseProjectConfig, resolveDesignConfig, resolveProjectPath };
