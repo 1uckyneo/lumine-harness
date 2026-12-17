@@ -200,12 +200,22 @@ function hasHumanConfirmation(acId: string, note: string): boolean {
   // Require an affirmative sign-off in this item's own evidence, never a bare report date.
   const text = note.replace(/<!--[\s\S]*?-->/g, '').trim();
   if (text.match(/AC-[A-Za-z0-9_-]+/gi)?.some(id => id !== acId)) return false;
-  // Check a recorded marker, never classify the user's conversation or the feature description.
-  if (/(?:撤回|撤销)(?:了)?(?:签收|确认)?(?=$|[，。；\s])|\b(?:revoked|withdrawn)\b/i.test(text)) return false;
-  if (/(?:用户|人类|验收人)(?:尚未|未|拒绝|不)(?:签收|确认|批准|接受)|\b(?:no longer|not|never)\s+(?:approved|confirmed|signed off)\b/i.test(text)) return false;
+  // Only explicit verdicts override an older marker. Descriptions of product states
+  // (for example “撤回确认弹窗显示正确”) can appear alongside a valid sign-off.
+  const clauses = text.split(/[，,。；;\n]/).map(part => part.trim());
+  const withdrawn = /(?:撤回|撤销)了?(?:本项|本次)?(?:签收|确认|验收|批准)?[.!！]?$/;
+  const denied = /(?:用户|人类|验收人|人工|验收)(?:尚未|未|拒绝|不)(?:签收|确认|批准|接受|通过)[.!！]?$/;
+  const negative = /\b(?:(?:approval|sign-off|confirmation) (?:was |is )?(?:revoked|withdrawn)|(?:revoked|withdrew) (?:the )?(?:approval|sign-off|confirmation)|(?:no longer|not|never) (?:approved|confirmed|signed off))\b|^(?:revoked|withdrawn)[.!]?$/i;
+  if (clauses.some(part => {
+    const verdict = part.replace(/(?:（对话代录）|\(recorded from chat\))$/i, '').trim();
+    return withdrawn.test(verdict) || denied.test(verdict) || negative.test(verdict);
+  })) return false;
+  // Keep the legacy reviewer marker only as a complete phrase. A reviewer may be another agent.
+  const reviewer = /^(?:approved|confirmed|signed off) by (?:the )?reviewer[.!]?$/i;
   const zh = /(?:^|[（(，,。；;：:\s])(?:人工|人类|用户|验收人)(?:已|明确)?(?:签收|验收通过|批准|确认通过|确认(?=于\s*\d{4}[-年]))(?=$|于|[（）()，,。；;：:\s])/;
-  const en = /\b(?:(?:approved|confirmed|signed off) by (?:the )?(?:user|reviewer(?!\s*[(\[]\s*(?:ai|agent)\b)|customer|client|human)|human (?:confirmed|approved|signed off))(?=$|[\s.,;:)])/i;
-  return text.split(/[，,。；;\n]/).some(clause => {
+  const en = /\b(?:(?:approved|confirmed|signed off) by (?:the )?(?:user|customer|client|human)|human (?:confirmed|approved|signed off))(?=$|[\s.,;:)])/i;
+  // Scope negative modifiers to the sign-off clause. Product evidence may describe failure states.
+  return reviewer.test(text) || clauses.some(clause => {
     if (/(?:未|无|没有|待|需|拒绝|取消|撤回|不).{0,12}(?:确认|签收|验收|批准|通过|接受|同意)|\b(?:no|not|never|awaiting|pending|rejected|declined)\b/i.test(clause)) return false;
     return zh.test(clause) || en.test(clause);
   });

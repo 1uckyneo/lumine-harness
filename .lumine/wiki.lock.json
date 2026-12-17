@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T03:28:24.659Z",
+  "updatedAt": "2026-12-17T03:39:34.867Z",
   "documents": {
     "lumine-adapters": {
       "path": "docs/repowiki/architecture/宿主适配与能力边界.md",
@@ -103,8 +103,8 @@
     },
     "lumine-adoption": {
       "path": "docs/repowiki/architecture/接入升级与迁移机制.md",
-      "docHash": "538977776ac838632a73d82343b7394f4901dd9c1861015306c2fddbefbe2e24",
-      "syncedAt": "2026-12-17T03:26:30.189Z",
+      "docHash": "0c4b01d8f567b035b217ea54f651ea1c75f244d49bb0b1038e50db60d0f43838",
+      "syncedAt": "2026-12-17T03:39:34.867Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -125,8 +125,8 @@
           "repoId": "project",
           "path": "skills/lumine-harness/scripts/harness-manager-main.mjs",
           "symbol": "createProposal",
-          "fileHash": "473733271c78ae82d11c40182eea527b7d30618c01d8a368d2b5189435ece40c",
-          "symbolHash": "fd01f386cbdf6257f1ab7c154d233f6f33cf9b0ceb7f233a2a4951b5eec0be0a"
+          "fileHash": "a0858c4b770a04ab3bc2d6a40b7e3b74e20ae789eb1ac6d0f9dbc95873590ad3",
+          "symbolHash": "357c6531fcf5f5ee056f0bd614b26f30ed224af3e0e966b402c88971fe4d8b7d"
         },
         "project:skills/lumine-harness/src/harness/core/instruction-entrypoints.ts#checkInstructionEntrypoints": {
           "repoId": "project",
@@ -158,14 +158,14 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "applyProposal",
-          "fileHash": "9c9cee708a9c01370587dc72274657b141845c7ba06bc0c2faad3b576e8eeed8",
+          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
           "symbolHash": "5a91c7013b18aca8a798635cce41383bbb0a1a4d63de3ef4791b27b43de41c71"
         },
         "project:skills/lumine-harness/src/scripts/harness-manager-main.ts#createProposal": {
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "createProposal",
-          "fileHash": "9c9cee708a9c01370587dc72274657b141845c7ba06bc0c2faad3b576e8eeed8",
+          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
           "symbolHash": "50e3b93bf6285d5e07cea4d48a8b257e79c0b961efb1b11a5a4868d466f65f97"
         },
         "project:skills/lumine-harness/src/scripts/harness-manager.ts": {
@@ -435,7 +435,7 @@
     "lumine-project-overview": {
       "path": "docs/repowiki/README.md",
       "docHash": "e2b122deb457681722e19dee6571894183d42d044e713f250c0b961f9578eb45",
-      "syncedAt": "2026-12-17T03:26:30.189Z",
+      "syncedAt": "2026-12-17T03:39:34.867Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -445,7 +445,7 @@
         "project:README.zh-CN.md": {
           "repoId": "project",
           "path": "README.zh-CN.md",
-          "fileHash": "c133d514d5953c5412e3d1523c728652601f80333042253fab97247bf7199d28"
+          "fileHash": "64f0bb36c4d5fe11256f4106d5060423b4371de36f6800c5f346a5823451a5d6"
         },
         "project:docs/README.md": {
           "repoId": "project",
@@ -470,7 +470,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/harness/core/plans-manager.ts",
           "symbol": "listPlanPackages",
-          "fileHash": "c36f751a1db4b796cc10ff27b74845568393b38debf67033c7e148e2d4ff0b93",
+          "fileHash": "f3f3af5ad9776b00d7a968241e90955c9b602e8c0fbcb41b1eef06b9a1c6ffe7",
           "symbolHash": "d8dff4864760c2cefb50e8e00fbd2b608a2cadbec194f47b79716abd8b77f4f4"
         },
         "project:skills/lumine-harness/src/harness/core/products.ts": {
@@ -508,7 +508,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "createProposal",
-          "fileHash": "9c9cee708a9c01370587dc72274657b141845c7ba06bc0c2faad3b576e8eeed8",
+          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
           "symbolHash": "50e3b93bf6285d5e07cea4d48a8b257e79c0b961efb1b11a5a4868d466f65f97"
         }
       }

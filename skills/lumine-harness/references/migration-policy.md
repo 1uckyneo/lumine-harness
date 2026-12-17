@@ -8,7 +8,7 @@
 
 项目 `AGENTS.md` 保留有效安全、业务、只读和 Git 约束，整理为精简地图入口（目标 ≤ 120 行，复杂多仓上限 ≤ 150 行）。技术细则迁入 `docs/repowiki/guides/` 所属规范；先归位独有规则及项目特殊授权，再删重复正文。历史、证据与真实批准不重写为新状态；语言永久切换更新受管资源和新内容默认值，不批量翻译人工及历史文档。
 
-项目业务 Skills（包括可选生成的 `dev-servers`）保留；公共日常入口固定为四个规范 Skill（`lumine-plan`、`lumine-design`、`lumine-run`、`lumine-knowledge`）。旧版兼容解析由独立迁移模块和只读回退维护，不向新 Skill 塞入历史别名。
+项目业务 Skills（包括可选生成的 `dev-servers`）保留；公共日常入口固定为四个规范 Skill（`lumine-plan`、`lumine-design`、`lumine-run`、`lumine-knowledge`）。检查四个日常 Skill 目录下未受管的旧文件。只有与上游历史版本逐字节一致、现行入口和项目都不再引用且原件可恢复时，才按升级授权清理。人工修改或来源不明的文件保留并报告。旧版兼容解析由独立迁移模块和只读回退维护，不向新 Skill 塞入历史别名。
 
 ## 可恢复写入
 

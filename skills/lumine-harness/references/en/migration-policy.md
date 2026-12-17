@@ -8,7 +8,7 @@ Inspect tracked, staged, untracked, nested Git, and worktree state. Bind a propo
 
 Preserve valid safety, business, read-only, and Git constraints in a concise project `AGENTS.md` map (target ≤ 120 lines; soft cap ≤ 150 lines for complex multi-repo projects). Move technical details to owning standards under `docs/repowiki/guides/`, relocating unique rules and project-specific permissions before deleting duplicate text. Never rewrite historical evidence or approvals as new states; permanent locale switches update managed resources and defaults for new files without bulk-translating human or historical documents.
 
-Retain project-specific Skills (including optional generated `dev-servers`); expose the four canonical daily Skills (`lumine-plan`, `lumine-design`, `lumine-run`, `lumine-knowledge`). Legacy format readers stay isolated in migration/compatibility modules rather than cluttering daily Skills.
+Retain project-specific Skills (including optional generated `dev-servers`); expose the four canonical daily Skills (`lumine-plan`, `lumine-design`, `lumine-run`, `lumine-knowledge`). Check these four directories for unmanaged legacy files. Retire them within the authorized upgrade only if they match historical upstream files byte for byte, no current entry or project references them, and originals are recoverable. Preserve and report local modifications and unknown files. Legacy format readers stay isolated in migration/compatibility modules rather than cluttering daily Skills.
 
 ## Recoverable writes
 

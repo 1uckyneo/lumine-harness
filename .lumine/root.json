@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "kind": "lumine-root",
   "projectId": "a392df2c-e0f5-46d1-ab66-fa1107e3d106",
-  "distributionVersion": "4.0.1",
+  "distributionVersion": "4.0.2",
   "instructions": "AGENTS.md",
   "skills": "skills/lumine-harness/assets/skills",
   "runtime": "skills/lumine-harness/assets/harness",

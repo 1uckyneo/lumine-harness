@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.0.2 - 2026-12-17
+
+- Fix a 4.0.1 regression where an earlier approval could conceal an explicit withdrawal or conflicting human verdict in the same cell. Check current records with `./.lumine/cli plan check` and keep history outside the active summary.
+- Restrict the legacy generic reviewer marker to an unqualified entry. For human sign-off use `approved by user` with the confirmed scope. AI review cannot authorize acceptance.
+- Document safe cleanup of unused, recoverable historical Skill files without deleting local customizations.
+
 ## 4.0.1 - 2026-12-17
 
 - Clarify how users can accept individual criteria in Markdown or conversation. Agents record explicit decisions without changing test evidence or requiring duplicate approval.

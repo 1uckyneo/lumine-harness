@@ -490,6 +490,8 @@ test('individual sign-offs accumulate without changing other rows or verificatio
     assert.ok(result.ok, JSON.stringify(result.issues));
     return result.packages[0].acceptance;
   };
+  record('approved', '用户已签收（对话代录），撤回确认弹窗显示正确，验收未通过时禁止归档');
+  record('approved', 'approved by user (recorded from chat), revoked tokens are refused');
   const before = record('failed', '用户拒绝，递补错误');
   const after = record('approved', 'approved by user (recorded from chat), pending status works');
   assert.deepEqual(before.map(item => item.human), ['approved', 'failed', 'pending']);
@@ -519,7 +521,9 @@ test('active sign-off needs affirmative evidence for that row, independent of te
   assert.equal(checkPlanPackages(f.root).ok, false);
   const rejected = ['报告日期 2026-12-10', '人类尚未签收', '用户未签收', '等待用户确认', 'not approved by reviewer', '仅可由人类确认后填写', '未签收，2026-12-11', 'AC-0 用户已签收', 'AC-0 approved by reviewer',
     '用户确认：不通过。', '用户确认：未通过。', '用户确认：不接受本次交付。', 'approved by agent', 'signed off by AI', 'approved by <name>', '人类确认于 YYYY-MM-DD',
-    '用户已签收，后撤回。', '旧版用户已签收，本版用户未签收', 'no longer approved by user', 'approved by reviewer (AI code review)', 'approval withdrawn, previously approved by user'];
+    '用户已签收，后撤回。', '用户已签收，已撤回验收', '用户已签收，用户已撤回本项验收', '用户已签收，验收未通过', '用户已签收，用户未确认',
+    'approved by reviewer: AI Agent', 'approved by reviewer, automated check only', '旧版用户已签收，本版用户未签收', 'no longer approved by user', 'approved by reviewer (AI code review)', 'approval withdrawn, previously approved by user',
+    'approved by user, approval was revoked', '用户已签收，已撤回验收（对话代录）'];
   f.put(file, [
     '# Validation 2026-12-10', '## 分层验收矩阵', '| 编号 | 验收项 | 自动化 | 运行/实机 | 知识同步 | 人工验收 | 证据与说明 |',
     '|---|---|---|---|---|---|---|', '| AC-0 | 已确认 | passed | passed | passed | approved | 测试完成（人类确认于 2026-12-11） |',
