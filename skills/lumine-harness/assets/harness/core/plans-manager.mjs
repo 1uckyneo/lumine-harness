@@ -7,8 +7,8 @@ import { isExcluded } from "../wiki/files.mjs";
 import { parseViewBlock, viewFences } from "../wiki/view-blocks.mjs";
 import { readPlanIndex, withoutIndexLinks } from "./plan-index.mjs";
 import path from "node:path";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { closeSync, existsSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 
 //#region skills/lumine-harness/src/harness/core/plans-manager.ts
 const slash = (value) => value.split(path.sep).join("/");
@@ -134,10 +134,14 @@ const dimensions = Object.keys(acceptanceColumns);
 function hasHumanConfirmation(acId, note) {
 	const text = note.replace(/<!--[\s\S]*?-->/g, "").trim();
 	if (text.match(/AC-[A-Za-z0-9_-]+/gi)?.some((id) => id !== acId)) return false;
-	if (/(?:未|无|没有|待|需|拒绝|取消|撤回|不)[^，。；\n]{0,12}(?:确认|签收|验收|批准|通过|接受|同意)|\b(?:no|not|never|awaiting|pending|rejected|revoked|declined)\b/i.test(text)) return false;
-	const zh = /(?:^|[（(，,。；;：:\s])(?:人工|人类|用户|验收人)(?:已|明确)?(?:签收|验收通过|批准|确认通过|确认(?=于\s*\d{4}[-年]))(?=$|于|[）)，,。；;：:\s])/;
-	const en = /\b(?:(?:approved|confirmed|signed off) by (?:the )?(?:user|reviewer|customer|client|human)|human (?:confirmed|approved|signed off))(?=$|[\s.,;:)])/i;
-	return zh.test(text) || en.test(text);
+	if (/(?:撤回|撤销)(?:了)?(?:签收|确认)?(?=$|[，。；\s])|\b(?:revoked|withdrawn)\b/i.test(text)) return false;
+	if (/(?:用户|人类|验收人)(?:尚未|未|拒绝|不)(?:签收|确认|批准|接受)|\b(?:no longer|not|never)\s+(?:approved|confirmed|signed off)\b/i.test(text)) return false;
+	const zh = /(?:^|[（(，,。；;：:\s])(?:人工|人类|用户|验收人)(?:已|明确)?(?:签收|验收通过|批准|确认通过|确认(?=于\s*\d{4}[-年]))(?=$|于|[（）()，,。；;：:\s])/;
+	const en = /\b(?:(?:approved|confirmed|signed off) by (?:the )?(?:user|reviewer(?!\s*[(\[]\s*(?:ai|agent)\b)|customer|client|human)|human (?:confirmed|approved|signed off))(?=$|[\s.,;:)])/i;
+	return text.split(/[，,。；;\n]/).some((clause) => {
+		if (/(?:未|无|没有|待|需|拒绝|取消|撤回|不).{0,12}(?:确认|签收|验收|批准|通过|接受|同意)|\b(?:no|not|never|awaiting|pending|rejected|declined)\b/i.test(clause)) return false;
+		return zh.test(clause) || en.test(clause);
+	});
 }
 function parseTasksSummary(markdown) {
 	if (!markdown) return undefined;
@@ -162,7 +166,7 @@ function parseTasksSummary(markdown) {
 		pending
 	};
 }
-function parseAcceptanceCriteria(specMarkdowns, validation, issues) {
+function parseAcceptanceCriteria(specs, validation, issues) {
 	const rows = new Map();
 	const ensure = (acId, title = "", description = "") => {
 		const row = rows.get(acId) ?? {
@@ -177,12 +181,27 @@ function parseAcceptanceCriteria(specMarkdowns, validation, issues) {
 		rows.set(acId, row);
 		return row;
 	};
-	for (const markdown of specMarkdowns) {
+	const definitions = new Map();
+	const ambiguous = new Set();
+	for (const { markdown, path: source } of specs) {
 		const blocks = marked.lexer(parseFrontmatter(markdown).body);
 		for (const [i, block] of blocks.entries()) {
 			if (block.type !== "heading" || block.depth < 2 || block.depth > 4) continue;
 			const ac = /^(AC-[A-Za-z0-9_-]+)\s*[:：\-—]?\s*(.*)$/.exec(block.text);
 			if (!ac) continue;
+			const first = definitions.get(ac[1]);
+			if (first) {
+				ambiguous.add(ac[1]);
+				issues.push({
+					code: "ACCEPTANCE_ID_DUPLICATE",
+					severity: "warning",
+					path: source,
+					message: ac[1] + " is defined in both " + first + " and " + source + ".",
+					remediation: "Use distinct IDs within a plan. Match each validation row to its actual criterion."
+				});
+				continue;
+			}
+			definitions.set(ac[1], source);
 			let description = "";
 			for (let j = i + 1; j < blocks.length; j++) {
 				const part = blocks[j];
@@ -236,6 +255,9 @@ function parseAcceptanceCriteria(specMarkdowns, validation, issues) {
 				} else if (status !== "approved") row[key] = status;
 			}
 			if (note) row.evidenceNote = note;
+			if (row.human === "approved" && ambiguous.has(row.acId)) {
+				row.humanEvidenceMissing = true;
+			}
 			if (row.human === "approved" && !hasHumanConfirmation(row.acId, note)) {
 				row.humanEvidenceMissing = true;
 				issues.push({
@@ -773,9 +795,8 @@ function readPackageDir(root, slug, dirRel, archived) {
 		}
 	}
 	for (const doc of [...specDocs, ...taskDocs]) extractDesignBoardsFromMarkdown(root, doc, designBoards);
-	const specMarkdowns = [...specDocs.map((d) => d.markdown), ...!specDocs.length && taskDocs.length ? taskDocs.map((d) => d.markdown) : []];
 	const acceptanceIssues = [];
-	const acceptance = parseAcceptanceCriteria(specMarkdowns, validationDocs, acceptanceIssues);
+	const acceptance = parseAcceptanceCriteria(specDocs.length ? specDocs : taskDocs, validationDocs, acceptanceIssues);
 	const tasksSummary = aggregateTasksSummary(taskDocs);
 	for (const [kind, docs] of [
 		["specs", specDocs],
@@ -1153,7 +1174,7 @@ status: draft
 # ${title}（分层验收记录）
 
 > [!NOTE]
-> 客观自动化结果以 \`./.lumine/cli verify\` 实时回执为准；人工验收项仅可由人类确认后填写，AI 严禁代填通过。
+> 自动化结果以 \`./.lumine/cli verify\` 回执为准。每个验收项用唯一编号，单独一行。用户可以直接填写，也可以在对话中逐项或整批签收。Agent 只记录用户明确的结论。通过时在对应行写 \`approved\`，证据写“用户已签收”和确认内容。未确认项保留原状，不改写其他层的结果。
 
 ## 验收目录
 
@@ -1173,7 +1194,7 @@ status: draft
 # ${title} (Layered Acceptance Record)
 
 > [!NOTE]
-> Live automated results come from \`./.lumine/cli verify\`; human acceptance may only be marked approved after explicit human sign-off.
+> Automated results come from \`./.lumine/cli verify\`. Use one row per unique criterion. Users may edit this table or sign off in chat, item by item or together. Record only their explicit decisions. For accepted items use \`approved\` with “approved by user” and what was accepted in the evidence cell. Preserve other items and factual results.
 
 ## Validation Index
 
@@ -1196,6 +1217,34 @@ status: draft
 		slug
 	};
 }
+function archivedSpec(raw) {
+	if (/^---\r?\n---(?:\r?\n|$)/.test(raw)) return raw;
+	const { meta, body } = parseFrontmatter(raw);
+	if (!Object.keys(meta).length) return raw;
+	const header = raw.slice(0, raw.length - body.length);
+	const next = Object.hasOwn(meta, "status") ? header.replace(/^status:(?:[ \t]+["']?[\w-]+["']?)?(?=[ \t]*(?:#.*)?$)/m, "status: archived") : header.replace(/^---(\r?\n)/, "---$1status: archived$1");
+	return parseFrontmatter(next).meta.status === "archived" ? next + body : raw;
+}
+function replaceArchivedSpec(spec, original) {
+	const updated = archivedSpec(original);
+	if (updated === original) return;
+	const stat = lstatSync(spec);
+	if (!stat.isFile() || readFileSync(spec, "utf8") !== original) throw new Error(`PLAN_SPEC_CHANGED:${spec}`);
+	const temp = path.join(path.dirname(spec), `.archive-${randomUUID()}.tmp`);
+	const fd = openSync(temp, "wx", 384);
+	try {
+		try {
+			writeFileSync(fd, updated);
+			fchmodSync(fd, stat.mode & 511);
+		} finally {
+			closeSync(fd);
+		}
+		renameSync(temp, spec);
+	} catch (error) {
+		unlinkSync(temp);
+		throw error;
+	}
+}
 function archivePlanPackage(root, ref) {
 	const pkg = findPlanPackage(root, ref);
 	if (!pkg) throw new Error(`PLAN_NOT_FOUND:${ref}`);
@@ -1203,17 +1252,26 @@ function archivePlanPackage(root, ref) {
 	const fromAbs = resolveProjectPath(root, pkg.rootPath, "plan archive source");
 	const archiveBase = resolveProjectPath(root, "docs/plans/archive", "plan archive directory");
 	mkdirSync(archiveBase, { recursive: true });
+	if (!lstatSync(archiveBase).isDirectory()) throw new Error("PLAN_ARCHIVE_INVALID:docs/plans/archive");
 	const targetName = path.basename(fromAbs);
 	const toRel = path.posix.join("docs/plans/archive", targetName);
 	const toAbs = resolveProjectPath(root, toRel, "plan archive destination");
-	if (existsSync(toAbs)) throw new Error(`PLAN_ARCHIVE_EXISTS:${toRel}`);
-	if (pkg.specPath) {
-		const specAbs = resolveProjectPath(root, pkg.specPath, "spec markdown");
-		const raw = readFileSync(specAbs, "utf8");
-		const updated = /^status:\s*[^\n]+$/m.test(raw) ? raw.replace(/^status:\s*[^\n]+$/m, "status: archived") : raw.replace(/^---\r?\n/, "---\nstatus: archived\n");
-		writeFileSync(specAbs, updated, "utf8");
-	}
+	if (lstatSync(toAbs, { throwIfNoEntry: false })) throw new Error(`PLAN_ARCHIVE_EXISTS:${toRel}`);
 	renameSync(fromAbs, toAbs);
+	if (pkg.specPath && pkg.specMarkdown) {
+		try {
+			const spec = resolveProjectPath(toAbs, path.posix.relative(pkg.rootPath, pkg.specPath), "archived spec");
+			replaceArchivedSpec(spec, pkg.specMarkdown);
+		} catch (error) {
+			try {
+				if (lstatSync(fromAbs, { throwIfNoEntry: false })) throw new Error(`PLAN_ALREADY_EXISTS:${pkg.rootPath}`);
+				renameSync(toAbs, fromAbs);
+			} catch (rollback) {
+				throw new AggregateError([error, rollback], `PLAN_ARCHIVE_ROLLBACK_FAILED:${toRel}`);
+			}
+			throw error;
+		}
+	}
 	return {
 		from: pkg.rootPath,
 		to: toRel,

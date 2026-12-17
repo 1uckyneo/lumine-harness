@@ -38,11 +38,11 @@ Run `./.lumine/cli version` at the project root to check the project version and
 ```bash
 ./.lumine/cli wiki blueprint --json        # List manifests, candidate topics and possible coverage gaps
 ./.lumine/cli wiki lens --range working    # Map code diffs to changed symbols, impacted RepoWiki pages & uncovered module signals
-./.lumine/cli wiki sync --all              # Validate symbols/views and refresh .lumine/wiki.lock.json
+./.lumine/cli wiki sync <doc-id> ...              # Validate symbols/views and refresh .lumine/wiki.lock.json
 ./.lumine/cli wiki audit                   # Check symbol anchors and flag pages that may need splitting or diagrams
 ./.lumine/cli wiki export --out <dir>      # Export a static site for HTTP hosting
 ```
 
-Use `wiki lens` to find affected pages and unmapped modules. Even when a page changed or its fingerprint is `current`, check its text and diagrams against source behavior. Update affected pages and refresh their fingerprints.
+Use `wiki lens` to find affected pages and unmapped modules. Even when a page changed or its fingerprint is `current`, check its text and diagrams against source behavior. Update affected pages and sync only their reviewed IDs. Use `--all` only after reviewing the entire Wiki.
 
 After human acceptance, promote durable knowledge by topic into `docs/repowiki/{features,architecture,decisions,guides}/`. Before archiving, review splits, merges, renames, folder moves and navigation in `.lumine/wiki-navigation.json`. Keep stable IDs and repair references when moving files with `git mv`. Record the review in `validation/`. After archiving, follow `lumine-run` to update the active and archived plan indexes. Run `./.lumine/cli verify` and `./.lumine/cli wiki audit`. See [Authoring & Diagrams](authoring-and-diagrams.md) and [Presentation](presentation.md).

@@ -26,3 +26,5 @@ Combine these options as appropriate. When the user asks to open Lumine Reader, 
 - Maintain `design/README.md` from the first design onward. Under `## Design Index`, link HTML prototypes, project folders or the specs registering in-place previews in a list or table. Update links on additions, renames or removals and preserve the existing order. No placeholder is needed without design assets.
 - Check normal, empty, loading and error states with realistic content lengths and narrow screens. Keep `TODO` and other placeholders out of user-facing text.
 - Ask the user to confirm interactions and key states. Record the decisions and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`, such as `[Registration prototype](../design/registration.html)` or `[Design project](../design/open-artifacts/registration)`. Highlight any changes to expected behavior or acceptance criteria, update the spec and mark unresolved options as open.
+
+Design approval covers the agreed interactions and states. Use `lumine-run` to check the implemented UI in the delivered build.

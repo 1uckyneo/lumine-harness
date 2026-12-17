@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v4.0.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.0.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -104,7 +104,7 @@ Agent 可以制作离线多页 HTML 原型，也可以用 [Open Artifacts](https
 
 > 主管切换部门后，导出文件里还有上一个部门的订单吗？请把自动化测试覆盖的情况、实际导出过的文件和还要我验证的地方分开列出来。
 
-**人工验收由你确认，Agent 不能替你判定通过。** 核对结果后，你可以这样交代后续工作。
+**由你决定是否验收。** 你可以直接改验收文档，也可以在对话中逐项确认或一次签收。Agent 会把你的明确结论记到对应项，不改变其他项和实际测试结果。
 
 > 导出结果我核对过了，验收通过。请同步项目知识，再把方案归档。
 
@@ -236,7 +236,7 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
 
 - 直接运行 `check taste <路径>` 时，请把项目要求的 lint 或测试作为独立的 CI 步骤。该命令不执行 `verify.commands`，检查目标无法读取时仍会失败。
 - 使用 `verify` 时，把硬性规则放进 `verify.commands`。项目命令失败仍会导致验证失败。使用 `--skip-commands` 后，已配置的命令标为 `skipped`，本次结果不能作为完整验证凭据。
-- 交付时，Agent 通常先检查受影响的界面，修复确认的问题后审查代码。两项都优先委派独立 Agent 只读复核。最终产物仍由你一次验收。
+- 交付时，Agent 通常先检查受影响的界面，修复确认的问题后审查代码。两项都优先委派独立 Agent 只读复核。最终产物仍由你验收，可分项确认。
 
 - 从 v3.9.0 以前的版本升级时，请让 Agent 逐个核对 `docs/` 下的目录入口。阅读器只认 `README.md`，会忽略 `index.md` 及其中的任务和验收记录。请保留原稿和站点首页，把独有内容合入对应的 `README.md`，修复链接并补齐方案总览。
 - 升级后如果阅读器正在运行，请执行 `./.lumine/cli wiki reader restart` 并刷新页面。要在离线版中使用 v3.9.1 的方案布局或后续更新，请重新导出到新目录。

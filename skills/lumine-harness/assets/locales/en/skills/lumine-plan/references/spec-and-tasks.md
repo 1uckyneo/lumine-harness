@@ -33,7 +33,7 @@ The first valid link to each target sets its position. Unlisted items stay acces
   | `tasks-ready` | `tasks/` blueprint is ready and awaiting go-ahead |
   | `in-progress` | Implementation is underway and not yet fully verified |
   | `verified` | Automated, runtime, and knowledge checks passed; awaiting human sign-off |
-  | `archived` | Promoted into RepoWiki and archived under `docs/plans/archive/` |
+  | `archived` | Moved to `docs/plans/archive/`. Check validation records for knowledge updates. |
 
 Because specs and tasks live inside `specs/` and `tasks/`, link sibling folders using `../`:
 - Design prototypes: `[Overview Prototype](../design/01-overview.html)` or `[Design Project](../design/open-artifacts/checkout)`
@@ -88,5 +88,5 @@ Separate automated tests, runtime checks, knowledge updates and human acceptance
   | `unverified` | No evidence obtainable in this environment (e.g. needs cross-session observation in the host product); not a pass |
   | `approved` | Human acceptance only. Record explicit sign-off on the same item. AI cannot approve it. |
   | `na` | This change does not involve the dimension; state the reason |
-- **Leave human acceptance pending until the user signs off.** In the evidence cell for that item, record the decision with a marker such as `approved by user` and what was accepted. A date alone is insufficient. Run `./.lumine/cli plan check` to find missing evidence (`HUMAN_ACCEPTANCE_PREMATURE`).
+- **Only the user decides.** Give each criterion a stable ID unique across the plan. Keep the template headers, with one row per item and all four layers. Users can sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record explicit decisions. For example, write “approved by user (recorded from chat), registration persisted on reopening” in the relevant evidence cell. A date or approval elsewhere is insufficient. Run `./.lumine/cli plan check` for missing evidence (`HUMAN_ACCEPTANCE_PREMATURE`) and compare the record with the actual decision.
 - **Promote by content type & run structure review before archiving**: after human sign-off, promote lasting docs into the matching `docs/repowiki/` folder (`features/` for product capabilities/rules; `architecture/` for living system/engineering architecture and local trade-offs; `decisions/` for cross-module/selection ADRs & known limits, or inline in `architecture/` for small repos; `guides/` for standards/runbooks), run a RepoWiki structure review (new modules, splits, merges, renames, folder moves, `.lumine/wiki-navigation.json`—always preserving stable `id`s via `git mv`, recording the outcome in `validation/`), then run `./.lumine/cli plan archive <plan-name>`.

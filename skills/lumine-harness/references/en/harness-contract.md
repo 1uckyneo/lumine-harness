@@ -27,9 +27,9 @@
 
 ## Workflow and objective verification
 
-- Major changes flow from natural conversation (the Agent selects matching Skills autonomously) along **Specs → (optional Design written back to Specs) → Tasks → Run & Verify → Promote to `features/` & Archive** with flexible stage handoff ([stage handoffs](../../assets/skills/lumine-plan/references/stage-handoff.md)). Work autonomously within an approved stage. Small fixes, Q&A, and read-only diagnosis skip unnecessary ceremony.
+- Major changes flow from natural conversation (the Agent selects matching Skills autonomously) along **Specs → (optional Design written back to Specs) → Tasks → Run & Verify → Human acceptance → Update RepoWiki by topic and archive** with flexible stage handoff ([stage handoffs](../../assets/locales/en/skills/lumine-plan/references/stage-handoff.md)). Work autonomously within an approved stage. Small fixes, Q&A, and read-only diagnosis skip unnecessary ceremony.
 - Implementation verification uses stateless `./.lumine/cli verify` and `./.lumine/cli wiki lens`. Host stop gates compare real workspace fingerprints against `.lumine/local/verify-receipt.json` with a 1-shot reminder and automatic circuit-breaker—no manual status-table state machine.
-- Report automated tests, runtime checks, knowledge sync, and human acceptance separately; AI never self-approves human acceptance.
+- Report automated tests, runtime checks, knowledge sync, and human acceptance separately. Users may sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record only their explicit decisions.
 
 ## Knowledge and visual presentation
 

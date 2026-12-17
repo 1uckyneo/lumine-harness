@@ -1,6 +1,6 @@
 # Checks and evidence
 
-`.lumine/cli` checks project structure, references, symbol anchors and plan packages, and runs the project's selected verification commands. The Agent checks behavior, UI quality and documentation against the implementation. A human accepts the final deliverable once.
+`.lumine/cli` checks project structure, references, symbol anchors and plan packages, and runs the project's selected verification commands. The Agent checks behavior, UI quality and documentation against the implementation. Users can accept the delivery in full or item by item.
 
 ## Common commands
 
@@ -27,11 +27,11 @@ For read-only diagnosis, run `check health`, `wiki audit` or `wiki lens`. Findin
 - `wiki check` and `wiki audit` inspect structure, links and symbols. Even when `wiki lens` reports an edited page or a `current` fingerprint, the Agent still checks its text and diagrams against source behavior.
 - Report static configuration, observed Hook events and verified host behavior separately. Input after Stop cannot prove automatic continuation. Two sessions starting and stopping cannot prove isolation. Never count `not_tested`, `not_observable` or `not_applicable` as passed.
 
-## Four evidence layers, one final sign-off
+## Evidence layers and final acceptance
 
 Report each layer separately. For an existing plan package, record results in `docs/plans/<plan-name>/validation/README.md`.
 
 1. **Automated**. Include `verify` results, project commands actually run, failures and skipped checks.
 2. **Runtime**. Record browser or CLI actions, screenshots and logs. Check Lumine Reader (`./.lumine/cli wiki reader start`) and local project services such as `dev-servers` where relevant. Mark inapplicable checks `na` and explain any missing prerequisites.
 3. **Knowledge**. Record affected pages, content review, edits and updates to `.lumine/wiki.lock.json`. After human acceptance, promote durable knowledge by topic in RepoWiki. Use `features/` for behavior and business rules, `architecture/` for current structure and local trade-offs, `decisions/` for cross-module decisions and `guides/` for standards and operations. Archiving a plan alone cannot establish promotion.
-4. **Human**. Code and UI reviews feed the existing final human acceptance. The Agent must never mark this layer as passed without explicit human confirmation.
+4. **Human**. Code and UI reviews feed the existing final human acceptance. Users may sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record only their explicit decisions.

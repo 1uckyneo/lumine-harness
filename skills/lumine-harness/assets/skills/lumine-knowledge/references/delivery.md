@@ -13,7 +13,7 @@
 
 - 根 `AGENTS.md` 只保留适用范围、安全限制、授权规范入口、日常 Skill 和可选的项目服务入口。目标为 120 行以内，复杂多仓项目尽量控制在 150 行以内。详细规范和架构说明放在 `docs/repowiki/`。
 - 结合 9 类文档主题检查实际适用的模块。说明工作原理、异常、边界与验证办法，用 `source://path#symbol` 指向已核实的源码。没有实现时如实说明，别用页数或字数代替内容质量。面向业务读者时省去内部分类术语。
-- 当 `inspect` 发现前端、后端或 Worker 等开发服务时，按用户选择参考安装包的 `references/dev-servers-recipe.md` 生成 `.agents/skills/dev-servers/`。纯库和文档项目没有开发服务时跳过。
+- 结合 `inspect` 线索与启动入口确认需要本地开发服务时，按用户选择参考安装包的 `references/dev-servers-recipe.md` 生成 `.agents/skills/dev-servers/`。纯库和文档项目没有开发服务时跳过。
 - 核对 `docs/README.md` 里的 RepoWiki 和方案链接。若已有 `docs/references/`，在该目录的 `README.md` 中说明资料来源、用途和访问限制。资料不会自动进入阅读器或 Agent 上下文，也不能直接证明实现或验收通过。
 - 升级时 `index.md` 不再充当入口。保留独有资料、站点首页和人工编辑，核对旧规则与引用，修复活动链接和受影响的 Wiki 监听路径，再刷新相关指纹。
 
@@ -22,4 +22,4 @@
 1. 运行 `./.lumine/cli verify`，核对分发文件、根目录解析、配置、恢复记录、`.gitignore` 和所选宿主配置。
 2. 在 **Lumine 阅读器**（`项目知识 | 项目方案 | 变更透视`）里检查导航、中文命名、文章范围和图解。结合 `DOC_NAME_AWKWARD`、`DOC_TOO_BROAD` 和 `DIAGRAM_DENSE_UNLAYERED` 提醒检查原文。
 3. 在新会话里确认 Agent 能从 `AGENTS.md` 找到适用的规范和 Skill。实测阅读器搜索、离线 Mermaid 图解和源码抽屉。生成了 `dev-servers` 时测试单个及全部服务启停、端口冲突保护。宿主 Hook 只报告实际观察到的行为，缺少实机证据时注明未验证。
-4. 人工验收由用户确认。AI 不得代填通过。
+4. 人工验收由用户确认。用户可手改或在对话中整批、逐项验收。Agent 按 `lumine-run` 记录明确结论，不自行批准。

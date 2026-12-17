@@ -488,7 +488,7 @@ function createProposal(input, options = {}) {
 		schemaVersion: 2,
 		kind: "lumine-root",
 		projectId: oldMarker.projectId ?? randomUUID(),
-		distributionVersion: "4.0.0",
+		distributionVersion: "4.0.1",
 		instructions: "AGENTS.md",
 		skills: options.sourceSelfUse ? "skills/lumine-harness/assets/skills" : ".agents/skills",
 		...options.sourceSelfUse ? { runtime: "skills/lumine-harness/assets/harness" } : {},

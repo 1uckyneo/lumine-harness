@@ -27,9 +27,9 @@
 
 ## 工作流与客观验证
 
-- 完整产品/架构工作由用户自然对话驱动，Agent 自主按阶段读取对应 Skill，沿 **Specs →（按需 Design 回写 Specs）→ Tasks → Run & Verify → 升格进 `features/` 并归档** 推进，按 [阶段交接](../assets/skills/lumine-plan/references/stage-handoff.md) 执行弹性把关；阶段内自主执行。明确小修、纯问答和仅诊断不强制建立方案包。
+- 完整产品/架构工作由用户自然对话驱动，Agent 自主按阶段读取对应 Skill，沿 **Specs →（按需 Design 回写 Specs）→ Tasks → Run & Verify → 人工验收后按内容沉淀知识并归档** 推进，按 [阶段交接](../assets/skills/lumine-plan/references/stage-handoff.md) 执行弹性把关；阶段内自主执行。明确小修、纯问答和仅诊断不强制建立方案包。
 - 实施与验证通过无状态客观命令 `./.lumine/cli verify` 与 `./.lumine/cli wiki lens` 完成；宿主 Stop Gate 依据真实工作区指纹与最新验证回执（`.lumine/local/verify-receipt.json`）做 1-shot 提醒并自动熔断，不维护人工填表状态机。
-- 自动化测试、运行/实机、知识同步与人工验收分层报告；AI 绝不代填人工验收通过。
+- 自动化测试、运行/实机、知识同步与人工验收分层报告。用户可手改或在对话中整批、逐项验收。Agent 按 `lumine-run` 记录明确结论，不自行批准。
 
 ## 知识与视觉表达
 

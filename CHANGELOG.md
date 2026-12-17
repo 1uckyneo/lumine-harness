@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.0.1 - 2026-12-17
+
+- Clarify how users can accept individual criteria in Markdown or conversation. Agents record explicit decisions without changing test evidence or requiring duplicate approval.
+- Review the actual UI before code, revisit affected changes after fixes and refresh only reviewed Wiki pages. Improve discovery of the daily Skills in the source repository.
+- Diagnose ambiguous acceptance IDs and missing sign-off evidence. Protect Markdown examples and active plans when archiving fails.
+
 ## 4.0.0 - 2026-12-16
 
 - **Breaking CI change.** Generic UI placeholder matches are advisory in both `check taste` and `verify`. Keep required checks in a separate CI step for direct scans, or in `verify.commands` for verification. Read failures and failing project commands still fail. No CI files are rewritten.

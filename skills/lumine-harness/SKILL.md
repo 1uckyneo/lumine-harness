@@ -24,9 +24,9 @@ Read only the language-specific references needed for the task. Inspect the actu
 
 按当前语言读取所需参考，检查实际目标，不从其他业务工程复制规则。安装维护可沿用同一具体范围的授权，但不能据此跳过项目产品流程中的阶段确认；保留项目修改和约束。提案不产生外部系统操作或发布授权。
 
-Everyday project work uses the installed `lumine-plan`, `lumine-run`, `lumine-knowledge`, and `lumine-design` Skills. Checks are Runtime tools. When `inspect` detects local dev services (web/api/worker), optionally offer to generate a tailored project `.agents/skills/dev-servers/` Skill following [dev-servers recipe](references/dev-servers-recipe.md) ([English](references/en/dev-servers-recipe.md)). This entry owns initialization and maintenance, not another mandatory daily phase.
+Everyday project work uses the installed `lumine-plan`, `lumine-run`, `lumine-knowledge`, and `lumine-design` Skills. Checks are Runtime tools. After checking `inspect` hints against actual entry points and confirming a need for local dev services (web/api/worker), optionally offer to generate a tailored project `.agents/skills/dev-servers/` Skill following [dev-servers recipe](references/dev-servers-recipe.md) ([English](references/en/dev-servers-recipe.md)). This entry owns initialization and maintenance, not another mandatory daily phase.
 
-日常工作使用项目内四个 Skill：`lumine-plan`、`lumine-run`、`lumine-knowledge`、`lumine-design`。检查由 Runtime 提供；当 `inspect` 检测到项目包含前端、后端或 Worker 等本地开发服务时，可向用户提议按[服务启停扩展配方](references/dev-servers-recipe.md)生成项目专属 `.agents/skills/dev-servers/` Skill。本入口只负责初始化与维护。
+日常工作使用项目内四个 Skill：`lumine-plan`、`lumine-run`、`lumine-knowledge`、`lumine-design`。检查由 Runtime 提供；结合 `inspect` 线索与实际启动入口核实本地开发服务需求后，可向用户提议按[服务启停扩展配方](references/dev-servers-recipe.md)生成项目专属 `.agents/skills/dev-servers/` Skill。本入口只负责初始化与维护。
 
 Follow the [stage handoff guidance](assets/locales/en/skills/lumine-plan/references/stage-handoff.md). Confirm scope and acceptance criteria before implementation. Record approved design decisions in specs and plan tasks before coding. Run verification within the approved scope. After human acceptance, update the Wiki before archiving.
 

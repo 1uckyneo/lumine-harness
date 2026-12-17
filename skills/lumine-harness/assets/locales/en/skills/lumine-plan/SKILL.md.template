@@ -21,7 +21,7 @@ Run `./.lumine/cli plan new <plan-name> --title "..."` to initialize `docs/plans
 
 - `specs/README.md` links to module specs under `## Spec Index`.
 - `tasks/README.md` lists phases under `## Task Index` with plain links. Put checkboxes only in individual task files.
-- `validation/README.md` records acceptance by layer and links to reports under `## Validation Index`.
+- `validation/README.md` records all four layers per item using AC IDs unique and stable across the plan and links to reports under `## Validation Index`.
 - Leave an empty `design/` folder alone. With the first prototype, design project or registered in-place preview, maintain `## Design Index` in `design/README.md`.
 - **When to skip `docs/plans/`**: Handle small scoped fixes, rule maintenance, pure Q&A, and read-only diagnosis directly without creating a plan package.
 - See `references/spec-and-tasks.md` for full directory boundaries and authoring rules.

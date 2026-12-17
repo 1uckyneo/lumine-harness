@@ -25,11 +25,11 @@
 
 - 需求讨论、初稿消化、Grill 澄清、领域建模、规格（`specs/`）与分阶段任务蓝图（`tasks/`）：[lumine-plan](.agents/skills/lumine-plan/SKILL.md)。
 - 视觉与交互设计（离线多板 HTML 原型 / Open Artifacts 设计工程 / 原位前端页面）：[lumine-design](.agents/skills/lumine-design/SKILL.md)。
-- 实施、修复、诊断与分层验收：[lumine-run](.agents/skills/lumine-run/SKILL.md)。
+- 实施、修复、诊断、UI 审查、代码审查与分层验收：[lumine-run](.agents/skills/lumine-run/SKILL.md)。
 - RepoWiki 建库、功能升格、变更透视与 **Lumine 阅读器**启停与离线导出：[lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md)（严禁因业务泛词“知识库/知识库阅读器”误触发）。
 
 ## 阶段把关与收尾验收
 
 产品或架构变更采用**弹性把关**（细则见 [阶段交接](.agents/skills/lumine-plan/references/stage-handoff.md)）：复杂、跨模块或高风险需求默认在 `docs/plans/<方案名称>/` 依次完成 `specs/`（及按需 `design/`）与 `tasks/` 人类确认后再实施；若用户确认完方案/原型后明确要求直接开工，且拆解 `tasks/` 未发现超预期范围或隐藏风险，补齐 `tasks/` 蓝图落盘后即可顺滑进入实施。阶段内自主推进，不重复请示；明确的小范围修复、纯问答与仅诊断不建方案包直接处理。
 
-代码改动完成后，运行 `./.lumine/cli verify` 执行项目健康、RepoWiki 校验、方案包检查、UI taste 与配置验证命令，并用 `./.lumine/cli wiki lens` 核对源码变动对 RepoWiki 的影响。自动化测试、实机运行、知识同步与人工验收分层报告；AI 不得代填人工验收通过。交付确认后将长期产品功能升格进 `docs/repowiki/features/`，再执行 `./.lumine/cli plan archive <方案名称>` 整包归档。
+代码改动完成后，运行 `./.lumine/cli verify` 执行项目健康、RepoWiki 校验、方案包检查、UI taste 与配置验证命令，并用 `./.lumine/cli wiki lens` 核对源码变动对 RepoWiki 的影响。自动化测试、实机运行、知识同步与人工验收分层报告。用户可手改或在对话中整批、逐项验收。Agent 只记录用户明确的决定。全部交付范围获确认后，按 `lumine-run` 沉淀长期知识并归档已有方案。

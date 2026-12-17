@@ -85,7 +85,7 @@ If you explicitly ask to start straight after reviewing a spec or prototype, the
 
 ## Check the evidence behind each result
 
-Before delivery, the agent checks any affected UI, fixes confirmed problems and reviews the resulting code. Both reviews prefer an independent read-only reviewer. The agent reports self-review or missing evidence. You decide on the final result once.
+When a change affects the UI, the agent normally checks the current build, fixes defects and retests before reviewing code. Code fixes that affect UI get a UI recheck followed by review of the new diff. Both reviews prefer independent read-only reviewers. The agent discloses gaps in review or live testing. You need not approve intermediate steps.
 
 > **You**　Do we know that Lin and Xu can't both get the spot? Separate what you tested from what we still need to check.
 
@@ -102,9 +102,11 @@ Suppose the first report says “Registration verified” and includes only a sc
 
 Compare the results with the spec. Lin’s old invitation should have expired. Compared with the moment the spot opened up, the only new attendee should be Xu. This case only covers reuse of an expired invitation. Try both paths yourself. If something differs, describe the step and what you expected.
 
+Edit `validation/README.md` directly or tell the agent “Registration passes. I haven’t tried the waitlist yet,” then “I tried the waitlist. That passes too.” The agent records each decision and its evidence without changing other items or test results. You can also accept everything at once.
+
 > **You**　I've checked those cases and accept the result. Update the project Wiki with the final rules and archive the plan.
 
-Only you can give human acceptance. After confirmation, the agent updates RepoWiki with the lasting rules and instructions, then moves the plan to `docs/plans/archive/`. For today's rules, read the Wiki. To see how the team tested refusals and timeouts, consult the archived plan.
+Once your decisions cover the delivery, no further sign-off is needed. The agent updates RepoWiki with the lasting rules and instructions, then moves the plan to `docs/plans/archive/`. For today's rules, read the Wiki. To see how the team tested refusals and timeouts, consult the archived plan.
 
 ## Everyday requests
 
@@ -131,7 +133,7 @@ Substitute the actual attachment names and paths. For a small fix, describe the 
 | Tasks ready | `tasks-ready` | Check the work proposed for implementation. |
 | In progress | `in-progress` | Development or verification is underway. |
 | Verified | `verified` | Automated, runtime and knowledge checks are complete. Human review is pending. |
-| Archived | `archived` | Delivery was confirmed and the plan was archived. |
+| Archived | `archived` | The plan was moved to the archive. See validation records for acceptance and knowledge updates. |
 
 ### What does each check mean?
 

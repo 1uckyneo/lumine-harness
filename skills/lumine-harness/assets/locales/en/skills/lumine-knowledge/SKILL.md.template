@@ -41,7 +41,7 @@ When writing or reviewing RepoWiki articles, guides or technical reports, read `
 ./.lumine/cli wiki reader stop                  # Verify ownership and stop safely (never kill unknown PIDs)
 ./.lumine/cli wiki serve [--port 4318]          # Foreground debug mode
 ./.lumine/cli wiki blueprint                    # Scan topology, stack & 9 documentation topic gaps
-./.lumine/cli wiki sync --all                   # Rebuild .lumine/wiki.lock.json symbol fingerprints
+./.lumine/cli wiki sync <doc-id> ...            # Refresh .lumine/wiki.lock.json for reviewed pages
 ./.lumine/cli wiki audit                        # Audit 9 doc topics, symbol anchors, oversized docs, diagrams & text walls
 ./.lumine/cli wiki lens --range working         # Change Lens: trace diffs to symbols, RepoWiki pages & uncovered module signals
 ./.lumine/cli wiki export --out dist            # Export a static site for HTTP hosting

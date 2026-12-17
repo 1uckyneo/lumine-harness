@@ -42,7 +42,7 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 ./.lumine/cli wiki reader stop                  # 核验归属后安全停止（绝不强杀未知 PID）
 ./.lumine/cli wiki serve [--port 4318]          # 前台模式启动 Lumine 阅读器
 ./.lumine/cli wiki blueprint                    # 扫描拓扑、技术栈与 9 类文档主题覆盖缺口
-./.lumine/cli wiki sync --all                   # 刷新 .lumine/wiki.lock.json 符号级指纹基线
+./.lumine/cli wiki sync <doc-id> ...            # 仅刷新已核实页面的 .lumine/wiki.lock.json 指纹
 ./.lumine/cli wiki audit                        # 深度审计 9 类文档主题、符号锚点、过宽文档、构图清晰度与文字墙
 ./.lumine/cli wiki lens --range working         # 变更透视：追踪代码变动到符号、受影响 RepoWiki 与未覆盖模块信号
 ./.lumine/cli wiki export --out dist            # 导出供 HTTP 托管的静态站点

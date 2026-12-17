@@ -13,7 +13,7 @@ After installation, review the project’s documentation, navigation and actual 
 
 - Keep scope, safety boundaries, authorized standards, daily Skills and optional service routes in root `AGENTS.md`. Aim for 120 lines or fewer, with a soft limit of 150 for complex multi-repo projects. Place detailed standards and architecture in `docs/repowiki/`.
 - Review applicable modules across the nine documentation topics. Explain behavior, exceptions, limits and checks. Link verified code with `source://path#symbol`. Identify gaps when no implementation exists. Page counts and word counts cannot establish coverage. Avoid internal classification terms in user-facing pages.
-- When `inspect` detects local frontend, backend or worker services (`candidateDevServices`), offer to generate `.agents/skills/dev-servers/` using the setup package’s `references/en/dev-servers-recipe.md`. Skip this for libraries or documentation projects without development services.
+- Check `inspect` hints against real startup scripts. If the project needs local services, follow the user’s choice and `references/en/dev-servers-recipe.md` in the installed package. Skip this for projects without services.
 - Check the RepoWiki and plan links in `docs/README.md`. If `docs/references/` exists, document sources, uses and access limits in its `README.md`. References do not enter the reader or agent context automatically and do not establish implementation or acceptance.
 - On upgrade, Lumine ignores `index.md` as an entry point. Preserve unique material, site homepages and manual edits. Reconcile old rules and references. Fix active links and affected Wiki watch paths before refreshing fingerprints.
 
@@ -22,4 +22,4 @@ After installation, review the project’s documentation, navigation and actual 
 1. Run `./.lumine/cli verify` and review distributed files, root resolution, configuration, recovery records, `.gitignore` and selected host settings.
 2. Check navigation, naming, page scope and diagrams in **Lumine Reader** (`RepoWiki | Project Plans | Change Lens`). Review affected pages for `DOC_NAME_AWKWARD`, `DOC_TOO_BROAD` and `DIAGRAM_DENSE_UNLAYERED` warnings.
 3. Confirm a new session can find the right standards and Skills from `AGENTS.md`. Exercise reader search, offline Mermaid diagrams and source drawers. For generated `dev-servers`, test starting and stopping individual services and all services, and check port conflicts. Report only observed host Hook behavior and mark missing live evidence as unverified.
-4. Leave human acceptance to the user. AI must never approve on their behalf.
+4. Leave human acceptance to the user. Users may sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record only their explicit decisions.

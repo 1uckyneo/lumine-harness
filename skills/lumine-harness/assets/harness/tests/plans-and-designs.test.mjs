@@ -682,6 +682,53 @@ test("acceptance matches headers, legacy rows, compact notation and flags unknow
 		]
 	]);
 });
+test("individual sign-offs accumulate without changing other rows or verification layers", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const base = "docs/plans/demo/";
+	f.put(base + "specs/first.md", "### AC-1: Registration\n### AC-2: Waitlist\n### AC-3: Cancellation");
+	const record = (second, evidence) => {
+		f.put(base + "validation/README.md", [
+			"## 分层验收汇总",
+			"| 验收项 | 自动化测试 | 真实运行 | 知识同步 | 人工验收 | 证据说明 |",
+			"|---|---|---|---|---|---|",
+			"| AC-1 | passed | failed | na | approved | 用户已签收（对话代录），报名未通过审核时允许重试 |",
+			"| AC-2 | passed | unverified | passed | " + second + " | " + evidence + " |",
+			"| AC-3 | passed | passed | passed | pending | — |"
+		].join("\n"));
+		const result = checkPlanPackages(f.root);
+		assert.ok(result.ok, JSON.stringify(result.issues));
+		return result.packages[0].acceptance;
+	};
+	const before = record("failed", "用户拒绝，递补错误");
+	const after = record("approved", "approved by user (recorded from chat), pending status works");
+	assert.deepEqual(before.map((item) => item.human), [
+		"approved",
+		"failed",
+		"pending"
+	]);
+	assert.deepEqual(after.map((item) => item.human), [
+		"approved",
+		"approved",
+		"pending"
+	]);
+	assert.deepEqual(after[0], before[0]);
+	assert.deepEqual(after[2], before[2]);
+	assert.deepEqual(after.map((item) => item.runtime), [
+		"failed",
+		"unverified",
+		"passed"
+	]);
+	assert.ok(after.every((item) => !item.humanEvidenceMissing));
+	f.put(base + "specs/second.md", "### AC-1: Separate requirement");
+	const conflict = checkPlanPackages(f.root);
+	assert.ok(conflict.issues.some((issue) => issue.code === "ACCEPTANCE_ID_DUPLICATE" && issue.path === base + "specs/second.md" && issue.message.includes("first.md")));
+	assert.equal(conflict.packages[0].acceptance[0].humanEvidenceMissing, true);
+	f.put(base + "validation/README.md", "- AC-1: human approved — 待签收");
+	const missing = checkPlanPackages(f.root);
+	assert.equal(missing.ok, false);
+	assert.ok(missing.issues.some((issue) => issue.code === "HUMAN_ACCEPTANCE_PREMATURE"));
+});
 test("active sign-off needs affirmative evidence for that row, independent of template, dates and other ACs", (t) => {
 	const f = createFixture();
 	t.after(f.cleanup);
@@ -706,7 +753,12 @@ test("active sign-off needs affirmative evidence for that row, independent of te
 		"approved by agent",
 		"signed off by AI",
 		"approved by <name>",
-		"人类确认于 YYYY-MM-DD"
+		"人类确认于 YYYY-MM-DD",
+		"用户已签收，后撤回。",
+		"旧版用户已签收，本版用户未签收",
+		"no longer approved by user",
+		"approved by reviewer (AI code review)",
+		"approval withdrawn, previously approved by user"
 	];
 	f.put(file, [
 		"# Validation 2026-12-10",
@@ -851,6 +903,74 @@ test("validation tables under subheadings take precedence over shorthand and nes
 		"pending",
 		"保存失败"
 	]]);
+});
+test("archive edits only the status in YAML frontmatter and preserves permissions and Markdown examples", async (t) => {
+	const fs = await import("node:fs");
+	const f = createFixture();
+	t.after(f.cleanup);
+	const body = "# Demo\r\n\r\n```yaml\r\nstatus: draft\r\n```";
+	const cases = [
+		["", ""],
+		["---\n---\nstatus: draft\n---\n", "---\n---\nstatus: draft\n---\n"],
+		["---\nstatus: draft\n", "---\nstatus: draft\n"],
+		["---\ntitle: [\nstatus: draft\n---\n", "---\ntitle: [\nstatus: draft\n---\n"],
+		["---\r\ntitle: Demo\r\n---\r\n", "---\r\nstatus: archived\r\ntitle: Demo\r\n---\r\n"],
+		["---\nstatus:\ntitle: Demo\n---\n", "---\nstatus: archived\ntitle: Demo\n---\n"],
+		["---\r\nstatus: \"verified\" # keep\r\n---\r\n", "---\r\nstatus: archived # keep\r\n---\r\n"]
+	];
+	for (const [i, [before, after]] of cases.entries()) {
+		const spec = `docs/plans/case-${i}/specs/README.md`;
+		f.put(spec, before + body);
+		const file = path.join(f.root, spec);
+		fs.chmodSync(file, 416);
+		const mode = fs.statSync(file).mode;
+		const { to } = archivePlanPackage(f.root, `case-${i}`);
+		const archived = path.join(f.root, to, "specs/README.md");
+		assert.equal(readFileSync(archived, "utf8"), after + body);
+		assert.equal(fs.statSync(archived).mode, mode);
+	}
+});
+test("a failed move or status replacement leaves the active plan intact", async (t) => {
+	const { default: fs } = await import("node:fs");
+	const { syncBuiltinESMExports } = await import("node:module");
+	const f = createFixture();
+	t.after(f.cleanup);
+	const raw = "---\nstatus: verified\n---\n# Demo";
+	const spec = "docs/plans/demo/specs/README.md";
+	f.put(spec, raw);
+	const destination = path.join(f.root, "docs/plans/archive/demo");
+	const rename = fs.renameSync;
+	for (const denied of [destination, path.join(destination, "specs/README.md")]) {
+		const fault = t.mock.method(fs, "renameSync", (from, to) => {
+			if (to === denied) throw new Error("Simulated move failure");
+			rename(from, to);
+		});
+		syncBuiltinESMExports();
+		try {
+			assert.throws(() => archivePlanPackage(f.root, "demo"), /Simulated move failure/);
+		} finally {
+			fault.mock.restore();
+			syncBuiltinESMExports();
+		}
+		assert.equal(readFileSync(path.join(f.root, spec), "utf8"), raw);
+		assert.deepEqual(fs.readdirSync(path.dirname(path.join(f.root, spec))), ["README.md"]);
+		assert.equal(fs.existsSync(destination), false);
+	}
+});
+test("archive preserves dangling destinations and refuses a linked archive directory", (t) => {
+	const f = createFixture();
+	t.after(f.cleanup);
+	const raw = "---\nstatus: verified\n---\n# Demo";
+	const spec = "docs/plans/demo/specs/README.md";
+	f.put(spec, raw);
+	const archive = path.join(f.root, "docs/plans/archive");
+	symlinkSync("demo", archive, "dir");
+	assert.throws(() => archivePlanPackage(f.root, "demo"), /PLAN_ARCHIVE_INVALID/);
+	rmSync(archive);
+	mkdirSync(archive);
+	symlinkSync("missing", path.join(archive, "demo"), "dir");
+	assert.throws(() => archivePlanPackage(f.root, "demo"), /PLAN_ARCHIVE_EXISTS/);
+	assert.equal(readFileSync(path.join(f.root, spec), "utf8"), raw);
 });
 
 //#endregion

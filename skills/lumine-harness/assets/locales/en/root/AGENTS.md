@@ -25,11 +25,11 @@ Users normally describe goals, share internal/external draft files, and move wor
 
 - Requirements discussion, draft synthesis, Grill interviews, Domain Modeling, `specs/` & phased `tasks/` blueprints: [lumine-plan](.agents/skills/lumine-plan/SKILL.md).
 - Visual & interaction design (offline multi-HTML prototypes / Open Artifacts folders / in-place UI): [lumine-design](.agents/skills/lumine-design/SKILL.md).
-- Implementation, scoped repairs, diagnosis & layered acceptance: [lumine-run](.agents/skills/lumine-run/SKILL.md).
+- Implementation, scoped repairs, diagnosis, UI and code review, and layered acceptance: [lumine-run](.agents/skills/lumine-run/SKILL.md).
 - RepoWiki authoring, feature promotion, Change Lens & **Lumine Reader** lifecycle and offline export: [lumine-knowledge](.agents/skills/lumine-knowledge/SKILL.md) (never hijack generic business terms like "knowledge base").
 
 ## Stage Review and Objective Verification
 
 Use **flexible stage handoff** (see [Stage Handoff](.agents/skills/lumine-plan/references/stage-handoff.md)): for complex, cross-module, or high-risk work, confirm `specs/` (plus optional `design/` previews) and `tasks/` blueprints under `docs/plans/<plan-name>/` before coding; when the user reviews `specs/` or prototypes and explicitly asks to start building right away—and decomposing `tasks/` uncovers no unexpected risk or scope jump—record `tasks/` and proceed smoothly into `lumine-run`. Work autonomously inside a confirmed stage. Handle small scoped fixes, pure Q&A, and read-only diagnosis directly without creating a plan package.
 
-After modifying code, run `./.lumine/cli verify` (project health, RepoWiki integrity, plan checks, UI taste, and configured verification commands) and check `./.lumine/cli wiki lens` for affected RepoWiki pages. Report automated checks, runtime checks, knowledge sync, and human acceptance separately; AI never self-approves human acceptance. After delivery sign-off, promote lasting product capabilities into `docs/repowiki/features/` and run `./.lumine/cli plan archive <plan-name>`.
+After modifying code, run `./.lumine/cli verify` (project health, RepoWiki integrity, plan checks, UI taste, and configured verification commands) and check `./.lumine/cli wiki lens` for affected RepoWiki pages. Report automated checks, runtime checks, knowledge sync, and human acceptance separately. Users may sign off in Markdown or chat, together or item by item. Record only explicit user decisions. Once sign-off covers the delivery, follow `lumine-run` to update durable knowledge and archive the plan if one exists.
