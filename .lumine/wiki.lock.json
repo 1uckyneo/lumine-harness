@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T03:39:34.867Z",
+  "updatedAt": "2026-12-17T04:08:31.380Z",
   "documents": {
     "lumine-adapters": {
       "path": "docs/repowiki/architecture/宿主适配与能力边界.md",
@@ -103,8 +103,8 @@
     },
     "lumine-adoption": {
       "path": "docs/repowiki/architecture/接入升级与迁移机制.md",
-      "docHash": "0c4b01d8f567b035b217ea54f651ea1c75f244d49bb0b1038e50db60d0f43838",
-      "syncedAt": "2026-12-17T03:39:34.867Z",
+      "docHash": "082b1fea6c3ded52513a4145ad5bd10fdac6963fc8fab3425f17a3c75afbfa31",
+      "syncedAt": "2026-12-17T04:08:31.380Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -224,8 +224,8 @@
     },
     "lumine-architecture": {
       "path": "docs/repowiki/architecture/构建分发与多仓架构.md",
-      "docHash": "c4e8a3cbfeca0c8cc83c05c5e8c0f20717d8a7ae58c82bcc8d5087e98aa9ef27",
-      "syncedAt": "2026-12-17T03:26:30.189Z",
+      "docHash": "a6e8ebe6f259468f1292d1826e785a3ebf0dda6fbdec96de61fa491b85870da0",
+      "syncedAt": "2026-12-17T04:08:31.380Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -235,7 +235,7 @@
         "project:package.json": {
           "repoId": "project",
           "path": "package.json",
-          "fileHash": "2da010b66420532164a9f3fd9d03031f6f9456e547008d4da936f192f2538142"
+          "fileHash": "38936912ef7e3c669e433aadef4341808c492a0ed7ce9227efcffa095866bfa2"
         },
         "project:scripts/build-hook-configs.ts#hookConfigTemplates": {
           "repoId": "project",
@@ -265,6 +265,11 @@
           "repoId": "project",
           "path": "scripts/check-repo-sync.sh",
           "fileHash": "e2f0cbd9f7df394caeb3c8df16ff6945d8df54840aa5dbc01d51c26359ea5749"
+        },
+        "project:scripts/check-skill-install.test.ts": {
+          "repoId": "project",
+          "path": "scripts/check-skill-install.test.ts",
+          "fileHash": "b880a9b8ff863f081bb2d75d9242e82873afeef9bf06b5e69ee147e58239fcbf"
         },
         "project:scripts/check-skill-package.test.ts": {
           "repoId": "project",
@@ -332,7 +337,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "sourceMap",
-          "fileHash": "9c9cee708a9c01370587dc72274657b141845c7ba06bc0c2faad3b576e8eeed8",
+          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
           "symbolHash": "9da01fcee1649df0e1532a7c865428a189aecff03343f1045e5a5244c2410975"
         },
         "project:tsdown.config.ts": {
@@ -435,7 +440,7 @@
     "lumine-project-overview": {
       "path": "docs/repowiki/README.md",
       "docHash": "e2b122deb457681722e19dee6571894183d42d044e713f250c0b961f9578eb45",
-      "syncedAt": "2026-12-17T03:39:34.867Z",
+      "syncedAt": "2026-12-17T04:08:31.380Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -445,7 +450,7 @@
         "project:README.zh-CN.md": {
           "repoId": "project",
           "path": "README.zh-CN.md",
-          "fileHash": "64f0bb36c4d5fe11256f4106d5060423b4371de36f6800c5f346a5823451a5d6"
+          "fileHash": "e3ba6fb3da97f3f61240ebdb589a3008c4ad4f1025a5eaaa750c6bdbe3c4fdca"
         },
         "project:docs/README.md": {
           "repoId": "project",

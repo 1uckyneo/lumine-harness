@@ -8,7 +8,7 @@ Whether you use Codex, Antigravity, Trae, Qoder, OpenCode, or DeepSeek Harness, 
 
 The bundled **Lumine Reader** (also called RepoWiki Reader) has three views — RepoWiki, Project Plans, and Change Lens. It runs locally without extra dependencies and supports offline reading.
 
-**Clarify specs (`specs/`) → Review designs as needed (`design/` and update `specs/`) → Plan tasks (`tasks/`) → Build, verify, and document the result in RepoWiki**
+**Clarify specs (`specs/`) → Try a prototype if needed (`design/`) → Plan tasks (`tasks/`) → Build and review → Verify and update RepoWiki → Sign off and archive**
 
 [Getting started](#getting-started) | [Working with an agent](#working-with-an-agent) | [Files and Skills](#project-files-and-skill-roles) | [Lumine Reader](#lumine-reader) | [Versions and upgrades](#versions-and-upgrades) | [Collaboration guide](#walkthrough-and-project-examples)
 
@@ -18,18 +18,18 @@ Use a stable release of **Node.js 22.18.0 or later**. If your application uses a
 
 ### 1. Install in a terminal
 
-Choose one source. Installing the global `lumine-harness` Skill does not touch your project.
+Choose one source. Keep `--skill lumine-harness` to install just one global Skill. This step does not touch your project. The installer may list four other Skills. Project setup creates them for you, so you can leave them out of the global installation.
 
 **GitHub (skills.sh)**
 
 ```bash
-npx skills add 1uckyneo/lumine-harness -g
+npx skills add 1uckyneo/lumine-harness --skill lumine-harness -g
 ```
 
 **Gitee (recommended in mainland China, no GitHub access required)**
 
 ```bash
-npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g
+npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumine-harness -g
 ```
 
 ### 2. Set up your project
@@ -44,7 +44,9 @@ The agent inspects your project and prepares a Migration Proposal. Check the doc
 
 If the agent finds existing test or build commands, it can suggest which ones to include in `verify.commands`. If it detects a frontend, backend, or worker, it can also offer to generate a `dev-servers` Skill to manage those local services.
 
-**The agent changes project files only after you approve the proposal.** After setup, open `docs/README.md` to find project knowledge and plans. The agent also adds the Lumine Collaboration Guide to the project’s RepoWiki. [Setup, upgrades, and recovery (Chinese)](docs/repowiki/architecture/接入升级与迁移机制.md)
+**The agent changes project files only after you approve the proposal.** Setup creates `lumine-plan`, `lumine-design`, `lumine-run`, and `lumine-knowledge` in `.agents/skills/` in the project’s language. These Skills upgrade with the project so the team can share the same version.
+
+After setup, open `docs/README.md` to find project knowledge and plans. The agent also adds the Lumine Collaboration Guide to the project’s RepoWiki. [Setup, upgrades, and recovery (Chinese)](docs/repowiki/architecture/接入升级与迁移机制.md)
 
 ## Working with an agent
 
@@ -98,17 +100,50 @@ For complex, cross-module, or high-risk changes, you’ll usually review the spe
 | “Do the permission checks and tests first. Move the export page to a later step.” | Updates the order and dependencies so you can review the revised plan. |
 | “I’ve reviewed the proposal and prototype. Go ahead and build this version.” | Records the tasks, then starts implementation if no new risks emerge. If the scope needs to grow or a new risk appears, it checks with you first. |
 
-### 5. Verify the result and archive the plan after sign-off
+### 5. Review the changes, verify the result, and archive after sign-off
 
-After editing the code, the agent runs `./.lumine/cli verify` and checks affected docs in Change Lens. In `validation/`, it records automated checks, runtime observations, documentation updates, and human acceptance separately, along with test reports or screenshots.
+If the change affects the UI, the agent reviews the interface and retests fixes before code review. For the order export, the UI reviewer switches departments as a manager and checks the selected department and order count. The code reviewer follows the request to the server and checks that it enforces permissions even if someone changes the request parameters.
+
+Both reviews prefer a read-only agent who did not implement the changes. The implementing agent handles fixes and discloses any self-review or gaps in runtime testing. **You don’t need to approve anything between reviews.**
+
+<details>
+<summary>See how review, fixes, and retesting fit together</summary>
+
+```mermaid
+flowchart TD
+    A[Implement and run initial checks] --> B{Does the UI change?}
+    B -->|Yes| C[Review the working UI]
+    C --> D{UI issues?}
+    D -->|Yes| E[Fix and retest affected screens]
+    E --> D
+    D -->|No| F[Review the code]
+    B -->|No| F
+    F --> G{Code issues?}
+    G -->|Yes| H[Fix and retest]
+    H --> I{Does the fix affect the UI?}
+    I -->|Yes| J[Recheck the UI and resolve issues]
+    I -->|No| K[Review the new changes]
+    J --> K
+    K --> G
+    G -->|No| L[Verify the final result and update RepoWiki]
+    L --> M[Sign off per item or all at once]
+```
+
+</details>
+
+The agent uses Change Lens to check affected docs, updates lasting project knowledge, and records automated checks, runtime observations, documentation updates, and human acceptance separately in `validation/`, with reports or screenshots. It runs `./.lumine/cli verify` after the last change before delivery.
 
 > After a manager switches departments, does the export still contain orders from the previous department? Show me what the tests covered, which files you actually exported, and what I still need to check.
 
-**Only you decide what to accept.** Edit the validation record or sign off in conversation, item by item or all at once. The agent records only your explicit decisions and preserves other items and actual test results.
+**Only you decide what to accept.** You can sign off all at once or over several turns.
+
+> Department switching and export permissions both passed my checks. I haven’t tried exporting more than 10,000 rows yet.
+
+The agent records only your explicit decisions and preserves other items and actual test results. You can also edit `validation/README.md` directly. Set human acceptance to `approved` and record what you accepted in the evidence cell of the same row, for example “Approved by user, exports include only the newly selected department’s orders.” If you only change the status, `./.lumine/cli plan check` flags the missing sign-off evidence.
 
 > The exports look right. I approve this change. Update RepoWiki and archive the plan.
 
-The agent records lasting feature behavior and business rules in `docs/repowiki/features/` and moves the complete plan to `docs/plans/archive/`.
+Once your individual decisions cover the full delivery, you don’t need to sign off again. Before archiving, the agent checks that RepoWiki captures the relevant behavior and business rules in `features/`, architecture and data flows in `architecture/`, key decisions in `decisions/`, and instructions in `guides/`. Once all items are accepted and any conflicting records are resolved, the agent moves the plan to `docs/plans/archive/`.
 
 ### 6. Make a small fix, investigate a problem, or resume work
 
@@ -124,7 +159,10 @@ Small, well-defined fixes, questions, and read-only investigations don’t need 
 
 The [Lumine Collaboration Guide](skills/lumine-harness/references/en/collaboration-guide.md) follows an event registration and waitlist feature from the first conversation through spec revisions, prototype review, tasks, and acceptance. See [Stage handoff and confirmation](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/stage-handoff.md) for when the agent waits for approval.
 
-For a real example from this repository, follow the Lumine v3 [plan overview](docs/plans/archive/lumine-workbench-v3/specs/README.md), [reader prototype](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html), [Change Lens prototype](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html), [phased tasks](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md), and [acceptance records and screenshots](docs/plans/archive/lumine-workbench-v3/validation/README.md). The [RepoWiki feature guide](docs/repowiki/features/阅读器与规划闭环.md) describes the delivered behavior. These project documents are in Chinese.
+Both examples from this repository are in Chinese.
+
+- **The v4 upgrade** shows how the team broke the [upgrade plan](docs/plans/四版升级与验证/specs/README.md) into [22 tasks](docs/plans/四版升级与验证/tasks/01-升级与验证实施任务.md). The [verification records](docs/plans/四版升级与验证/validation/README.md) cover independent UI and code reviews, fixes, and retesting. They distinguish technical checks from human sign-off.
+- **The archived v3 Reader project** shows a complete delivery. Follow the [plan overview](docs/plans/archive/lumine-workbench-v3/specs/README.md), [reader prototype](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html), [Change Lens prototype](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html), [phased tasks](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md), and [acceptance records and screenshots](docs/plans/archive/lumine-workbench-v3/validation/README.md). For current behavior, see the [RepoWiki feature guide](docs/repowiki/features/阅读器与规划闭环.md).
 
 ## Project files and Skill roles
 
@@ -158,7 +196,7 @@ The agent selects from four everyday Skills.
 | --- | --- | --- |
 | Discuss requirements and plan tasks | `lumine-plan` | Clarifies rules, models the domain and its relationships, and writes `specs/` and phased `tasks/`. |
 | Design screens and compare interactions | `lumine-design` | Organizes links to HTML prototypes, Open Artifacts projects, or in-app previews in `design/` and updates the specs with agreed behavior. |
-| Implement, investigate, and verify | `lumine-run` | Works within the approved scope, runs `./.lumine/cli verify`, and records verification results in `validation/`. |
+| Implement, investigate, review, and verify | `lumine-run` | Works within the approved scope, coordinates UI and code reviews, fixes and retests changes, runs `./.lumine/cli verify`, and records verification results and your decisions separately. |
 | Read and maintain project knowledge | `lumine-knowledge` | Maintains `docs/repowiki/`, documents delivered features, checks change impact, and manages or exports the reader. |
 
 Projects with local services can also opt into `dev-servers`. The agent generates it during setup only when the project has services to manage. [Skill roles and workflow (Chinese)](docs/repowiki/architecture/Skill体系与工作流.md)
@@ -193,7 +231,7 @@ Put the links in lists or tables. Other sections do not affect the order. Unlist
 
 ### Change Lens
 
-Inspect uncommitted edits, the last pull (`ORIG_HEAD..HEAD`), or the last one or five Git commits. See which exported functions, types, and other symbols changed and which RepoWiki pages need review.
+Inspect uncommitted edits or the last one or five Git commits. The last-pull view compares `ORIG_HEAD..HEAD` when `ORIG_HEAD` exists and differs from `HEAD`. Other Git operations can update `ORIG_HEAD`, so check the commit range before drawing conclusions. See which exported functions, types, and other symbols changed and which RepoWiki pages need review.
 
 ### Offline reading and export
 
@@ -214,6 +252,8 @@ Before sharing, check `export-files.json` against the exported pages, source exc
 
 ## Versions and upgrades
 
+### Check versions and update the global Skill
+
 Since v3.8.0, you can run `./.lumine/cli version` at the project root to see the project version and any global Skill version detected locally. Add `--json` for scripts. The command reads local files only and does not check for new releases online. On older projects without this command, check `distributionVersion` in `.lumine/root.json`.
 
 Update the global Skill using the command for your original source.
@@ -227,19 +267,23 @@ npx skills update lumine-harness -g -y
 **Gitee (reinstall directly without the GitHub API)**
 
 ```bash
-npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
+npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumine-harness -g -y
 ```
+
+### Upgrade each project
 
 **After updating the global Skill, upgrade each project separately.** Ask the agent to check the version and propose an upgrade. Upgrades preserve the existing RepoWiki and recovery records. If manual edits conflict with an update, keep the originals, review the differences and planned backups, and agree on a resolution before applying it. Check the version again afterwards.
 
-**Upgrading to v4.0.0.** A generic placeholder match now produces a warning. A CI job that relied on that match alone for a nonzero exit may start passing. The upgrade leaves your CI configuration unchanged.
+If the reader is running, run `./.lumine/cli wiki reader restart` and refresh the page. Offline copies keep the content and layout from the time of export. Export a fresh copy to a new directory after upgrading.
+
+### Migration notes for older versions
+
+**Check CI when moving from v3 to v4.** A generic placeholder match now produces a warning. A CI job that relied on that match alone for a nonzero exit may start passing. The upgrade leaves your CI configuration unchanged.
 
 - If you run `check taste <path>` directly, run your required lint or tests in a separate CI step. This command does not run `verify.commands`. Unreadable targets still fail.
 - If you run `verify`, put required checks in `verify.commands`. Failures still fail verification. With `--skip-commands`, configured commands are marked `skipped` and the result cannot serve as full verification.
-- For delivery, the agent checks affected UI, fixes confirmed issues and reviews the resulting code. Both reviews prefer independent read-only reviewers when available. You decide on the final delivery, together or item by item.
 
-- If you’re upgrading from before v3.9.0, ask the agent to check the directory entries under `docs/`. The reader recognizes only `README.md` and ignores `index.md`, including its tasks and acceptance records. Preserve originals and site homepages, merge unique content into the corresponding `README.md`, repair links, and add missing plan overviews.
-- If the reader is running after an upgrade, run `./.lumine/cli wiki reader restart` and refresh the page. To use the v3.9.1 plan layout or later changes offline, export a fresh copy to a new directory.
+**If you’re upgrading from before v3.9.0, also check the documentation index files.** Ask the agent to check each directory under `docs/`. The reader recognizes only `README.md` and ignores `index.md`, including its tasks and acceptance records. Preserve originals and site homepages, merge unique content into the corresponding `README.md`, repair links, and add missing plan overviews.
 
 ## Supported agents and compatibility
 

@@ -8,7 +8,7 @@ Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，
 
 配套的 **Lumine 阅读器**（也称 RepoWiki 阅读器）提供「项目知识」「项目方案」「变更透视」三个视图，无需另装依赖，支持本地使用和离线阅读。
 
-**聊清方案（`specs/`） → 按需看原型（`design/` 并回写 `specs/`） → 拆任务蓝图（`tasks/`） → 实施验收并升格进 RepoWiki**
+**聊清方案（`specs/`） → 按需试用原型（`design/`） → 拆解任务（`tasks/`） → 实施与审查 → 验证并更新 RepoWiki → 人工验收后归档**
 
 [开始使用](#开始使用) | [如何与 Agent 协作](#如何与-agent-协作) | [文档结构与 Skill 分工](#项目文档结构与-skill-分工) | [Lumine 阅读器](#lumine-阅读器) | [版本与升级](#版本与升级) | [协作指南](docs/repowiki/guides/Lumine协作开发指南.md)
 
@@ -18,18 +18,18 @@ Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，
 
 ### 1. 在终端安装
 
-下面两条命令任选一条。这一步只安装 `lumine-harness` 全局 Skill，不会改动项目文件。
+下面两条命令任选一条。保留 `--skill lumine-harness`，只安装 `lumine-harness` 这一个全局 Skill，不会改动项目文件。安装工具可能列出另外四个日常 Skill，接入项目时会自动生成它们，无需全局安装。
 
 **从 GitHub 安装（skills.sh）**
 
 ```bash
-npx skills add 1uckyneo/lumine-harness -g
+npx skills add 1uckyneo/lumine-harness --skill lumine-harness -g
 ```
 
 **从 Gitee 安装（中国大陆推荐，无需访问 GitHub）**
 
 ```bash
-npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g
+npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumine-harness -g
 ```
 
 ### 2. 在项目中接入 Lumine
@@ -44,7 +44,9 @@ Agent 会先检查项目，给出迁移提案（Migration Proposal）。请核�
 
 如果项目已有测试或构建命令，Agent 会建议将合适的命令加入 `verify.commands`。检测到前端、后端或 Worker 等本地服务时，还可以按需生成管理服务的 `dev-servers` Skill。
 
-**你确认提案后，Agent 才会修改项目文件。** 接入后，从 `docs/README.md` 就能找到项目知识和方案。Agent 也会把《Lumine 协作指南》放进项目的 RepoWiki。[了解接入、升级与恢复机制](docs/repowiki/architecture/接入升级与迁移机制.md)
+**你确认提案后，Agent 才会修改项目文件。** 接入工具按项目语言在 `.agents/skills/` 下生成 `lumine-plan`、`lumine-design`、`lumine-run` 和 `lumine-knowledge`。这四个 Skill 随项目升级，团队成员可以共用同一版。
+
+接入后，从 `docs/README.md` 就能找到项目知识和方案。Agent 也会把《Lumine 协作指南》放进项目的 RepoWiki。[了解接入、升级与恢复机制](docs/repowiki/architecture/接入升级与迁移机制.md)
 
 ## 如何与 Agent 协作
 
@@ -98,17 +100,50 @@ Agent 可以制作离线多页 HTML 原型，也可以用 [Open Artifacts](https
 | “把权限校验和测试放在第一步，导出页面放到后面。” | 调整任务顺序和依赖，让你复核修改后的清单。 |
 | “方案和原型我都看过了，按这版直接开工。” | 先补齐任务清单。没有发现额外风险就继续实施。需要扩大范围或出现新风险时，先与你确认。 |
 
-### 5. 核对结果，验收后归档
+### 5. 审查改动，核对结果，验收后归档
 
-改完代码，Agent 会运行 `./.lumine/cli verify`，用「变更透视」核对受影响的文档，并在 `validation/` 中分别记录自动化检查、实际运行、知识同步和人工验收的结果，附上测试报告或截图。
+涉及界面的改动，先审界面，修复并复验后再审代码。比如订单导出功能，先用主管账号切换部门，核对页面上的部门和导出条数。审查代码时，再沿导出请求检查服务端是否校验权限，确保即使有人修改请求参数，也只能导出授权范围内的订单。
+
+两项审查都优先委派未参与实施的 Agent 只读复核，由实施 Agent 修复问题。条件不允许时，Agent 会说明哪些部分由自己复核、哪些还没实测。**两次审查之间无需你审批。**
+
+<details>
+<summary>查看交付前的审查、修复与复验流程图</summary>
+
+```mermaid
+flowchart TD
+    A[完成实施与基础验证] --> B{是否影响界面}
+    B -->|是| C[审查实际界面]
+    C --> D{界面有问题吗}
+    D -->|有| E[修复并复验受影响的界面]
+    E --> D
+    D -->|无| F[审查代码]
+    B -->|否| F
+    F --> G{代码有问题吗}
+    G -->|有| H[修复并重测]
+    H --> I{修复是否影响界面}
+    I -->|是| J[复验界面并解决发现的问题]
+    I -->|否| K[补审本轮代码差异]
+    J --> K
+    K --> G
+    G -->|无| L[最终验证与知识同步]
+    L --> M[由你逐项或整体验收]
+```
+
+</details>
+
+Agent 用「变更透视」核对受影响的文档，更新需要长期保留的项目知识，并在 `validation/` 中分别记录自动化检查、实际运行、知识同步和人工验收的结果，附上测试报告或截图。最后一次改动完成后，Agent 会运行 `./.lumine/cli verify` 再交付。
 
 > 主管切换部门后，导出文件里还有上一个部门的订单吗？请把自动化测试覆盖的情况、实际导出过的文件和还要我验证的地方分开列出来。
 
-**由你决定是否验收。** 你可以直接改验收文档，也可以在对话中逐项确认或一次签收。Agent 会把你的明确结论记到对应项，不改变其他项和实际测试结果。
+**由你决定是否验收。** 可以一次签收，也可以分几轮告诉 Agent。
+
+> 部门切换和导出权限我都验过了，这两项通过。超过 1 万行的情况我还没测。
+
+Agent 只代录你明确确认的条目，保留其他项和实际测试结果。你也可以直接编辑 `validation/README.md`。手动签收时，在对应行把人工验收改为 `approved`，并在同一行的证据栏写明确认内容，例如“用户已签收，切换部门后只导出当前部门的订单”。只改状态而缺少签收依据时，`./.lumine/cli plan check` 会报错。
 
 > 导出结果我核对过了，验收通过。请同步项目知识，再把方案归档。
 
-Agent 会把长期有效的功能说明和业务规则写入 `docs/repowiki/features/`，再把整份方案移到 `docs/plans/archive/`。
+逐项签收已覆盖全部交付内容时，无需再签一次。归档前，Agent 会按内容核对 RepoWiki。功能和业务规则写入 `features/`，架构与数据流写入 `architecture/`，重要决策写入 `decisions/`，操作指南写入 `guides/`。确认没有未解决的拒绝或冲突后，再把方案移到 `docs/plans/archive/`。
 
 ### 6. 日常小修、问题排查与跨会话接续
 
@@ -124,7 +159,8 @@ Agent 会把长期有效的功能说明和业务规则写入 `docs/repowiki/feat
 
 [《Lumine 协作指南》](skills/lumine-harness/references/collaboration-guide.md)用活动报名和候补的完整案例，演示每轮讨论怎样改变规格、原型、任务和验收条件。想了解哪些步骤需要确认，可查看[阶段交接指南](skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)。
 
-也可以按交付顺序查看本仓库的真实案例。Lumine v3 的[方案总览](docs/plans/archive/lumine-workbench-v3/specs/README.md)、[阅读器原型](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html)、[变更透视原型](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html)、[分阶段任务](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md)和[验收记录与实机截图](docs/plans/archive/lumine-workbench-v3/validation/README.md)都保留在归档里。交付后的功能说明见[阅读器与规划闭环](docs/repowiki/features/阅读器与规划闭环.md)。
+- **v4 升级与验证实践**。从[升级方案](docs/plans/四版升级与验证/specs/README.md)到 [22 项实施任务](docs/plans/四版升级与验证/tasks/01-升级与验证实施任务.md)，可以看到一次大版本升级怎样拆解。[分层验收记录](docs/plans/四版升级与验证/validation/README.md)展示了独立 UI 与代码审查、修复复验，以及如何区分技术验证和人工签收。
+- **v3 阅读器的完整历史案例**。按交付顺序查看[方案总览](docs/plans/archive/lumine-workbench-v3/specs/README.md)、[阅读器原型](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html)、[变更透视原型](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html)、[分阶段任务](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md)和[验收记录与实机截图](docs/plans/archive/lumine-workbench-v3/validation/README.md)。这些材料保留了当时的设计。现行功能见[阅读器与规划闭环](docs/repowiki/features/阅读器与规划闭环.md)。
 
 ## 项目文档结构与 Skill 分工
 
@@ -158,7 +194,7 @@ Agent 会按任务选用以下四个日常 Skill。
 | --- | --- | --- |
 | 讨论需求、拆解任务 | `lumine-plan` | 澄清需求，梳理业务对象和关系，在 `specs/` 写规格，在 `tasks/` 按阶段拆解任务。 |
 | 设计页面、比较交互 | `lumine-design` | 在 `design/` 中提供 HTML 原型、Open Artifacts 工程或原位页面的预览入口，将确认的交互写回规格。 |
-| 开发、排查、验收 | `lumine-run` | 按确认的范围实施或排查，运行 `./.lumine/cli verify`，在 `validation/` 记录各项验证结果。 |
+| 开发、排查、审查与验收 | `lumine-run` | 按授权范围实施或排查，组织 UI 和代码审查，修复并复验，运行 `./.lumine/cli verify`，分层记录结果和你的验收决定。 |
 | 查阅和维护项目知识 | `lumine-knowledge` | 维护 `docs/repowiki/`，更新已交付的功能说明，查看变更影响，启停或导出阅读器。 |
 
 如果需要启停本地服务，接入时还可以让 Agent 为项目生成 `dev-servers`。没有本地服务的项目会跳过这一步。[查看 Skill 分工与工作流](docs/repowiki/architecture/Skill体系与工作流.md)
@@ -193,7 +229,7 @@ Agent 会按任务选用以下四个日常 Skill。
 
 ### 变更透视
 
-可以查看未提交的改动、上次拉取的更新（`ORIG_HEAD..HEAD`），也可以回看最近 1 次或 5 次 Git 提交。阅读器会列出发生变化的导出符号（如函数和类型），以及需要复核的 RepoWiki 页面。
+可以查看未提交的改动，或回看最近 1 次或 5 次 Git 提交。「上次拉取更新」在 `ORIG_HEAD` 存在且与 `HEAD` 不同时可用，实际比较 `ORIG_HEAD..HEAD`。其他 Git 操作也可能更新 `ORIG_HEAD`，复核前请核对提交范围。阅读器会列出发生变化的导出符号（如函数和类型），以及需要复核的 RepoWiki 页面。
 
 ### 离线阅读与导出
 
@@ -214,6 +250,8 @@ Agent 会按任务选用以下四个日常 Skill。
 
 ## 版本与升级
 
+### 查看版本，更新全局 Skill
+
 从 v3.8.0 起，在项目根目录运行 `./.lumine/cli version`，可以查看项目使用的版本和本机检测到的全局 Skill 版本。加 `--json` 可供脚本读取。命令只读本地文件，不联网查询最新版。旧项目如果还没有这个命令，可以查看 `.lumine/root.json` 的 `distributionVersion`。
 
 按原安装来源选择一条命令，更新全局 Skill。
@@ -227,19 +265,23 @@ npx skills update lumine-harness -g -y
 **Gitee（直接重新安装，无需访问 GitHub API）**
 
 ```bash
-npx skills add https://gitee.com/thrulife2gether/lumine-harness.git -g -y
+npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumine-harness -g -y
 ```
+
+### 升级已有项目
 
 **更新全局 Skill 后，已有项目仍需分别升级。** 请在每个项目中让 Agent 检查版本，给出升级提案。升级会保留已有的 RepoWiki 和恢复记录。遇到与新版冲突的人工修改，先保留原稿，核对差异和备份清单，确认处理方式后再应用。升级后重新查询版本。
 
-**升级到 v4.0.0 时请检查 CI。** 通用占位词命中改为提示。过去仅靠这类命中返回非零退出码的流水线，升级后可能放行。升级工具保留原有 CI 配置。
+如果阅读器正在运行，请执行 `./.lumine/cli wiki reader restart` 并刷新页面。离线版保留导出时的内容与布局，升级后请重新导出到新目录。
+
+### 跨版本迁移注意事项
+
+**从 v3 升到 v4 时请检查 CI。** 通用占位词命中改为提示。过去仅靠这类命中返回非零退出码的流水线，升级后可能放行。升级工具保留原有 CI 配置。
 
 - 直接运行 `check taste <路径>` 时，请把项目要求的 lint 或测试作为独立的 CI 步骤。该命令不执行 `verify.commands`，检查目标无法读取时仍会失败。
 - 使用 `verify` 时，把硬性规则放进 `verify.commands`。项目命令失败仍会导致验证失败。使用 `--skip-commands` 后，已配置的命令标为 `skipped`，本次结果不能作为完整验证凭据。
-- 交付时，Agent 通常先检查受影响的界面，修复确认的问题后审查代码。两项都优先委派独立 Agent 只读复核。最终产物仍由你验收，可分项确认。
 
-- 从 v3.9.0 以前的版本升级时，请让 Agent 逐个核对 `docs/` 下的目录入口。阅读器只认 `README.md`，会忽略 `index.md` 及其中的任务和验收记录。请保留原稿和站点首页，把独有内容合入对应的 `README.md`，修复链接并补齐方案总览。
-- 升级后如果阅读器正在运行，请执行 `./.lumine/cli wiki reader restart` 并刷新页面。要在离线版中使用 v3.9.1 的方案布局或后续更新，请重新导出到新目录。
+**从 v3.9.0 以前的版本升级时，还要检查文档入口。** 请让 Agent 逐个核对 `docs/` 下的目录。阅读器只认 `README.md`，会忽略 `index.md` 及其中的任务和验收记录。请保留原稿和站点首页，把独有内容合入对应的 `README.md`，修复链接并补齐方案总览。
 
 ## 支持的 Agent 与兼容性
 

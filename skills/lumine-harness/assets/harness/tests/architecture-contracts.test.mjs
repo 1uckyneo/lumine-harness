@@ -63,12 +63,18 @@ test("readers can open the Wiki, find each Skill intact and copy one clone comma
 		}
 	}
 });
-test("README keeps the safe first-use path and dual install sources", () => {
+test("both READMEs install and update only the global entry Skill from either source", () => {
 	const english = readFileSync(path.join(REPOSITORY_ROOT, "README.md"), "utf8");
 	const chinese = readFileSync(path.join(REPOSITORY_ROOT, "README.zh-CN.md"), "utf8");
 	for (const source of [english, chinese]) {
-		assert.match(source, /npx skills add 1uckyneo\/lumine-harness -g/);
-		assert.match(source, /npx skills add https:\/\/gitee\.com\/thrulife2gether\/lumine-harness\.git -g/);
+		const github = "1uckyneo/lumine-harness";
+		const gitee = "https://gitee.com/thrulife2gether/lumine-harness.git";
+		assert.deepEqual(source.match(/^npx skills (?:add|update) .+$/gm), [
+			`npx skills add ${github} --skill lumine-harness -g`,
+			`npx skills add ${gitee} --skill lumine-harness -g`,
+			"npx skills update lumine-harness -g -y",
+			`npx skills add ${gitee} --skill lumine-harness -g -y`
+		]);
 		assert.match(source, /Migration Proposal/);
 	}
 	assert.match(english, /does not touch your project/i);

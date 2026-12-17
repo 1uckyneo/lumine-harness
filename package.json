@@ -7,6 +7,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "test:install": "npx --yes --package=skills@1.5.23 -- node --test scripts/check-skill-install.test.ts",
     "runtime:typecheck": "tsc --noEmit",
     "runtime:build": "tsx scripts/build-runtime.ts --write",
     "runtime:check": "tsx scripts/build-runtime.ts --check",
