@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.2.0 - 2026-12-20
+
+- Start a project, pick up an existing codebase or resume work in a new conversation. The bilingual collaboration guide follows design decisions through to a running build and shows how to accept individual results.
+- Work with the same agent on a design system, pages or a specific interaction. Distinguish editable design projects, standalone HTML previews and live application routes.
+- Simplify unobstructed flowchart branches and joins in the Reader, including mixed diagrams with decisions and labels. Keep authored curves and give decision nodes and branch labels distinct styling in online views, offline folders and SVG exports.
+
 ## 4.1.0 - 2026-12-20
 
 - Plan large changes across conversations. Group questions by what depends on the answer, follow the user's preferred pace, and carry confirmed changes through specs, designs, tasks and acceptance criteria. Agreement on a rule alone does not authorize implementation.

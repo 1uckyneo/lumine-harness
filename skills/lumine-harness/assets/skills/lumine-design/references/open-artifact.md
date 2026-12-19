@@ -4,9 +4,9 @@
 
 ## 共享哪些文件
 
-- 需要随方案共享的工程放在 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`。已有的 `design/<目录>/` 和 `.lumine/project.json` 中的 `design.openArtifactDir` 仍受支持，无需搬迁。
+- 先核对工具返回的工程位置。需要随方案共享的工程可放在 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`。已有的 `design/<目录>/` 和 `.lumine/project.json` 中的 `design.openArtifactDir` 仍受支持，无需搬迁。多个页面共用设计系统时，说明沿用哪一版，检查已有页面是否已采用最新改动。
 - 只共享设计源文件和团队需要的导出文件。用 `.gitignore` 排除 `**/.artifact.json`、`**/_agent/` 以及本机注册、分享通道和服务历史等私有信息。
-- 设计确认后，在 `docs/plans/<方案名称>/specs/<模块规格名>.md` 记录交互规则、状态和相对链接。需要让成员直接看效果时，可用 Open Artifacts 导出单文件 `.html` 或 `.png` 放在 `design/` 中。
+- 在 `docs/plans/<方案名称>/specs/<模块规格名>.md` 记录已确认的交互规则、状态和共享文件的相对链接。仅供比对外观时可附截图。团队要在 Lumine 阅读器中试操作时，将独立的单文件 `.html` 放在 `design/` 下、工程目录之外，按 `lumine-design` 的离线 HTML 原型要求实测。仅有工程源文件或截图时，说明能查看什么，不承诺交互可用。
 
 ## 按当前环境继续工作
 

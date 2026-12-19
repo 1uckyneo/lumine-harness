@@ -4,9 +4,9 @@ See the [Open Artifacts website](https://open-artifacts.ai/) for product documen
 
 ## Files to share
 
-- Keep shared projects under `docs/plans/<plan-name>/design/open-artifacts/<name>/`. Existing `design/<dir>/` folders and `design.openArtifactDir` in `.lumine/project.json` remain supported.
+- Check where the tool saved the project. You can share it under `docs/plans/<plan-name>/design/open-artifacts/<name>/`. Existing `design/<dir>/` folders and `design.openArtifactDir` in `.lumine/project.json` remain supported. When screens share a design system, identify the version they use and check whether they reflect the latest changes.
 - Share design sources and exports the team needs. Ignore `**/.artifact.json`, `**/_agent/` and private registration, sharing and server state in `.gitignore`.
-- After review, record confirmed interactions, states and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`. For a direct visual preview, use Open Artifacts to export a standalone `.html` or `.png` into `design/`.
+- Record agreed interactions, states and relative links to shared files in `docs/plans/<plan-name>/specs/<module-spec>.md`. Screenshots can help compare appearances. To let teammates try interactions in Lumine Reader, put a standalone `.html` file in `design/` outside the project’s Open Artifacts folder. Test it as an offline HTML prototype following `lumine-design`. If you only have source files or screenshots, describe what users can inspect without promising a working demo.
 
 ## Continue in the available environment
 

@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.1.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.2.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -8,7 +8,7 @@ Whether you use Codex, Antigravity, Trae, Qoder, OpenCode, or DeepSeek Harness, 
 
 The bundled **Lumine Reader** (also called RepoWiki Reader) has three views — RepoWiki, Project Plans, and Change Lens. It runs locally without extra dependencies and supports offline reading.
 
-**Clarify specs (`specs/`) → Try a prototype if needed (`design/`) → Plan tasks (`tasks/`) → Build and review → Verify and update RepoWiki → Sign off and archive**
+**Clarify specs (`specs/`) → Review designs and try prototypes as needed (`design/`) → Plan tasks (`tasks/`) → Build and review → Verify and update RepoWiki → Sign off and archive**
 
 [Getting started](#getting-started) | [Working with an agent](#working-with-an-agent) | [Files and Skills](#project-files-and-skill-roles) | [Lumine Reader](#lumine-reader) | [Versions and upgrades](#versions-and-upgrades) | [Collaboration guide](#walkthrough-and-project-examples)
 
@@ -90,15 +90,25 @@ The row limit stays open. You can pick it up later.
 
 Revise the specs as often as needed. You can edit the files in `specs/` yourself and ask the agent to reread them. When a decision changes, the agent checks the affected specs, acceptance criteria, existing prototypes, and tasks against the new rule. **Approving one rule settles only that rule.** Before development, confirm the latest scope, key rules, technical choices, and acceptance criteria, and say when to start.
 
-### 3. Try a prototype when you need to compare interactions
+### 3. Design screens and try prototypes with the same agent
+
+Continue the conversation with the same agent. You can design a whole site, a single screen, or just one interaction. Reuse an existing design system if you have one. For a new site, you can choose a tool to establish shared colors, typography, spacing, and components.
+
+> Use Open Artifacts to create a design system for the travel journal. Apply it to the entry list and detail page so I can compare them side by side. Hold off on application code.
+
+For the order export feature we discussed earlier, you might want to compare two ways to complete the same task.
 
 > Design two clickable versions of the export flow. In one, export directly from the list. In the other, let managers confirm the department and row count first. I want to try choosing the wrong department, getting no results, and exceeding the limit.
 
-The agent can create a multi-page offline HTML prototype or an [Open Artifacts](https://open-artifacts.ai/) project. If you already have a frontend, you can also try the design in the app itself.
+The agent tells you where to view the design and what you can try. If you use [Open Artifacts](https://open-artifacts.ai/), you can keep editing your design there. In Lumine Reader, **Project Plans → Design Preview** lists projects shared with the plan and their readable files. To try interactions directly in the reader, ask the agent to create or export a standalone offline HTML prototype in `design/`.
+
+If you already have a frontend, you can also preview the design **in the app itself**.
 
 > Build the export page using our components and theme. Use mock data and leave the API disconnected for now.
 
-Open **Project Plans** in Lumine Reader and select **Design Preview**. Once you agree on the interactions, the agent records the rules, screen states, and preview links in `specs/`. If trying the prototype changes a rule, the agent updates the affected acceptance criteria too.
+Once the app is running, open the registered page from **Design Preview**. The agent needs your explicit permission to connect real APIs and data.
+
+For a button color change, ask the agent to adjust the design. If you decide that managers must confirm the department and row count before exporting, the agent records the rule, screen states, and preview link in `specs/` and updates the affected acceptance criteria and existing tasks. **Approving a design alone does not authorize implementation.**
 
 ### 4. Review tasks and decide when to start
 
@@ -207,7 +217,7 @@ The agent selects from four everyday Skills.
 | Task | Skill | What the agent does |
 | --- | --- | --- |
 | Discuss requirements and plan tasks | `lumine-plan` | Clarifies rules, models the domain and its relationships, and writes `specs/` and phased `tasks/`. |
-| Design screens and compare interactions | `lumine-design` | Organizes links to HTML prototypes, Open Artifacts projects, or in-app previews in `design/` and updates the specs with agreed behavior. |
+| Design a site, screen, or interaction | `lumine-design` | Creates or reuses a design system, designs screens and prototypes, organizes links to design projects, HTML prototypes, or in-app previews in `design/`, and records agreed behavior in the specs. |
 | Implement, investigate, review, and verify | `lumine-run` | Works within the approved scope, coordinates UI and code reviews, fixes and retests changes, runs `./.lumine/cli verify`, and records verification results and your decisions separately. |
 | Read and maintain project knowledge | `lumine-knowledge` | Maintains `docs/repowiki/`, documents delivered features, checks change impact, and manages or exports the reader. |
 
@@ -235,7 +245,7 @@ Search articles, explore architecture diagrams, and inspect code. Follow a `sour
 
 Choose **Active** or **Archived** to see the group’s **Overview**. Each card on the left shows only the title and status. Opening a plan or following a direct link hides the list and gives the details the full available width. Choose **Back to overview** to return to the same group.
 
-**Specs**, **Design Preview**, **Tasks**, and **Acceptance** each open their own overview when available. Jump from a spec to a prototype, view it full screen, and return to your place. Check task progress and inspect verification records and screenshots.
+**Specs**, **Design Preview**, **Tasks**, and **Acceptance** each open their own overview when available. Jump from a spec to an HTML prototype, view it full screen, and return to your place. Check task progress and inspect verification records and screenshots.
 
 The order of relative links in each `README.md` sets the reading order. Use `## Plan Index` for both groups and `## Spec Index`, `## Design Index`, `## Task Index`, and `## Validation Index` within a plan.
 

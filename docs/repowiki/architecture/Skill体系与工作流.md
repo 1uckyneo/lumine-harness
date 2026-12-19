@@ -41,7 +41,7 @@ relations:
 直接描述想完成的事和当前限制，Agent 会根据请求和项目进度选择相应的 Skill。
 
 - **`lumine-plan`** 根据对话和指定的初稿整理需求，必要时用内置的 `grilling` 和 `domain-modeling` 澄清问题。规格放在 `specs/`，分阶段的实施任务放在 `tasks/`。
-- **`lumine-design`** 在需要确认界面或交互时制作原型。可以用离线 HTML、[Open Artifacts](https://open-artifacts.ai/zh/) 工程（`design/open-artifacts/<名称>/`）或项目已有组件。确认后将交互规则和原型链接写回规格。
+- **`lumine-design`** 帮助同一个 Agent 在讨论需求时设计整站、页面或局部交互。先看已有的设计系统和组件，按需在 [Open Artifacts](https://open-artifacts.ai/zh/) 中迭代设计系统或页面，也可以用独立 HTML 或应用路由供用户试用。把设计入口链接到规格，用户确认行为变化后再更新对应规则、验收条件和已有任务。
 - **`lumine-run`** 按授权范围实施，运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki lens`，把结果记入方案的 `validation/` 或小修的交付说明。没有安装设计工具时，可以对照规格和共享设计文件继续开发。只要求排查时不改代码。
 - **`lumine-knowledge`** 维护 `docs/repowiki/` 下的 Markdown 文档，记录已交付的功能，核对文档与源码。也负责按要求启动、停止或离线导出 **Lumine 阅读器**。
 
@@ -51,7 +51,7 @@ relations:
 flowchart TD
   subgraph pre["开工前审阅方案"]
     U["听完想法，按需分批讨论"] -->|整理方案| P["lumine-plan 修订 specs/"]
-    P -->|涉及界面取舍| D["lumine-design 在 design/ 提供原型"]
+    P -->|涉及界面取舍| D["lumine-design 设计界面或交互"]
     D -.->|写回交互规则和预览链接| P
     P -->|确认规格后| T["lumine-plan 在 tasks/ 拆解任务"]
   end

@@ -1,31 +1,33 @@
 ---
 name: lumine-design
-description: Prepare offline HTML prototypes, Open Artifacts projects or in-place frontend previews for design and interaction reviews. Inspect them in Lumine Reader and record confirmed interactions in specs/.
+description: Create or revise a site-wide design system, one or more screens, or an interactive prototype. Use the user’s chosen tools, such as Open Artifacts, offline HTML or the existing frontend. Record agreed behavior in specs/.
 ---
 
 # lumine-design: Create and review designs
 
 For design notes and review decisions, read `writing-guides/writing.md`. When writing, changing or reviewing UI text, read `writing-guides/ui-copy.md` for wording only. Both paths start at the project-relative `runtime` directory in `.lumine/root.json`, which defaults to `.lumine`.
 
-## Define the question for review
+## What to design
 
-Read the relevant spec. Identify who will use the interface, under what conditions and which decisions need review. Respect the existing brand, components, design standards and the user’s choice of design Skills and tools. When comparing alternatives, use the same task and data to show how each design affects the experience.
+The same agent can move from discussing requirements to designing the interface and revising the design and specs after feedback. Read any existing specs. Identify who will use the interface, what they need to do and under what conditions. Reuse the project’s brand, components and design standards. For discussion only, offer suggestions in chat without writing files.
 
-For example, filter a list, open an item and go back. Do the filters and page number persist? If the expected behavior is undecided, label the assumption in each preview for comparison.
+Choose one or more deliverables based on what the user wants to review.
 
-## Choose a preview
+- To create or revise a **site-wide design system**, define reusable colors, typography, spacing, components and their states. Check how they work together on representative screens.
+- Use **screen designs** to show the information hierarchy and actions on a single screen or how several screens fit together in a flow.
+- With an **interactive prototype**, let the user try a key task, such as filtering a list, opening an item and going back. Compare alternatives with the same task and data. Flag any assumptions, such as whether returning preserves the page number.
 
-Combine these options as appropriate. When the user asks to open Lumine Reader, run `./.lumine/cli wiki reader start` and open Design Preview under Project Plans in **Lumine Reader**.
+## Where to create and review the design
 
-1. **Offline HTML prototypes** are the default choice for projects without a frontend or for comparing multiple screens and states. Save one or more standalone `.html` files under `docs/plans/<plan-name>/design/`, including single-file exports from external tools. Inline CSS and JS and avoid external CDNs so previews work in the offline sandbox. The reader discovers `design/*.html` and supports switching boards, viewing source, opening a new tab and previewing in full screen.
-2. **[Open Artifacts](https://open-artifacts.ai/) projects** can live under `design/open-artifacts/<name>/`. Follow the installed Open Artifacts `SKILL.md` and current tool `instructions`. If unavailable, use offline HTML or an in-place preview without requiring a plugin. See [team handoff](references/open-artifact.md) for sharing, legacy paths and explicit requests for live editing.
-3. **In-place frontend previews** suit projects with existing components and routes. With permission, use the app’s components, theme and mock data to demonstrate interactions. Connect real business logic within the approved scope. Register `label`, `routeUrl`, `componentPath` and `states` in a `yaml lumine` block in `specs/<module-spec>.md` with `type: design-showcase` and `kind: in-place`. The reader can open the local route or show the component source.
+Respect the user’s choice of design Skills and tools. If a requested tool is unavailable, explain the limits and alternatives. Do not switch tools or install anything without permission. Tell the user where to open the result, what they can try, which data is simulated and what still needs integration. When asked to open Lumine Reader, run `./.lumine/cli wiki reader start` and point to the plan and its **Design Preview** under **Project Plans**.
+
+1. For a quick interaction test with no tool specified, prefer an **offline HTML prototype**. Save one or more standalone `.html` files under `docs/plans/<plan-name>/design/`. Single-file exports from other tools work too. Inline CSS, JS and assets and avoid external CDNs. The reader runs `design/*.html` directly, with board switching and full-screen preview. The local server also supports viewing source and opening a new tab. Keep each file within 1,000,000 bytes. Test key actions before handoff and say which ones you tried in the reader.
+2. When using **[Open Artifacts](https://open-artifacts.ai/)** to create, view or edit a design system, screens or an interactive prototype, follow the installed `SKILL.md` and tool `instructions`. Shared projects can live in `design/open-artifacts/<name>/`. The reader lists project folders and readable files. The local server also lets users inspect source. To try interactions in the reader, provide a separate standalone HTML prototype. See [team handoff](references/open-artifact.md).
+3. With permission to build an **in-place frontend preview**, reuse the app’s components and theme with mock data. Connect real APIs, data and business logic only as explicitly authorized. Register `label`, `routeUrl`, `componentPath` and `states` in a `yaml lumine` block in `specs/<module-spec>.md` with `type: design-showcase` and `kind: in-place`. When the app is running, users can follow the registered route from the reader. The reader’s local server also lets users inspect the component source.
 
 ## Check and document the design
 
-- Maintain `design/README.md` from the first design onward. Under `## Design Index`, link HTML prototypes, project folders or the specs registering in-place previews in a list or table. Update links on additions, renames or removals and preserve the existing order. No placeholder is needed without design assets.
+- When sharing designs with a plan, maintain `design/README.md` from the first design onward. Under `## Design Index`, link HTML prototypes, project folders or the specs registering in-place previews in a list or table. Update links on additions, renames or removals and preserve the existing order. No placeholder is needed without design assets.
 - Check normal, empty, loading and error states with realistic content lengths and narrow screens. Keep `TODO` and other placeholders out of user-facing text.
-- Check which interactions and states the user confirmed. Record decisions and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`, such as `[Filter prototype](../design/filters.html)` or `[Design project](../design/open-artifacts/filters)`. For discussion only, propose changes in chat without writing files.
-- If a preview conflicts with an existing rule, determine whether the preview is wrong or the user wants a rule change. Apply confirmed changes to affected specs, acceptance criteria and existing tasks. Keep undecided options open.
-
-Design approval covers the agreed interactions and states. Use `lumine-run` to check the implemented UI in the delivered build.
+- Record confirmed interactions, key states and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`, such as `[Filter prototype](../design/filters.html)` or `[Design project](../design/open-artifacts/filters)`. For changes to color, spacing or other visual details that leave existing requirements intact, update only the design and affected previews.
+- Correct previews that stray from the agreed rules. When the user confirms a rule change, update the affected designs, specs, acceptance criteria and existing tasks. Leave open choices undecided. Approving a design neither authorizes implementation nor signs off on the build. Use `lumine-run` to check the delivered UI.

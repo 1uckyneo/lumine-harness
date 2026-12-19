@@ -94,16 +94,22 @@ export function alignFlowchart(svg: SVGSVGElement, code: string) {
     if (custom.has(-1)) continue;
     const paths = [...root.querySelectorAll<SVGPathElement>(':scope > .edgePaths > path.flowchart-link')];
     if (!paths.length) continue;
-    // Keep labelled paths on their labels and respect non-rectangular obstacles.
-    const nodes = root.querySelectorAll(':scope > .nodes > g');
+    // A single labelled edge or diamond must not disable unrelated shortcuts.
+    const nodes = [...root.querySelectorAll<SVGGElement>(':scope > .nodes > g')];
     const rects = root.querySelectorAll<SVGRectElement>(':scope > .nodes > g.node > rect.label-container');
     const boxes = [...rects].map(r => bounds(r, root));
     const edges = paths.filter(path => !protectedEdges.has(path)).map(path => ({ path, points: waypoints(path) }));
     for (const { path, points } of edges) {
       correctEnds(path, boxes, points[0], points.at(-1));
     }
-    if (!reverse && nodes.length === rects.length && !root.querySelector(':scope > .edgeLabels')?.textContent?.trim()) {
-      route(edges, boxes, direction === 'LR');
+    const labels = [...root.querySelectorAll<SVGGElement>(':scope > .edgeLabels > g')].filter(g => g.textContent?.trim());
+    const labelled = new Set(labels.map(g => g.querySelector('[data-id]')?.getAttribute('data-id')));
+    // If Mermaid changes the association, keep the layout rather than moving a label's line.
+    if (!reverse && [...labelled].every(id => id && paths.some(p => p.dataset.id === id))) {
+      const obstacles = [...nodes.filter(g => !g.matches('.node') || !g.querySelector(':scope > rect.label-container')),
+        ...labels, ...root.querySelectorAll<SVGGElement>(':scope > .clusters > .cluster > .cluster-label')];
+      const candidates = edges.filter(({ path }) => !labelled.has(path.dataset.id));
+      route(candidates, boxes, direction === 'LR', obstacles.map(g => bounds(g, root)), paths);
     }
     clearTitles(root, paths);
   }
@@ -113,8 +119,24 @@ function containing(boxes: Box[], p: Point) {
   return boxes.find(b => p.x >= b.left - 1 && p.x <= b.right + 1 && p.y >= b.top - 1 && p.y <= b.bottom + 1);
 }
 
-function writePath(path: SVGPathElement, points: Point[]) {
-  const pairs = points.map(p => Number(p.x.toFixed(3)) + ',' + Number(p.y.toFixed(3)));
+function writePath(path: SVGPathElement, points: Point[], round = false) {
+  const pair = (p: Point) => Number(p.x.toFixed(3)) + ',' + Number(p.y.toFixed(3));
+  // Only soften a clear two-turn shortcut. Keep a straight run for the marker.
+  if (round && points.length === 4) {
+    const [start, a, b, end] = points;
+    const distance = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    const r = Math.min(5, distance(start, a) / 2, distance(a, b) / 3, distance(b, end) - 8);
+    if (r >= 1) {
+      const inset = (p: Point, q: Point) => pair({
+        x: p.x + Math.sign(q.x - p.x) * r, y: p.y + Math.sign(q.y - p.y) * r
+      });
+      const turn = (p: Point, corner: Point, q: Point) =>
+        'L' + inset(corner, p) + 'Q' + pair(corner) + ' ' + inset(corner, q);
+      path.setAttribute('d', 'M' + pair(start) + turn(start, a, b) + turn(a, b, end) + 'L' + pair(end));
+      return;
+    }
+  }
+  const pairs = points.map(pair);
   // A zero-length final segment makes SVG point its marker to the right.
   path.setAttribute('d', 'M' + pairs.filter((p, i) => p !== pairs[i - 1]).join('L'));
 }
@@ -155,7 +177,8 @@ function correctEnds(path: SVGPathElement, boxes: Box[], start?: Point, end?: Po
 
 // A nested graph can have its own direction. Prefer the axis along which
 // consecutive ranks align, falling back to the chart direction on a tie.
-function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box[], horizontal: boolean) {
+function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box[], horizontal: boolean,
+  obstacles: Box[], paths: SVGPathElement[]) {
   let rows = 0, columns = 0;
   for (const { points } of edges) {
     if (!points.length) continue;
@@ -166,10 +189,13 @@ function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box
   }
   if (rows !== columns) horizontal = columns > rows;
   const project = (p: Point) => horizontal ? { x: p.y, y: p.x } : p;
-  const boxes = original.map(b => horizontal
-    ? { left: b.top, right: b.bottom, top: b.left, bottom: b.right, center: (b.top + b.bottom) / 2 } : b);
+  const projectBox = (b: Box) => horizontal
+    ? { left: b.top, right: b.bottom, top: b.left, bottom: b.right, center: (b.top + b.bottom) / 2 } : b;
+  const boxes = original.map(projectBox);
+  const blocked = [...boxes, ...obstacles.map(projectBox)];
   const links = edges.flatMap(({ path, points: input }) => {
-    if (!/^[ML\d., -]+$/.test(path.getAttribute('d') ?? '') || path.hasAttribute('marker-start')) return [];
+    if (!/^[ML\d., -]+$/.test(path.getAttribute('d') ?? '') || path.hasAttribute('marker-start')
+      || (path.hasAttribute('marker-end') && !path.getAttribute('marker-end')?.includes('pointEnd'))) return [];
     const points = input.map(project);
     if (points.length < 3) return [];
     const from = containing(boxes, points[0]), to = containing(boxes, points.at(-1)!);
@@ -178,6 +204,16 @@ function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box
     const via = points.slice(1, -1).filter(p => boxes.some(b => p.y > b.top && p.y < b.bottom));
     if (via.length > 1 && via.some(p => Math.abs(p.x - via[0].x) > 1)) return [];
     return [{ path, from, to, via: via.at(0) }];
+  });
+  if (!links.length) return;
+  // Reserve other lines, including curves, in this edge layer's coordinates. Only
+  // siblings on the same split may share the outgoing trunk and horizontal rail.
+  const grouped = paths[0].closest('g.root')?.querySelector(':scope > .clusters > .cluster');
+  const occupied = paths.map(path => {
+    const { x, y, width, height } = path.getBBox();
+    return { path, link: links.find(link => link.path === path), box: projectBox({
+      left: x, right: x + width, top: y, bottom: y + height, center: x + width / 2
+    }) };
   });
   for (const link of links) {
     const { path, from, to, via } = link;
@@ -194,8 +230,10 @@ function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box
     const row = boxes.filter(b => Math.abs(b.bottom - from.bottom) < 1).sort((a, b) => a.center - b.center);
     const space = Math.min(...boxes.filter(b => b.top > from.bottom + 1).map(b => b.top)) - from.bottom;
     if (space < 24) continue;
-    // Reserve the first half of the gap for splits, the second for returning long edges.
-    const split = from.bottom + space * (0.25 + 0.3 * (row.indexOf(from) + 1) / (row.length + 1));
+    // Centre forks and joins. For separate flows, reserve the first half
+    // of the gap for splits, the second for returning long edges.
+    const shared = !via && row.every(node => incoming.some(l => l.from === node));
+    const split = from.bottom + space * (shared ? 0.5 : 0.25 + 0.3 * (row.indexOf(from) + 1) / (row.length + 1));
     const points = [{ x: from.center, y: from.bottom }, { x: from.center, y: split }];
     let y = split;
     if (via && track !== end) {
@@ -206,12 +244,19 @@ function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box
       points.push({ x: track, y: split }, { x: track, y });
     }
     points.push({ x: end, y }, { x: end, y: to.top - (path.hasAttribute('marker-end') ? 4 : 0) });
-    // A staggered rank or an unusual node can obstruct a new shortcut.
-    if (points.some((p, i) => i > 0 && boxes.some(b => {
-      const prev = points[i - 1];
-      return b !== from && b !== to && Math.max(prev.x, p.x) > b.left - 3 && Math.min(prev.x, p.x) < b.right + 3
-        && Math.max(prev.y, p.y) > b.top - 3 && Math.min(prev.y, p.y) < b.bottom + 3;
-    }))) continue;
-    writePath(path, points.map(project));
+    // Keep clearance for the rounded corners and arrowheads. If in doubt,
+    // retain Dagre's route with its corrected ends.
+    const intersects = (b: Box) => points.some((p, i) => i > 0
+      && Math.max(points[i - 1].x, p.x) > b.left - 8 && Math.min(points[i - 1].x, p.x) < b.right + 8
+      && Math.max(points[i - 1].y, p.y) > b.top - 8 && Math.min(points[i - 1].y, p.y) < b.bottom + 8);
+    if (blocked.some(b => b !== from && b !== to && intersects(b))) continue;
+    if (occupied.some(other => other.path !== path
+      && (other.link?.from !== from || other.link.to === to) && intersects(other.box))) continue;
+    writePath(path, points.map(project), !via && !grouped);
+    const coverage = occupied.find(other => other.path === path)!.box;
+    coverage.left = Math.min(...points.map(p => p.x));
+    coverage.right = Math.max(...points.map(p => p.x));
+    coverage.top = from.bottom;
+    coverage.bottom = to.top;
   }
 }

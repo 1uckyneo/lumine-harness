@@ -30,6 +30,46 @@ function failedModuleLoad(error: unknown): boolean {
   return /failed to fetch dynamically imported module|importing a module script failed|failed to load module script|error loading dynamically imported module|loading chunk .+ failed/i.test(message);
 }
 
+// Keep flowchart styles in Mermaid's scoped SVG so a downloaded diagram works
+// without the Reader stylesheet. Custom classes and inline author styles win.
+const diagramTheme = `
+  .edgeLabel rect.background { opacity: 1; }
+  [data-lumine-flow] .node.default > rect.label-container {
+    fill: #E6F2EF; stroke: #A6C9C1; rx: 11px; ry: 11px;
+  }
+  [data-lumine-flow] .node.default > polygon[data-decision] {
+    fill: #FFFFFF; stroke: #24766C; stroke-width: 1.4px; stroke-dasharray: 4 3;
+  }
+  [data-lumine-flow] .node.default:not(.is-explained) .label text > tspan:first-child > tspan {
+    fill: #144F49; font-weight: 600;
+  }
+  [data-lumine-flow] .edgeLabel rect.background {
+    fill: #FFFFFF; stroke: #48847C; rx: 12px; ry: 12px;
+  }
+  [data-lumine-flow] .edgeLabel text { fill: #175C53; }
+  [data-lumine-flow] path.flowchart-link.edge-thickness-normal { stroke: #738783; }
+  [data-lumine-flow] .marker path.arrowMarkerPath { fill: #738783; stroke: #738783; }
+`;
+
+function styleFlowchart(svg: SVGSVGElement) {
+  // Mermaid prefixes each theme selector with the outer SVG id.
+  for (const group of svg.querySelectorAll(':scope > g')) group.setAttribute('data-lumine-flow', '');
+  // Diamond vertices sit at the midpoints of the four sides. Leave e.g.
+  // parallelograms and trapezoids with their original meaning and treatment.
+  for (const shape of svg.querySelectorAll<SVGPolygonElement>('.node.default > polygon.label-container')) {
+    const p = shape.points;
+    if (p.length === 4 && p[0].x === p[2].x && p[1].y === p[3].y) shape.setAttribute('data-decision', '');
+  }
+  // Mermaid leaves only 2px on either side of SVG labels. Include the extra
+  // inset in the bounding boxes used for edge avoidance.
+  for (const rect of svg.querySelectorAll<SVGRectElement>('.edgeLabel rect.background[width]')) {
+    if (!rect.width.baseVal.value) continue;
+    rect.x.baseVal.value -= 7;
+    rect.width.baseVal.value += 14;
+    if (rect.style.stroke === 'none') rect.style.removeProperty('stroke');
+  }
+}
+
 export async function drawMermaid(
   target: Element, diagram: Diagram, locale: Locale,
   loadMermaid: () => Promise<typeof import('mermaid')> = () => import('mermaid'),
@@ -47,7 +87,7 @@ export async function drawMermaid(
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
-        themeCSS: '.edgeLabel rect.background { opacity: 1; }',
+        themeCSS: diagramTheme,
         htmlLabels: false,
         flowchart: {
           htmlLabels: false,
@@ -94,6 +134,7 @@ export async function drawMermaid(
     element?.setAttribute('aria-label', diagram.title);
     element?.setAttribute('role', 'img');
     if (element) {
+      if (element.classList.contains('flowchart')) styleFlowchart(element);
       alignFlowchart(element, code);
       const box = element.viewBox.baseVal;
       if (box.width && box.height) {

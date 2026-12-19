@@ -66,6 +66,7 @@ for (const [locale, source] of [
     const assets = join(repo, "skills/lumine-harness/assets");
     const localized = locale === "en" ? join(assets, "locales/en") : assets;
     for (const ref of ["lumine-plan/references/grill.md", "lumine-plan/references/spec-and-tasks.md",
+      "lumine-plan/references/stage-handoff.md", "lumine-design/references/open-artifact.md",
       "lumine-knowledge/references/delivery.md", "lumine-plan/vendor/grilling/INSTRUCTIONS.md"]) {
       const base = ref.includes("/vendor/") ? assets : localized;
       assert.deepEqual(readFileSync(join(localDir, ref)), readFileSync(join(base, "skills", ref)), ref);

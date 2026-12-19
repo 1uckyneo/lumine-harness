@@ -180,10 +180,12 @@ test('plan overviews, ordered designs and addressable groups work live and offli
   ].join('\n'));
   put('首版/design/README.md', [
     '# 设计说明', '', '## 设计目录', '',
-    '- [打开结算](./checkout.html)', '- [原位页面](/checkout)', '- [打开购物车](./cart.html)', '', '[回到规格](../specs/README.md)',
+    '- [打开结算](./checkout.html)', '- [原位页面](/checkout)', '- [打开购物车](./cart.html)',
+    '- [查看设计系统](./open-artifacts/商店/)', '', '[回到规格](../specs/README.md)',
   ].join('\n'));
   put('首版/design/checkout.html', '<p>结算原型</p>');
   put('首版/design/cart.html', '<p>购物车原型</p>');
+  put('首版/design/open-artifacts/商店/project/首页.dc.html', '<div>可编辑的首页</div>');
   put('next/specs/README.md', `# ${nextTitle}\n\n[设计文档](../design/)`);
   put('next/design/README.md', '# 只有文字的设计\n\n[回到规格](../specs/README.md)');
   put('archive/README.md', '# 历史版本\n\n## 方案目录\n\n| 名称 | 说明 |\n| --- | --- |\n| [查看旧版](./old/) | 历史记录 |');
@@ -217,7 +219,7 @@ test('plan overviews, ordered designs and addressable groups work live and offli
     await expect(page.locator('.specs-list')).toHaveCount(0);
     expect(await bounds(page.locator('.spec-detail'))).toEqual(frame);
     await prose.getByRole('link', { name: /设计说明/ }).click();
-    await expect(page.locator('.spec-board-pill strong')).toHaveText(['设计总览', 'checkout', '结算页面', 'cart']);
+    await expect(page.locator('.spec-board-pill strong')).toHaveText(['设计总览', 'checkout', '结算页面', 'cart', '商店']);
     await page.screenshot({ path: info.outputPath(`design-${mode}.png`), fullPage: true });
     await prose.getByRole('link', { name: /打开结算/ }).click();
     await expect(page.frameLocator('.spec-iframe-frame iframe').locator('p')).toHaveText('结算原型');
@@ -229,6 +231,14 @@ test('plan overviews, ordered designs and addressable groups work live and offli
     await page.getByRole('button', { name: /返回.*设计总览/ }).click();
     await prose.getByRole('link', { name: /原位页面/ }).click();
     await expect(page.locator('.spec-inplace-head h3')).toHaveText('结算页面');
+    await page.getByRole('tab', { name: '设计总览' }).click();
+    await prose.getByRole('link', { name: /查看设计系统/ }).click();
+    const project = page.locator('.spec-oa-card');
+    await expect(project).toContainText('在 Open Artifacts 中打开工程');
+    await expect(project).toContainText('可独立运行的 HTML');
+    await expect(project).toContainText('首页.dc.html');
+    await expect(project.locator('.spec-oa-file-btn')).toHaveCount(mode === 'live' ? 1 : 0);
+    await expect(page.locator('.spec-iframe-frame')).toHaveCount(0);
     await page.getByRole('tab', { name: '设计总览' }).click();
     await prose.getByRole('link', { name: '回到规格' }).click();
     await expect(page.locator('.spec-subtabs [aria-selected=true]')).toHaveText('规格');
@@ -387,6 +397,7 @@ test('acceptance steps, glossary terms, partial checks and resizable canvases st
     const bodyCell = page.locator('.ac-matrix-table td:nth-child(2)').first();
     expect(await bodyCell.evaluate(td => td.clientWidth <= td.closest('.table-scroll')!.clientWidth)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('.plan-human-banner')).toContainText('可以整批验收，也可以先确认试过的几项');
     await expect(page.locator('.ac-matrix-table tbody tr').first().locator('.ac-pill')).toHaveText(['未验证', '失败', '通过', '待完成']);
     const rows = page.locator('.ac-matrix-table tbody tr');
     await expect(rows.nth(1).locator('.ac-warning')).toContainText('缺少该项的签收依据');
@@ -432,7 +443,18 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     '```mermaid', 'flowchart LR', '%% id: build',
     '  subgraph dev["开发与类型检查"]', '    S[源码] --> T[类型检查]', '  end',
     '  subgraph prod["生产构建"]', '    P[编译配置] --> B[共享包] -->|构建| W[应用]', '  end',
-    '  A[依赖版本] --> S', '  A --> P', '```'
+    '  A[依赖版本] --> S', '  A --> P', '```', '',
+    // Keep the label above the four branches and the decision above the merge.
+    // These two guide topologies used to miss the rectangular routing pass.
+    '```mermaid', '%% id: onboarding', 'flowchart TD',
+    '  A[全局安装 lumine-harness] --> B[检查项目，提出接入方案]',
+    '  B -->|你确认后| C[在 .agents/skills/ 生成四个日常 Skill]',
+    '  C --> D[lumine-plan]', '  C --> E[lumine-design]', '  C --> F[lumine-run]', '  C --> G[lumine-knowledge]', '```', '',
+    '```mermaid', '%% id: delivery', 'flowchart TD',
+    '  A[说清目标，调查现状] --> B{这次要做什么}', '  B -->|只讨论或诊断| C[给出结论和待定问题]',
+    '  B -->|明确授权的局部修复| D[修复并测试]', '  B -->|新功能或跨模块改造| E[修改规格，按需试用原型]',
+    '  E --> F[确认规则，拆解任务]', '  F -->|你明确授权开工| G[按任务实施和测试]',
+    '  G --> H[审查、修复、复验并核对文档]', '  D --> H', '  H --> I[交付结果，由你验收]', '```'
   ].join('\n'));
 
   const downloadSvg = async (figure: Locator) => {
@@ -485,6 +507,38 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     expect.soft(Number(gap.toFixed(2))).toBeGreaterThanOrEqual(16);
   };
 
+  // A four-turn staircase can have exactly the same Manhattan length as a
+  // two-turn connector. Count actual changes of direction, including the
+  // control point of each softened corner, ignoring collinear/duplicate points.
+  const checkGuide = async (scope: Locator, split: boolean) => {
+    await expect(scope.locator('g.edgeLabels')).toContainText(split ? '你确认后' : '你明确授权开工');
+    await expect(scope.locator('g.node.default > rect.label-container').first()).toHaveCSS('fill', 'rgb(230, 242, 239)');
+    await expect(scope.locator('g.edgeLabel rect.background').first()).toHaveCSS('stroke', 'rgb(72, 132, 124)');
+    if (!split) {
+      await expect(scope.locator('g.node polygon')).toHaveCount(1);
+      await expect(scope.locator('g.node polygon')).toHaveCSS('stroke-dasharray', /4px, 3px/);
+    }
+    const ids = split ? ['C_D', 'C_E', 'C_F', 'C_G'] : ['G_H', 'D_H'];
+    const lines = scope.locator(ids.map(id => `path.flowchart-link[data-id="L_${id}_0"][marker-end]`).join(','));
+    await expect(lines).toHaveCount(ids.length);
+    const geometry = await lines.evaluateAll((paths: SVGPathElement[]) => paths.map(path => {
+      const d = path.getAttribute('d')!;
+      const pairs = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+      const directions: string[] = [];
+      for (let i = 1; i < pairs.length; i++) {
+        const dx = pairs[i][0] - pairs[i - 1][0], dy = pairs[i][1] - pairs[i - 1][1];
+        if (!dx && !dy) continue;
+        const dir = dx && dy ? 'diagonal' : dx ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+        if (dir !== directions.at(-1)) directions.push(dir);
+      }
+      return { directions, turns: d.match(/Q/g)?.length ?? 0 };
+    }));
+    for (const { directions, turns } of geometry) {
+      expect(directions.join(' ')).toMatch(/^down( (left|right) down)?$/);
+      expect(turns).toBe(directions.length - 1);
+    }
+  };
+
   const checkDiagrams = async () => {
     const split = page.locator('figure#split');
     const edges = split.locator('path.flowchart-link');
@@ -529,6 +583,11 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     const upward = page.locator('figure#upward');
     await upward.scrollIntoViewIfNeeded();
     await checkTips(upward, 2, 'up');
+    for (const id of ['onboarding', 'delivery']) {
+      const guide = page.locator('figure#' + id);
+      await guide.scrollIntoViewIfNeeded();
+      await checkGuide(guide, id === 'onboarding');
+    }
     for (const svg of await page.locator('figure.diagram svg[role="img"]').all()) {
       expect(await svg.evaluate((svg: SVGSVGElement) => {
         const view = svg.viewBox.baseVal, content = svg.getBBox();
@@ -551,6 +610,10 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     await checkTips(preview.locator('svg'), 2, 'left');
     await preview.setContent(await downloadSvg(upward));
     await checkTips(preview.locator('svg'), 2, 'up');
+    for (const id of ['onboarding', 'delivery']) {
+      await preview.setContent(await downloadSvg(page.locator('figure#' + id)));
+      await checkGuide(preview.locator('svg'), id === 'onboarding');
+    }
     await preview.close();
   };
   const reader = await serveWiki(root, { port: 0, assetsRoot });
