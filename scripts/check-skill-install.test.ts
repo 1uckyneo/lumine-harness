@@ -42,7 +42,10 @@ for (const [locale, source] of [
       assert.deepEqual(readdirSync(globalDir), ["lumine-harness"], command);
     }
 
-    const manager = join(globalDir, "lumine-harness/scripts/harness-manager.mjs");
+    const installed = join(globalDir, "lumine-harness");
+    const guide = locale === "en" ? "references/en/collaboration-guide.md" : "references/collaboration-guide.md";
+    assert.deepEqual(readFileSync(join(installed, guide)), readFileSync(join(repo, "skills/lumine-harness", guide)));
+    const manager = join(installed, "scripts/harness-manager.mjs");
     const proposal = join(root, "proposal.json");
     run(process.execPath, [manager, "inspect", project]);
     run(process.execPath, [manager, "proposal", project, "--locale", locale, "--adapters", "none", "--output", proposal]);
@@ -58,6 +61,18 @@ for (const [locale, source] of [
       assert.ok(lstatSync(entry).isFile());
       const asset = locale === "en" ? `locales/en/skills/${name}/SKILL.md.template` : `skills/${name}/SKILL.md`;
       assert.deepEqual(readFileSync(entry), readFileSync(join(repo, "skills/lumine-harness/assets", asset)));
+    }
+    // Both locales use the same method module. The surrounding instructions are localized.
+    const assets = join(repo, "skills/lumine-harness/assets");
+    const localized = locale === "en" ? join(assets, "locales/en") : assets;
+    for (const ref of ["lumine-plan/references/grill.md", "lumine-plan/references/spec-and-tasks.md",
+      "lumine-knowledge/references/delivery.md", "lumine-plan/vendor/grilling/INSTRUCTIONS.md"]) {
+      const base = ref.includes("/vendor/") ? assets : localized;
+      assert.deepEqual(readFileSync(join(localDir, ref)), readFileSync(join(base, "skills", ref)), ref);
+    }
+    for (const file of ["writing.md", "ui-copy.md"]) {
+      const ref = join("writing-guides", file);
+      assert.deepEqual(readFileSync(join(project, ".lumine", ref)), readFileSync(join(localized, "harness", ref)), ref);
     }
     assert.deepEqual(readdirSync(globalDir), ["lumine-harness"]);
   });

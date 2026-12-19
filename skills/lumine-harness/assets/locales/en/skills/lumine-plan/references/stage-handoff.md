@@ -4,9 +4,9 @@ Users can discuss, revise, approve and start work in one conversation. Select th
 
 ## Before implementation
 
-Use `docs/plans/<plan-name>/` for new features, cross-module work and architecture changes. Review in chat or run `./.lumine/cli wiki reader start` and open Project Plans in **Lumine Reader** (`?view=plans`).
+When authorized to document a new feature, cross-module change or architecture change, use `docs/plans/<plan-name>/`. Review in chat or run `./.lumine/cli wiki reader start` and open Project Plans in **Lumine Reader** (`?view=plans`).
 
-1. Revise `specs/README.md` and `specs/<module-spec>.md` against available sources and existing behavior. Keep discussion-only requests in chat. Separate agreed rules from open questions after each round. Users may edit the files directly, so reread affected sections before continuing. Confirm goals, scope, key choices and acceptance criteria with the user before development.
+1. Revise `specs/README.md` and `specs/<module-spec>.md` against available sources and existing behavior. Keep discussion-only requests in chat. Separate agreed rules from open questions after each round. Users may edit the files directly, so reread affected sections before continuing. Check that the user has confirmed the goals, scope, key choices and acceptance criteria before development. A partial confirmation leaves other open choices undecided.
 2. When interactions or visual choices need review, use `lumine-design` to prepare previews. A prototype may prompt a rule change. Record approved decisions, states and `../design/...` links in the module spec. Update affected acceptance criteria and existing tasks.
 3. Record task order and dependencies in `tasks/README.md` and concrete file changes and checks in the phase files `tasks/<task-name>.md`. If the user says “Break this down so I can review the tasks,” deliver the tasks and wait for feedback before implementing.
 4. Complex, cross-module or high-risk work normally involves separate reviews of specs, relevant designs and tasks. If the user has reviewed the proposal and explicitly says “Go ahead and build this version,” document the tasks first. If no new risks emerge, proceed to `lumine-run` without requesting duplicate approval.
@@ -16,6 +16,7 @@ Use `docs/plans/<plan-name>/` for new features, cross-module work and architectu
 Within approved scope, handle implementation, tests, `./.lumine/cli verify` and revisions to RepoWiki independently. Pause affected work and explain the impact and choice required when any of these occurs.
 
 - A business question that the available material cannot answer affects scope or acceptance.
+- A new decision or manual edit changes a rule and the existing authorization may not cover it. Clarify only the affected scope.
 - Planning or implementation reveals an unauthorized breaking change, data migration, remote write, user-level configuration change or production deployment.
 - Repeated verification failures require a design decision or a different approach.
 

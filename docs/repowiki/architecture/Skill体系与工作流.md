@@ -42,24 +42,25 @@ relations:
 
 - **`lumine-plan`** 根据对话和指定的初稿整理需求，必要时用内置的 `grilling` 和 `domain-modeling` 澄清问题。规格放在 `specs/`，分阶段的实施任务放在 `tasks/`。
 - **`lumine-design`** 在需要确认界面或交互时制作原型。可以用离线 HTML、[Open Artifacts](https://open-artifacts.ai/zh/) 工程（`design/open-artifacts/<名称>/`）或项目已有组件。确认后将交互规则和原型链接写回规格。
-- **`lumine-run`** 按已确认的范围实施，运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki lens`，把结果记入 `validation/`。没有安装设计工具时，可以对照规格和共享设计文件继续开发。只要求排查时不改代码。
+- **`lumine-run`** 按授权范围实施，运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki lens`，把结果记入方案的 `validation/` 或小修的交付说明。没有安装设计工具时，可以对照规格和共享设计文件继续开发。只要求排查时不改代码。
 - **`lumine-knowledge`** 维护 `docs/repowiki/` 下的 Markdown 文档，记录已交付的功能，核对文档与源码。也负责按要求启动、停止或离线导出 **Lumine 阅读器**。
 
-四个 Skill 共用项目里的两篇写作指南。编写说明、规格、任务或验收记录时参考 `.lumine/writing-guides/writing.md`。修改界面文字时参考 `ui-copy.md`，视觉风格、布局与交互由项目规范和用户选用的设计工具决定。
+四个 Skill 按任务读取写作指引。编写说明、规格、任务或验收记录时参考 `writing-guides/writing.md`，修改界面文字时参考 `writing-guides/ui-copy.md`。这两个路径都相对于[项目的 Runtime 目录](构建分发与多仓架构.md)，默认是 `.lumine/`。视觉风格、布局与交互由项目规范和用户选用的设计工具决定。
 
 ```mermaid
-flowchart LR
-  subgraph pre["开工前把关（docs/plans/<方案名称>/）"]
-    U["自然对话输入\n零散规则 / 一句话 / 初稿"] --> P["lumine-plan\nspecs/ 规格与 AC"]
-    P -->|涉及界面取舍| D["lumine-design\ndesign/ 原型与工程"]
-    D -.->|回写设计链接| P
-    P --> T["lumine-plan\ntasks/ 文件级蓝图"]
+flowchart TD
+  subgraph pre["开工前审阅方案"]
+    U["听完想法，按需分批讨论"] -->|整理方案| P["lumine-plan 修订 specs/"]
+    P -->|涉及界面取舍| D["lumine-design 在 design/ 提供原型"]
+    D -.->|写回交互规则和预览链接| P
+    P -->|确认规格后| T["lumine-plan 在 tasks/ 拆解任务"]
   end
-  subgraph exec["实施与长期沉淀"]
-    T -->|弹性把关放行| R["lumine-run\n编码与 cli verify"]
-    R --> Review["按影响审查界面与代码，修复并复验"]
-    Review --> V["validation/\n四层验收与实机证据"]
-    V -->|人类签收后升格| K["lumine-knowledge\n按内容维护知识并归档"]
+  subgraph exec["实施、审查与验收"]
+    T -->|获准开工| R["lumine-run 实施与基础验证"]
+    R --> Review["涉及界面先审 UI，再审代码，修复并复验"]
+    Review --> V["最终验证与知识同步，结果记入 validation/"]
+    V -->|用户签收后| K["lumine-knowledge 核对长期知识"]
+    K --> F["lumine-run 归档方案并更新目录"]
   end
 ```
 
@@ -70,6 +71,16 @@ flowchart LR
 引用 Skill 名称或询问它的含义不代表主动调用。Agent 应结合用户实际意图选择工作阶段。
 
 “知识库”可能指业务功能。如果要操作阅读器，请明确说“Lumine 阅读器”或“RepoWiki 阅读器”。
+
+## 多轮讨论怎样接续
+
+用户还在补充想法时，先听完。Agent 自行查证源码和已有资料，按问题之间的依赖分批讨论，优先解决会影响其他模块或改变验收结果的选择。用户可以随时改成逐个追问、一次列全或只谈某个主题。没回答的仍然待定，已经否决的方案不会因为换了讨论顺序就变回默认选项。
+
+只讨论时不写文件。获准整理方案后，在原有 `specs/` 里区分已定规则、备选想法、明确否决的选项和未决问题。用户只确认其中一条，就只更新这一条及其影响范围。若旧决定被推翻，检查相关模块的验收条件、已有设计和任务，指出哪些结果需要复验，保留原版本的验证记录。
+
+只获准写规格时，可以先建立规格目录和模块文档。完整模板里的示例复选框也会计入进度，拆解任务时要以实际工作为准。首次补验收记录时，对照当前规格和阅读器逐项核对，避免遗漏。
+
+换会话或用户手改文档后，先重读最新文件和相关改动，保留手写内容。对话中没有写进项目的决定，需要用户提供相应上下文。具体做法见[需求澄清指引](source://skills/lumine-harness/assets/skills/lumine-plan/references/grill.md)。
 
 ## 一条信息只维护一处正文
 
@@ -85,9 +96,9 @@ flowchart LR
 
 ## 哪些步骤需要确认
 
-1. 需求可以来自对话，也可以来自指定的附件或文件。先讨论会改变范围、成本或验收条件的问题。除非用户只想口头讨论，否则将确认的内容写回原规格。共享文档不记录项目外的本机绝对路径。影响长期、难以撤销、有真实备选且需要背景才能理解的决定，记在 `docs/repowiki/decisions/`。
+1. 需求可以来自对话，也可以来自指定的附件或文件。保留原稿，共享文档不记录项目外的本机绝对路径。开工前确认目标、范围、关键选择和验收条件。影响长期、难以撤销、有真实备选且需要背景才能理解的决定，记在 `docs/repowiki/decisions/`。
 2. 复杂、跨模块或高风险需求通常分别审阅规格、必要的设计和任务。用户只要求拆任务时，列出任务后等待审阅。用户看完规格或原型并明确授权开工后，Agent 先补齐任务。没有发现新风险或范围变更时可以直接实施。
-3. **审查交付结果**。连续小修可以合并送审。优先委派独立 Agent 只读复核，实施者修复并重测。涉及界面时通常先审 UI，再审代码。具体顺序、补验和受限时的处理见 [lumine-run](source://skills/lumine-harness/assets/skills/lumine-run/SKILL.md)。
+3. **审查交付结果**。连续小修可以合并送审。优先委派独立 Agent 只读复核，实施者修复并重测。涉及界面时通常先审 UI，再审代码，两项审查之间无需人工审批。不建方案的小修在交付说明中记录审查和验证结果。具体顺序、补验和受限时的处理见 [lumine-run](source://skills/lumine-harness/assets/skills/lumine-run/SKILL.md)。
 4. **最终验收由用户决定**。`validation/README.md` 按项记录自动化、运行、知识同步和人工验收。不适用标 `na`，条件不足标 `unverified`。用户可手改或在对话中整批、分次逐项签收。Agent 只代录用户明确的结论，保留对应依据。签收覆盖本版交付范围后，按内容维护长期知识并归档已有方案，无需重复验收。
 
 ```yaml lumine

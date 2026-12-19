@@ -6,6 +6,7 @@ import path from 'node:path';
 import { archivePlanPackage, checkPlanPackages, createPlanPackage, isValidPlanSlug, listPlanPackages, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { buildSessionStartContext } from '../core/session-context.ts';
 import { runChecks } from '../check-main.ts';
+import { resolveSkillPackageRoot } from '../core/runtime-layout.ts';
 import { serveWiki } from '../wiki/server.ts';
 import { exportWikiSite } from '../wiki/export.ts';
 
@@ -30,6 +31,44 @@ function createFixture() {
   put('reader/styles.css', 'body{}');
   return { root, put, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
+
+test('a spec-only plan tracks criteria without suggesting tasks or recording sign-off', () => {
+  const f = createFixture();
+  try {
+    const base = 'docs/plans/revision/';
+    f.put(base + 'specs/README.md', '---\nstatus: spec-review\n---\n# Revision\n\n## 规格目录\n- [复核](./复核.md)');
+    f.put(base + 'specs/复核.md', '# 复核\n\n### AC-001 确认后生效\n\n### AC-002 拒绝后保留原文');
+    const [plan] = listPlanPackages(f.root);
+    assert.equal(plan.status, 'spec-review');
+    assert.equal(plan.taskDocs.length, 0);
+    assert.equal(plan.tasksSummary?.total ?? 0, 0);
+    assert.deepEqual(plan.acceptance.map(ac => [ac.acId, ac.human]), [['AC-001', 'pending'], ['AC-002', 'pending']]);
+
+    f.put(base + 'tasks/01-复核.md', '# 里程碑 1：复核\n\n- [ ] 验证拒绝后原文不变');
+    const [updated] = listPlanPackages(f.root);
+    assert.deepEqual(updated.tasksSummary, { total: 1, done: 0, pending: 1 });
+    assert.deepEqual(updated.acceptance, plan.acceptance);
+    assert.equal(updated.status, 'spec-review');
+
+    // A plan started without the CLI scaffold gets its first summary from the installed guidance.
+    const skill = resolveSkillPackageRoot(import.meta.url);
+    assert.ok(skill);
+    for (const assets of ['assets', 'assets/locales/en']) {
+      const guide = readFileSync(path.join(skill, assets, 'skills/lumine-plan/references/spec-and-tasks.md'), 'utf8');
+      const sample = guide.split('```markdown\n').map(part => part.split('```')[0])
+        .find(part => part.includes('| AC-001 | pending |'));
+      assert.ok(sample, assets);
+      f.put(base + 'validation/README.md', sample.replace('| pending | pending | pending | pending |',
+        '| passed | failed | unverified | pending |'));
+      const [first, second] = listPlanPackages(f.root)[0].acceptance;
+      assert.deepEqual([first.automated, first.runtime, first.knowledge, first.human],
+        ['passed', 'failed', 'unverified', 'pending'], assets);
+      assert.deepEqual(second, plan.acceptance[1]);
+    }
+  } finally {
+    f.cleanup();
+  }
+});
 
 test('plans-manager discovers multi-module specs, HTML prototypes, Open Artifact boards, tasks progress, validation assets & premature human approval check', async () => {
   const f = createFixture();

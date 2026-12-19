@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v4.0.2** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.1.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -46,19 +46,25 @@ Agent 会先检查项目，给出迁移提案（Migration Proposal）。请核�
 
 **你确认提案后，Agent 才会修改项目文件。** 接入工具按项目语言在 `.agents/skills/` 下生成 `lumine-plan`、`lumine-design`、`lumine-run` 和 `lumine-knowledge`。这四个 Skill 随项目升级，团队成员可以共用同一版。
 
-接入后，从 `docs/README.md` 就能找到项目知识和方案。Agent 也会把《Lumine 协作指南》放进项目的 RepoWiki。[了解接入、升级与恢复机制](docs/repowiki/architecture/接入升级与迁移机制.md)
+接入后，从 `docs/README.md` 就能找到项目知识和方案。Agent 也会把项目所用语言的《Lumine 协作指南》放进 RepoWiki。第一次使用时，可以先从指南了解四个 Skill 的分工、哪些文档可以自己改，以及如何用阅读器检查成果。[了解接入、升级与恢复机制](docs/repowiki/architecture/接入升级与迁移机制.md)
 
 ## 如何与 Agent 协作
 
-接入后，你可以在同一个对话里从讨论需求一直聊到验收。**不用记目录、命令或 Skill 名称。** 直接说明想做什么、这次希望做到哪一步。Agent 会根据你的要求和项目进度选择 Skill，把结论写到相应的文档里。
+接入后，你可以在同一个对话里从讨论需求一直聊到验收。**不用记目录、命令或 Skill 名称。** 直接说明想做什么、这次希望做到哪一步。Agent 会根据你的要求和项目进度选择 Skill。如果只想先聊聊，Agent 不会写文件。
 
-### 1. 提需求的三种方式
+### 1. 从手头的想法和资料开始
+
+**有一连串想法，还没想好第一版做什么**
+
+> 我想做个旅行手账，出门没网也能记，回来再同步。还想和同伴一起写、选几页分享给朋友。我会分几条发，等我说完再一起梳理。先讨论，不建文件。
+
+Agent 会等你说完，梳理哪些想法互相影响，再分批讨论。比如，能不能让几个人离线编辑同一页，会影响同步时怎么处理冲突。你可以先定第一版支持谁编辑，稍后再谈分享方式。
 
 **已经想好了一部分规则**
 
 > 我想给订单列表加个导出 Excel 的功能。普通成员只能导出自己的订单，主管能导出本部门的。超过 1 万行怎么办，我还没想好。你先看看现有代码，帮我把方案补全，拿不准的地方问我。
 
-Agent 会对照已有代码和 RepoWiki，查清当前的权限规则，列出还需要你决定的问题。只想先讨论时，补一句“先别建文件”就行。
+Agent 会对照已有代码和项目资料，查清当前的权限规则，列出还需要你决定的问题。
 
 **只有一句话的需求，想先看完整草案**
 
@@ -70,15 +76,19 @@ Agent 会先了解现有架构和可复用的功能，写出主要使用场景�
 
 > 请读一下 `docs/references/审批流初稿.md` 和我上传的《审批规则讨论纪要.md》，对照现有实现，列出相互矛盾或遗漏的地方。先别改原稿。
 
-把示例中的路径和附件名换成你的实际资料，也可以指定仓库外的本机文件。Agent 会保留原稿，把确认后的规则整理进规格。项目外的本机绝对路径不会写进共享文档。
+把示例中的路径和附件名换成你的实际资料，也可以指定仓库外的本机文件。Agent 会保留原稿，等你要求整理方案时再把确认后的规则写进规格。项目外的本机绝对路径不会写进共享文档。
 
 ### 2. 讨论和修改规格
 
-回到订单导出的例子。假设一名主管同时管理两个部门，他能一次导出两个部门的订单吗？遇到这类会影响开发范围或验收结果的问题，Agent 会逐项追问，说明不同做法的影响。这是 Lumine 内置的[需求澄清能力（grilling）](skills/lumine-harness/assets/skills/lumine-plan/references/grill.md)。
+回到订单导出的例子。假设一名主管同时管理两个部门，他能一次导出两个部门的订单吗？Lumine 内置的[需求澄清方法（grilling）](skills/lumine-harness/assets/skills/lumine-plan/references/grill.md)会引导 Agent 优先讨论影响范围和验收结果的选择，说明不同做法的影响。你可以随时说“先谈权限”“一次列出所有待定问题”或“接下来一次问一个”。
 
-> 每次只能导出一个部门的订单，由主管自己选。正好 1 万行可以导出，多一行就提示缩小筛选范围，别只导出前 1 万行。把这两种情况都写进规格，列出验收条件。
+> 先定一条，每次只能导出一个部门的订单，由主管自己选。条数上限先放一放。把这条写进规格，先别开发。
 
-规格可以改很多轮。Agent 会在 `specs/` 里分开记录已确认的规则和待讨论的问题。你也可以直接改文档，让 Agent 重读后继续。**开发前，请确认最新一版的范围、关键规则、技术选择和验收条件。**
+这时，条数上限仍然待定。下一轮可以接着说。
+
+> 正好 1 万行可以导出，多一行就提示缩小筛选范围，别只导出前 1 万行。把这两种情况都写进规格，列出验收条件。
+
+规格可以改很多轮。你也可以直接改 `specs/` 里的文档，让 Agent 重读后继续。决定有变时，Agent 会对照新规则检查相关模块的规格、验收条件、已有原型和任务。**确认一条规则只对这一条生效。** 开发前，请确认最新版的范围、关键规则、技术选择和验收条件，并说明何时开工。
 
 ### 3. 有界面或交互要比较时，先试用原型
 
@@ -147,17 +157,19 @@ Agent 只代录你明确确认的条目，保留其他项和实际测试结果�
 
 ### 6. 日常小修、问题排查与跨会话接续
 
-明确的小修、问答和只读排查无需新建方案。换个会话，Agent 也能根据已有的规格、任务和最近的改动继续工作。
+明确的小修、问答和只读排查无需新建方案。小修的审查与验证结果直接写在交付说明里。换个会话，Agent 可以重读最新规格、任务和代码改动，接着处理未决问题。只在对话里讨论过的内容，请一并发给新会话。
 
 | 想做的事 | 可以直接这样说 |
 | --- | --- |
+| 接手已有系统 | 从列表页点“导出”开始，沿着请求查到服务端，告诉我权限在哪儿检查。 |
 | 只查原因 | 登录接口返回 500。帮我查原因，给出源码依据，先别改代码。 |
+| 评估重构 | 这里有三处类似的筛选逻辑。先比较行为差异和测试覆盖，再建议哪些可以合并。 |
 | 改一处文案 | 把“导出”按钮改成“导出报表”，其他地方保持原样，改完跑一下测试。 |
 | 继续上次的任务 | 上次说的订单按部门导出，接着做吧。先告诉我做到哪一步了，还有什么没解决。 |
 
 ### 完整案例与真实项目资料
 
-[《Lumine 协作指南》](skills/lumine-harness/references/collaboration-guide.md)用活动报名和候补的完整案例，演示每轮讨论怎样改变规格、原型、任务和验收条件。想了解哪些步骤需要确认，可查看[阶段交接指南](skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)。
+[《Lumine 协作指南》](skills/lumine-harness/references/collaboration-guide.md)用两个案例演示如何从零规划离线旅行手账，以及如何给已有库存系统增加跨仓调拨。可以对照每轮对话，看看一个决定改变了哪些规格、原型、任务和验收条件。想了解哪些步骤需要确认，可查看[阶段交接指南](skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)。
 
 - **v4 升级与验证实践**。从[升级方案](docs/plans/四版升级与验证/specs/README.md)到 [22 项实施任务](docs/plans/四版升级与验证/tasks/01-升级与验证实施任务.md)，可以看到一次大版本升级怎样拆解。[分层验收记录](docs/plans/四版升级与验证/validation/README.md)展示了独立 UI 与代码审查、修复复验，以及如何区分技术验证和人工签收。
 - **v3 阅读器的完整历史案例**。按交付顺序查看[方案总览](docs/plans/archive/lumine-workbench-v3/specs/README.md)、[阅读器原型](docs/plans/archive/lumine-workbench-v3/design/01-workbench-overview.html)、[变更透视原型](docs/plans/archive/lumine-workbench-v3/design/02-change-lens-drawer.html)、[分阶段任务](docs/plans/archive/lumine-workbench-v3/tasks/01-阅读器与减重任务.md)和[验收记录与实机截图](docs/plans/archive/lumine-workbench-v3/validation/README.md)。这些材料保留了当时的设计。现行功能见[阅读器与规划闭环](docs/repowiki/features/阅读器与规划闭环.md)。
@@ -271,6 +283,8 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumi
 ### 升级已有项目
 
 **更新全局 Skill 后，已有项目仍需分别升级。** 请在每个项目中让 Agent 检查版本，给出升级提案。升级会保留已有的 RepoWiki 和恢复记录。遇到与新版冲突的人工修改，先保留原稿，核对差异和备份清单，确认处理方式后再应用。升级后重新查询版本。
+
+接入工具会更新受管的项目 Skill 和写作指引。RepoWiki 里的《Lumine 协作指南》由 Agent 单独对照新版合并，保留人工修订。升级后从 `docs/README.md` 打开指南，核对目录和链接。
 
 如果阅读器正在运行，请执行 `./.lumine/cli wiki reader restart` 并刷新页面。离线版保留导出时的内容与布局，升级后请重新导出到新目录。
 

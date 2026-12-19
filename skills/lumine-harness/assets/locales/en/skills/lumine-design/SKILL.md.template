@@ -11,7 +11,7 @@ For design notes and review decisions, read `writing-guides/writing.md`. When wr
 
 Read the relevant spec. Identify who will use the interface, under what conditions and which decisions need review. Respect the existing brand, components, design standards and the user’s choice of design Skills and tools. When comparing alternatives, use the same task and data to show how each design affects the experience.
 
-For example, ask reviewers to join the waitlist for a full event and return to its page. Can they tell the difference between “On waitlist” and “Registered”? If the promotion rule is still open, record the question and avoid promising a seat.
+For example, filter a list, open an item and go back. Do the filters and page number persist? If the expected behavior is undecided, label the assumption in each preview for comparison.
 
 ## Choose a preview
 
@@ -25,6 +25,7 @@ Combine these options as appropriate. When the user asks to open Lumine Reader, 
 
 - Maintain `design/README.md` from the first design onward. Under `## Design Index`, link HTML prototypes, project folders or the specs registering in-place previews in a list or table. Update links on additions, renames or removals and preserve the existing order. No placeholder is needed without design assets.
 - Check normal, empty, loading and error states with realistic content lengths and narrow screens. Keep `TODO` and other placeholders out of user-facing text.
-- Ask the user to confirm interactions and key states. Record the decisions and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`, such as `[Registration prototype](../design/registration.html)` or `[Design project](../design/open-artifacts/registration)`. Highlight any changes to expected behavior or acceptance criteria, update the spec and mark unresolved options as open.
+- Check which interactions and states the user confirmed. Record decisions and relative links in `docs/plans/<plan-name>/specs/<module-spec>.md`, such as `[Filter prototype](../design/filters.html)` or `[Design project](../design/open-artifacts/filters)`. For discussion only, propose changes in chat without writing files.
+- If a preview conflicts with an existing rule, determine whether the preview is wrong or the user wants a rule change. Apply confirmed changes to affected specs, acceptance criteria and existing tasks. Keep undecided options open.
 
 Design approval covers the agreed interactions and states. Use `lumine-run` to check the implemented UI in the delivered build.

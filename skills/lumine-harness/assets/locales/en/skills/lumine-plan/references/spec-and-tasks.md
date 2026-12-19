@@ -47,34 +47,36 @@ Because specs and tasks live inside `specs/` and `tasks/`, link sibling folders 
 
 If the stack or project layout is undecided, draft the goals, dependencies and acceptance checks. Mark open decisions. Once the user confirms key choices, add actual file paths and test commands. Keep the current plan stage until the tasks are actionable.
 
-Start with a rule the user can check. Suppose the user wants a waitlist for full events. Draft “People can join the waitlist when an event is full. What happens after a cancellation is undecided.” Suppose the user chooses to invite people in order, give each person 30 minutes from the time the invitation is sent and move to the next person immediately after a decline. Revise the same spec and add acceptance criteria.
+State who can act, under what conditions and how to check the result. Separate tentative ideas and open questions from confirmed rules. When the user changes a decision, revise the original rule, explain what it replaces and link to it from related modules.
+
+Suppose the user changes “Any member can delete a draft” to “Only the author can delete it.” Update the affected criterion and add a counterexample if needed.
 
 ```markdown
-### AC-001: Join the waitlist
-When a user joins a full event’s waitlist, one new entry appears. The registration count stays the same.
+### AC-001: The author deletes a draft
+After deleting their draft, the author reopens the list. The draft is gone.
 
-### AC-002: Invite the next person immediately after a decline
-The system sends the first invitation at 14:00. The recipient declines at 14:05. The system sends the second invitation immediately and holds the spot until 14:35.
+### AC-002: Other members cannot delete the draft
+Other members see no delete action. A direct delete request returns 403 and leaves the draft intact.
 ```
 
-Ask the user to check the revised outcomes. If the prototype shows “Registered,” clarify whether this is a wording error or a change of rule before updating the spec, design and existing tasks. If the user only requested a task breakdown, stop for review after delivering `tasks/`.
+Trace the change through roles, APIs, UI states, designs and existing tasks. Reread current files and preserve manual edits and unrelated progress. Retain IDs for existing criteria and assign unique IDs to new ones. Identify rework and retests for completed tasks. Evidence from a previous version does not verify changed behavior. For a task breakdown alone, stop for review after delivering `tasks/`.
 
 Each `tasks/<task-name>.md` should tell the next contributor where to start, what to change and what to check.
 
 1. In one to three sentences, state the goal, prerequisites and constraints.
 2. Use GFM alerts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) for conditions or risks. Avoid inline HTML like `<div style="...">`. Keep alerts separate, never stacked or nested.
-3. Group `- [ ]` items by phase. Mark each file operation `[NEW]` / `[MODIFY]` / `[DELETE]` so the reader can show its badge. The example assumes a registration service and page already exist. Use actual paths from the project.
+3. Group `- [ ]` items by phase. Mark each file operation `[NEW]` / `[MODIFY]` / `[DELETE]` so the reader can show its badge. The paths below are illustrative. Use verified project paths.
 
    ```markdown
-   ### Phase 1: Distinguish waitlist entries from registrations
-   - [ ] [MODIFY] `src/registration.ts` Add waitlist entries when full. Invite people in order when a seat opens. On a decline, immediately invite the next person.
-   - [ ] [NEW] `tests/waitlist.test.ts` Cover AC-001 and AC-002. Check the registration count and the new invitation deadline.
+   ### Phase 1: Enforce deletion permissions
+   - [ ] [MODIFY] `src/drafts.ts` Return deletion permissions in the list and recheck authorship before deleting.
+   - [ ] [NEW] `tests/drafts.test.ts` Cover AC-001 and AC-002. Check the response and stored data.
 
-   ### Phase 2: Show waitlist status
-   - [ ] [MODIFY] `src/registration-page.ts` Display “On waitlist” or the confirmation deadline based on the status from phase 1.
+   ### Phase 2: Update the available actions
+   - [ ] [MODIFY] `src/drafts-page.ts` Use permissions from the API to show the delete action and handle denied requests.
    ```
 
-4. List test commands, live steps and expected results, affected `docs/repowiki/` pages and questions for human review. In this example, check what both people see after joining the waitlist, receiving an invitation and declining it.
+4. List test commands, live steps and expected results, affected `docs/repowiki/` pages and questions for human review. In this example, check the actions available and the outcome of deletion attempts as both the author and another member.
 
 ## 4. Validation and archiving
 
@@ -88,5 +90,18 @@ Separate automated tests, runtime checks, knowledge updates and human acceptance
   | `unverified` | No evidence obtainable in this environment (e.g. needs cross-session observation in the host product); not a pass |
   | `approved` | Human acceptance only. Record explicit sign-off on the same item. AI cannot approve it. |
   | `na` | This change does not involve the dimension; state the reason |
-- **Only the user decides.** Give each criterion a stable ID unique across the plan. Keep the template headers, with one row per item and all four layers. Users can sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record explicit decisions. For example, write “approved by user (recorded from chat), registration persisted on reopening” in the relevant evidence cell. A date or approval elsewhere is insufficient. Run `./.lumine/cli plan check` for missing evidence (`HUMAN_ACCEPTANCE_PREMATURE`) and compare the record with the actual decision.
+
+When adding `validation/README.md` to a plan, keep the headings and column names below. Link reports in the index. Replace the example ID and use one row per current criterion. Compare the IDs and all four results with `./.lumine/cli plan show <plan-name>` to catch omissions and unrecognized entries.
+
+```markdown
+## Validation Index
+
+## Acceptance Summary
+
+| AC | Automated | Runtime | Knowledge | Human | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| AC-001 | pending | pending | pending | pending | Awaiting verification |
+```
+
+- **Only the user decides.** Give each criterion a stable ID unique across the plan. Keep the template headers, with one row per item and all four layers. Users can sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record explicit decisions. For example, write “approved by user (recorded from chat), draft was gone on reopening” in the relevant evidence cell. A date or approval elsewhere is insufficient. Run `./.lumine/cli plan check` for missing evidence (`HUMAN_ACCEPTANCE_PREMATURE`) and compare the record with the actual decision.
 - **Promote by content type & run structure review before archiving**: after human sign-off, promote lasting docs into the matching `docs/repowiki/` folder (`features/` for product capabilities/rules; `architecture/` for living system/engineering architecture and local trade-offs; `decisions/` for cross-module/selection ADRs & known limits, or inline in `architecture/` for small repos; `guides/` for standards/runbooks), run a RepoWiki structure review (new modules, splits, merges, renames, folder moves, `.lumine/wiki-navigation.json`—always preserving stable `id`s via `git mv`, recording the outcome in `validation/`), then run `./.lumine/cli plan archive <plan-name>`.

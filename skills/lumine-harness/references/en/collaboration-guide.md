@@ -1,134 +1,279 @@
 # Lumine Collaboration Guide
 
-“Can people still sign up when the event is full?” You can start with a question like this even if you have an empty project, no Wiki and no technology choices yet.
+Lumine Harness helps you build and maintain software with a coding agent. You can start with a collection of rough ideas or a single error message. The project keeps the decisions, designs, tasks and verification results that you'll need again. Open the same project to pick up where you left off with a teammate or a new agent.
 
-This guide follows a fictional event registration page. You can revise a decision at any point in the conversation without naming a Skill. If you already have a plan, start with the part you want to change.
+## Start with the work you want to do
 
-## Start with the idea and leave room for questions
+Open the project directory. Describe your goal and how far the agent can go this time. You can start designing a product even if you have no code, documentation or technology choices yet.
 
-> **You**　I want people to register while there are places left and join a waitlist once the event fills up. I haven't figured out what to do when someone cancels. Let's talk it through first. Don't create files yet.
->
-> **Agent**　Lin is first on the waitlist. Someone cancels. Should Lin get the spot automatically, or should we ask whether Lin can still attend?
->
-> **You**　Ask first, but don't make everyone else wait indefinitely. Write this up as a proposal and list the open questions separately.
-
-Two people can agree on “a waitlist” and mean different things. Ask for a concrete example. Who has to wait, for how long, and who decides what happens next?
-
-Before setup, you can review a draft in chat. Once Lumine is set up, the agent can save a plan in the project. Say “Open Lumine Reader,” select the plan in **Project Plans** and open its specs. Here is an excerpt from the first draft.
-
-| Agreed | Still open |
+| Starting point | What you can say |
 | --- | --- |
-| Register directly while places are available. Offer the waitlist when full. | Who gets the next available spot? |
-| Ask the next person to confirm when a spot opens up. | How long do we hold it? What happens if they don't reply? |
+| A new product | I want a travel journal that works in the mountains without a signal. I have a few more ideas. Let me finish before we sort them out. Don't create files yet. |
+| An unfamiliar project | Walk me through a real screen. Show me the code that handles the request, checks permissions and stores the data. |
+| A bug | The list sometimes goes blank when I change filters. Reproduce it and check the request parameters and the server query. Just diagnose it for now. |
+| A refactor | The save function keeps growing. Find its callers, suggest two ways to split it up and explain how we'd check that the behavior stays the same. |
+| Slow performance | Measure the first page load. Break down time spent on requests and rendering so we have a baseline before changing anything. |
+| A review | Review these changes for access control, repeated submissions and compatibility with existing data. Give me steps to reproduce any issues. Don't edit the code. |
 
-## Revise the spec until you can test it
+For a question or diagnosis, the agent stops after reporting what it found. When you're ready, follow up with “Fix the cause we just identified and add a regression test. Keep everything else working as it does today.” You don't need to remember Skill names.
 
-> **You**　Go in the order people joined. Give the first person 30 minutes to confirm, then move to the next person. Add the example to the spec.
->
-> **Agent**　If Lin declines after five minutes, should we still wait the full 30 minutes?
->
-> **You**　No, invite the next person immediately. And nobody else should be able to claim the spot while Lin is deciding.
->
-> **Agent**　An invitation goes out at 14:00. Lin reads it at 14:08. When does it expire?
->
-> **You**　At 14:30. Start the clock when the invitation goes out. Add that to the spec. The other rules look right. Let's look at the screens next.
+## What changes when a project adopts Lumine
 
-The agent updates the same spec. In this example, the spec index in `docs/plans/event-registration/specs/README.md` links to the registration rules.
+If the project already uses Lumine, open `AGENTS.md` and `docs/README.md` at the root. For first-time setup, install only `lumine-harness` globally. Ask the agent to inspect the project and list the files it would create, replace, keep and back up. It writes to the project after you approve the proposal.
 
-| Situation | Expected result |
+```mermaid
+flowchart TD
+    A["Install lumine-harness globally"] --> B["Inspect the project and propose changes"]
+    B -->|You approve| C["Create four Skills in .agents/skills/"]
+    C --> D["lumine-plan"]
+    C --> E["lumine-design"]
+    C --> F["lumine-run"]
+    C --> G["lumine-knowledge"]
+```
+
+**A Skill is a set of instructions for the agent.** The agent reads the Skills relevant to your request. You can move from discussing requirements to trying a design and back to editing the spec in one conversation.
+
+| Project Skill | How it helps |
 | --- | --- |
-| A place opens at 14:00. Lin gets an invitation immediately. Xu is next. | The spot is held for Lin. Nobody else can book it. |
-| Lin declines at 14:05. | Invite Xu at 14:05. Xu has until 14:35 to confirm. |
-| Alternatively, Lin never replies. | Invite Xu at 14:30. Lin can no longer claim the spot. |
+| `lumine-plan` | Investigate existing behavior, discuss related questions together, revise specs and acceptance criteria, and break work into tasks. |
+| `lumine-design` | Compare interactions, build prototypes and add agreed behavior and preview links to the specs. |
+| `lumine-run` | Diagnose, implement, test, arrange UI and code reviews, and record the results and your acceptance decisions. |
+| `lumine-knowledge` | Check project knowledge against source code, trace the impact of changes and manage Lumine Reader. |
 
-When reviewing a spec, pick a tricky case and check whether two people reading the rules would predict the same outcome.
+If you run local services, the agent can also create a project-specific `dev-servers` Skill to start and stop them. The agent uses the Runtime to run checks and start the reader. Where supported, hooks in the coding tool can remind the agent to read a rule or run a missing check. Look at the actual output to see what ran.
 
-You can go through several drafts. **Confirm the latest scope, rules and acceptance criteria before implementation.** If a technical choice affects cost or user experience, such as paying for text messages, ask about the trade-offs before deciding.
+```text
+project/
+├── AGENTS.md               Scope, engineering rules and reading instructions
+├── .agents/skills/         Project Skills
+├── .lumine/
+│   ├── cli                 Command-line entry point
+│   ├── root.json           Project identity, version and runtime location
+│   ├── project.json        Project settings and verification commands
+│   ├── writing-guides/     Documentation and UI writing guidance
+│   └── local/              Local state and private material
+└── docs/
+    ├── README.md           Project documentation index
+    ├── references/         Shared drafts and references, when needed
+    ├── repowiki/           Project knowledge
+    │   ├── features/       Delivered features and business rules
+    │   ├── architecture/   Modules, data flows and implementation
+    │   ├── decisions/      Long-term choices and their rationale
+    │   └── guides/         Development, operations and engineering standards
+    └── plans/
+        ├── README.md       Active plans
+        ├── <plan>/
+        │   ├── specs/      Desired behavior and acceptance criteria
+        │   ├── design/     Prototypes and design files, when needed
+        │   ├── tasks/      File changes, dependencies and progress
+        │   └── validation/ Observed results, evidence and sign-off
+        └── archive/        Archived plans
+```
 
-## Try the interaction when there is a design decision
+- **Edit documents directly.** You can change plans, project knowledge and acceptance records. Each directory's `README.md` sets the reading order. Ask the agent to reread the sections you edited. Preserve original drafts and note the source and access restrictions of shared material.
+- **Maintain team rules together.** Follow the references in `AGENTS.md` when updating standards. Check `verify.commands` in `project.json` against the project's actual scripts when changing verification.
+- **Review upgrades.** Lumine manages the four Skills, writing guides and runtime files. Existing projects need individual upgrades after a global update. Ask for the diff and backup list first. Preserve original files if edits conflict. If the upgrade stops partway through, check recovery records against the actual files before choosing how to recover. The `runtime` field in `.lumine/root.json` determines the runtime directory, which defaults to `.lumine/`. The `.lumine/local/` directory can contain private files. Don't share or clear it wholesale.
 
-> **You**　Please design a clickable mobile prototype. I'd like to try registering when a spot is available and joining the waitlist when the event is full. I'm worried people will think they have a spot when they're only on the list.
+## Check progress and inspect changes in Lumine Reader
 
-In the design preview, try both paths. Imagine tapping “Join waitlist” and seeing “Submitted.” Explain what you still need to know.
+Ask the agent to “Start Lumine Reader” and open the local URL it returns. Or run `./.lumine/cli wiki reader start` at the project root.
 
-> **You**　I can't tell whether I can attend. Please make the two outcomes distinct. When it's my turn, show the exact time I have to respond by.
-
-| Action | Revised screen |
+| Question | Where to look |
 | --- | --- |
-| Register for an available place | Registration confirmed. Your spot is reserved. |
-| Join the waitlist | You're on the waitlist. You don't have a spot yet. |
-| Open the 14:00 invitation at 14:08 | Please respond by 14:30. Choose “Confirm attendance” or “Decline spot.” |
+| How does this work today? | Search **RepoWiki** for the feature. Follow the architecture diagram and source links to the implementation. If there's no article, ask the agent to trace the code and show its evidence. |
+| What are we changing? | Select a plan in **Project Plans**. Open **Specs**, try the prototype in **Design Preview**, then check progress in **Tasks** and evidence in **Acceptance**. |
+| Did the code change where I expected? | In **Change Lens**, check the comparison range, changed files and functions. Open related articles. Ask the agent to trace callers to find omissions. Changed fingerprints flag items to review. Matching fingerprints can't confirm that an explanation is accurate. |
 
-> **You**　That clears it up. Update the spec with these three outcomes and the deadline, and link to the prototype.
+Find reference material through `docs/README.md`. Tell the agent which file to read. References don't automatically appear in the reader or the conversation. When you're done, say “Stop Lumine Reader” or run `./.lumine/cli wiki reader stop`.
 
-The agent records the agreed behavior and wording in the spec and keeps the prototype in `design/`. Teams can also use [Open Artifacts](https://open-artifacts.ai/). Teammates without that tool can follow the spec and shared design files. Skip the preview when there are no interface or interaction choices to make.
+For a snapshot, say “Export an offline copy of Lumine Reader.” You can do this without starting the server. To use the terminal, choose a directory that **doesn't exist yet**.
 
-## Review the tasks and decide when to start
+```bash
+./.lumine/cli wiki export --offline --out reader-offline
+```
 
-> **You**　I approve this spec. Break the work into tasks and show how to check each one. Let me see the list before you change any code.
+Copy the entire folder and double-click `index.html`. Export again after changes. Review the contents before sharing. By default, the export includes readable source files referenced by the docs. Add `--no-sources` to omit source files. The document text stays intact.
+
+## When to write a plan
+
+```mermaid
+flowchart TD
+    A["Describe the goal and check the facts"] --> B{"What do you need?"}
+    B -->|Discussion or diagnosis| C["Findings and open questions"]
+    B -->|Authorized local fix| D["Fix and test"]
+    B -->|Feature or cross-module change| E["Revise specs and try designs as needed"]
+    E --> F["Agree on rules and break down tasks"]
+    F -->|You authorize work| G["Implement and test"]
+    G --> H["Review, fix, retest and check the docs"]
+    D --> H
+    H --> I["Deliver for your acceptance"]
+```
+
+**A small fix can go straight to implementation.** Suppose the list goes blank because changing filters on page 8 still requests page 8. You could say “Go back to page 1 when the filters change. Keep ordinary pagination as it is.” The agent can fix this, test both paths, try the page and review the change. The delivery summary can hold the review results and any gaps without creating a plan.
+
+**A small button can involve new business rules.** For an order export button, check the existing endpoint and decide who can export, whether to include the current page or all filtered results, and which fields to hide. “A user without permission cannot obtain the file by calling the endpoint directly” gives you a criterion to test alongside the button's visibility.
+
+The next two projects are fictional. The file names and code paths illustrate where to look in your own project.
+
+## Plan an offline travel journal from scratch
+
+### Finish the thought before taking questions
+
+> **You**  I want to record routes, take pictures and write entries on my phone, then edit them on my computer back home. I often have no signal. I'd like to write with friends and make an album automatically. I have more to add. Hold the questions and don't write files.
 >
-> **Agent**　I'd start with the registration and waitlist screens, implement the invitation rules next, then test everything together.
+> **You**  Some photos show family. I don't want fellow travelers seeing them the moment I reconnect. That's it for now. Can you help me sort this out?
 >
-> **You**　I'm most worried about giving the same spot to two people. Put the invitation rules and their tests first. Connect the screens once those tests pass.
+> **Agent**  Let's start with two decisions that affect the rest of the design.
+>
+> 1. If you write in the mountains and reopen the app the next day without a signal, what should you see? I'd keep text and photos on the phone so you can always read them. The photos will take up local storage.
+> 2. What can leave the device automatically when you reconnect? I'd let you choose what to send first. That helps keep family photos private but adds a step each time you share.
+>
+> **You**  The text and photos must still be there. That's the only decision I'm making for now. Show me all the remaining questions together.
+>
+> **Agent**  We've agreed you can reopen the app offline and see the text and photos. Here's everything still open. Take these at your own pace.
+>
+> 1. Should anything upload automatically when you reconnect? What can sync to your own computer?
+> 2. What can fellow travelers see? Are photos selected by default? If you write together, who can edit which pages?
+> 3. If you edit across devices or with friends, what happens when two people edit the same page offline and reconnect?
+> 4. Which places should the route include? If you share it, should it hide where you stay?
+> 5. Which photos can an automatic album use? If you send it to friends, should the same sharing rules apply?
+> 6. Which of these features do you need in the first release?
 
-Here is part of the revised list. Actual tasks identify files once the team has picked a stack. If that decision is still open, ask the agent to compare viable options first.
+By default, the agent groups related questions. You can change the pace at any time, pick one topic and come back to the others.
 
-- [ ] Handle confirmation, refusal and timeout in the invitation logic. Test all three outcomes for Lin.
-- [ ] Add a case where Xu has claimed the spot and Lin opens the old invitation. Lin must be unable to confirm.
-- [ ] Show separate mobile states for registered, waitlisted and awaiting confirmation. Check that the deadline is 30 minutes after the invitation was sent.
+> **You**  Let's start with sharing. One question at a time.
+>
+> **Agent**  Do your friends see a journal that keeps changing as you edit, or just the version you choose to send them?
+>
+> **You**  Just the version I choose. No automatic publishing. The first release only needs local entries and export. Leave joint editing, desktop sync, routes and automatic albums for later. Write this up as a plan. Use my draft in `docs/references/travel-notes.md` and keep the original intact.
 
-The task list lives in `tasks/`. Review the order, scope and completion criteria before giving the go-ahead.
+### Turn a decision into something you can try
 
-> **You**　Start development in that order. Run the invitation tests before connecting the screens.
+Open `docs/plans/travel-journal/specs/README.md` to find the two specs. You can do this before choosing a technology stack. If you only ask for specs, the new plan can start with just `specs/`. The agent can add `tasks/` when you ask for a breakdown.
 
-If you explicitly ask to start straight after reviewing a spec or prototype, the agent still records the tasks first. It pauses if that reveals a wider scope, destructive changes or new risks. Otherwise, it can proceed within the agreed scope.
-
-## Check the evidence behind each result
-
-When a change affects the UI, the agent normally checks the current build, fixes defects and retests before reviewing code. Code fixes that affect UI get a UI recheck followed by review of the new diff. Both reviews prefer independent read-only reviewers. The agent discloses gaps in review or live testing. You need not approve intermediate steps.
-
-> **You**　Do we know that Lin and Xu can't both get the spot? Separate what you tested from what we still need to check.
-
-Suppose the first report says “Registration verified” and includes only a screenshot of the waitlist message. Ask for a breakdown in `validation/README.md`.
-
-| Check | What we know |
+| File | What to record at this point |
 | --- | --- |
-| Browser | The screenshot says “You don't have a spot yet.” It doesn't show submission or what happens on refresh. |
-| Automated tests | The report doesn't include the old invitation test. We can't tell whether the spot could be assigned twice. |
-| Project knowledge | Update the registration article once the behavior is confirmed. |
-| Human acceptance | Awaiting your review. |
+| `specs/local-entries.md` | AC-001 — Save text and two photos offline. Close and reopen the app. The text and both photos are still available. |
+| `specs/sharing.md` | AC-002 — Reconnecting never shares an entry automatically. Editing the original after a manual export leaves the exported file unchanged. The default photo selection remains open. |
 
-> **You**　Find the test for the old invitation and run it if needed. Show me what both people see and the final attendee list.
+AC stands for acceptance criterion. Each ID is unique within a plan. Pick a photo you want to keep private. At what point does it get excluded? If you can't tell from the spec, try the interaction.
 
-Compare the results with the spec. Lin’s old invitation should have expired. Compared with the moment the spot opened up, the only new attendee should be Xu. This case only covers reuse of an expired invitation. Try both paths yourself. If something differs, describe the step and what you expected.
+### Revise the spec after trying a prototype
 
-Edit `validation/README.md` directly or tell the agent “Registration passes. I haven’t tried the waitlist yet,” then “I tried the waitlist. That passes too.” The agent records each decision and its evidence without changing other items or test results. You can also accept everything at once.
+> **You**  Build a clickable export preview. Use the same entry to compare selecting all photos by default with selecting none.
+>
+> **You**  I just tapped export and nearly shared the family photo. Start with no photos selected. Show the text and photo count before export. Let me export just the text. Update the spec and prototype.
 
-> **You**　I've checked those cases and accept the result. Update the project Wiki with the final rules and archive the plan.
+For an early design, an offline HTML prototype in `design/` is enough. You can also use an [Open Artifacts](https://open-artifacts.ai/) project or, with permission, preview a page in the application itself.
 
-Once your decisions cover the delivery, no further sign-off is needed. The agent updates RepoWiki with the lasting rules and instructions, then moves the plan to `docs/plans/archive/`. For today's rules, read the Wiki. To see how the team tested refusals and timeouts, consult the archived plan.
+In **Design Preview**, try exporting without photos, then with just the landscape photo. The counts should be 0 and 1. The agent records the agreed behavior and a link to `../design/export-preview.html` in `specs/sharing.md`, adding both cases to AC-002. AC-001 stays intact. The prototype shows the interaction. At delivery, open the actual file and check that it excludes the family photo.
 
-## Everyday requests
+### Ask for tasks without starting development
+
+> **You**  I agree on the scope and criteria for the first release. Compare two ways of storing entries locally, especially the cost of large photos and recovery offline. Once I choose, break down the work. Just show me the tasks.
+
+After you choose, the agent records the trade-off in the spec. Check the order in `tasks/README.md` and the files and tests in the individual task documents.
+
+| Task document | What to check |
+| --- | --- |
+| `tasks/01-local-entries.md` | Create `src/entries/store.ts` and a test for reopening the app to cover AC-001. |
+| `tasks/02-selective-export.md` | Read saved entries, add an export screen and create `src/export/render.ts`. Open the output and check its text, photo count and contents against AC-002. |
+
+> **You**  Implement only the first task. Wait on the second until I've tried saving large photos.
+
+The agent implements only the first task. Open `validation/README.md` to find the photo sizes, device and steps used to simulate losing signal and reopening the app. The second task stays on the list.
+
+If you've reviewed the specs and any necessary designs, you can also authorize implementation directly. The agent fills in the tasks first and proceeds if no new risk emerges. It brings affected work back to you if it discovers a migration or remote write outside your authorization, or a decision that would change the scope.
+
+## Add stock transfers to an existing inventory system
+
+### Trace the current stock calculation first
+
+> **You**  We need transfers between stores. The receiving store should see the shipment once it leaves, and the manager wants to sell the items right away. Check how orders, inventory and store permissions work together. Don't edit code.
+
+Suppose the agent finds that placing an order reduces the store's sellable quantity in `src/orders/reserve.ts`. The purchasing flow in `src/stock/receive.ts` only accepts a whole shipment. Reusing it raises two questions.
+
+> **Agent**  Store A ships ten units. Store B receives eight. How many can B sell, and who handles the remaining two?
+>
+> **You**  I've changed my mind. Show items in transit after shipment. Make them sellable only on receipt. Allow partial receipts and keep the rest in transit. Only authorized staff at B can confirm receipt. Draft a plan.
+
+### Follow one change across the plan
+
+You review partial receipts (AC-001) and store permissions (AC-002) in `docs/plans/stock-transfers/specs/`, try the receiving screen and ask for tasks. Before development starts, you edit `specs/receiving.md` by hand to add “If the connection drops and staff retry the same receipt, credit the stock only once.”
+
+> **You**  Reread my edit. Update the affected specs, prototype and tasks. Don't start implementation. Keep the old test results for full shipments.
+
+```mermaid
+flowchart TD
+    A["Count each receipt once"] --> B["API tells retries and new batches apart"]
+    A --> C["UI distinguishes unknown from failed"]
+    B --> D["Update affected criteria and tasks"]
+    C --> D
+    D --> E["Retest this version and keep old evidence"]
+```
+
+| Where to look | What should change |
+| --- | --- |
+| `specs/receiving.md` | AC-003 — The response is lost after eight units arrive. Retrying the same receipt still adds only eight units to B's sellable stock. Two remain in transit. |
+| `specs/inventory-and-access.md` | Give each receipt an operation ID. Reuse it for retries and issue a new one for the next batch. Check store permissions on the server every time. |
+| `design/receiving.html` | After a timeout, show “Receipt status unknown” and offer to check the result. Confirm the outcome before receiving the remaining two units. |
+| `tasks/01-record-receipt.md` | Check old data and migration risks first. Commit or roll back the receipt and inventory change together. Test concurrent retries, unauthorized access and partial receipts. |
+| `tasks/02-store-ui.md` | Connect the status check, simulate a lost response and reopen the page to check sellable and in-transit quantities. |
+
+> **You**  Two separate receipts of five each should both count. Add that to AC-003 so we don't use matching quantities to detect retries. Leave the existing purchasing flow intact.
+
+Two separate receipts should add ten units. Retrying one receipt of five should add just five. Ask the agent to compare these cases. The previous full-shipment results apply only to the version tested. Review the latest specs, interactions, migration strategy and tasks, then authorize the work you want.
+
+> **You**  Implement transfers as agreed. Test the migration and rollback in the test database. Leave production data untouched.
+
+## Review the evidence and accept the delivery
+
+Once authorized, the agent implements, tests and fixes issues within scope. For a UI change, it checks interactions and feedback on the actual page, fixes defects and retests before reviewing the code. Other changes can go straight to code review. A code fix that affects the UI calls for another check of the affected screen and a review of the new diff.
+
+Both reviews favor a read-only reviewer who didn't implement the change. An active review stays with its reviewer, with no fixed time limit. If delegation is unavailable, the implementer reviews the work and discloses the limitation. If runtime conditions can't be restored, code review can proceed with missing checks marked `unverified` until they can run. Generic `check taste` findings are clues. Mandatory project checks still apply.
+
+**UI and code share one final human acceptance decision.** You can accept a design the agent questions or reject one it recommends. Open `validation/README.md` and check four kinds of evidence for each criterion.
+
+| For stock transfers | How to assess it |
+| --- | --- |
+| Automated checks | Which tests did `./.lumine/cli verify` actually run? Did they include two receipts of five, a retry and an unauthorized request? |
+| Runtime or device | Simulate losing the response, retry and refresh. Check stock, units in transit and receipt history. A success message alone tells you very little. |
+| Knowledge updates | Compare the stock calculation, API and user guidance with the current implementation. Can the next person find the rules? |
+| Human acceptance | Decide from your own review. Passing tests, authorizing work or approving a prototype cannot stand in for your sign-off. |
+
+You can edit the acceptance table or sign off in chat, all at once or one item at a time. To sign off by hand, enter `approved` in the **Human** column. In the **Evidence** cell on the same row, write “approved by user” and what you accepted. For example, “approved by user, stock and in-transit counts correct after partial receipts.”
+
+> **You**  I've tested partial receipts. I accept that part. I haven't tried retries after a connection loss yet.
+>
+> **You**  The numbers are right after a retry, but the screen keeps saying the receipt status is unknown. I reject that item. Just record this for now.
+
+The agent rereads the latest record, enters `approved` for partial receipts and `failed` for retries, cites your decisions and leaves the rest alone. A request to record a decision doesn't authorize a code change. If you withdraw a decision or the deliverable changes materially, the affected items return to `pending`. The earlier conclusion and its scope stay on record. Results of automated and runtime checks remain factual.
+
+> **You**  Go ahead and fix the message. Retest after a connection loss and I'll try it again.
+>
+> **You**  I can see the result in this version. I accept retries. I also verified and accept the store permissions.
+
+Once you've accepted the full delivery with no unresolved dispute, there's no need to sign again. The agent updates lasting project knowledge in RepoWiki, archives the plan and updates the indexes. Look in RepoWiki for current behavior and the archived plan for the tests run on a specific version.
+
+## Quick reference
 
 | Goal | What you can say |
 | --- | --- |
-| Use a draft | Compare the attached `Registration notes.md` with `docs/references/registration.md`. List the conflicts and let me decide. |
-| Revisit an agreement | I'm considering a 15-minute limit. Identify affected specs, prototypes, tasks and tests. Wait for my approval before editing. |
-| Resume work | Check the registration tasks and recent changes. Where did we leave off? What's unresolved? |
-| Diagnose only | The next person didn't get an invitation after someone declined. Investigate and report back without changing code. |
-| Fix a typo | Correct the typo in the waitlist message. Keep all other wording and behavior unchanged. |
-| Review the impact | List the project articles this code change may affect. |
-| Check progress | Open Lumine Reader so I can check registration tasks. |
-| Read offline | Export an offline copy of Lumine Reader and tell me which file to open. |
+| Use existing material | Compare the attached `minutes.md` with `docs/references/draft.md`. List conflicts and preserve both originals. |
+| Change the pace | Pause the questions. Separate decisions, options, rejected ideas and unanswered questions. |
+| Revise the scope | Update only the rule we just agreed on. Which tasks and tests need to change? |
+| Resume in a new session | Read the current specs, manual edits, tasks and verification records. Compare them with recent code changes. Tell me where we left off and continue only the authorized work. |
+| Check a delivery | Show me what passed, failed or still needs testing for this version. Include steps to reproduce the results. |
+| Check versions | Run `./.lumine/cli version` and compare the project version with the global version detected on this machine. |
 
-Substitute the actual attachment names and paths. For a small fix, describe the change and what to leave alone.
+If the previous discussion stayed in chat, bring the key points or draft into the new session. The new agent may have no access to past messages.
 
 ### Where is the plan?
 
 | Stage | Value | Meaning |
 | --- | --- | --- |
-| Draft | `draft` | The idea is still taking shape. |
-| Spec review | `spec-review` | Check scope, rules and acceptance criteria. Newly created plans start here by default. |
+| Draft | `draft` | The idea is still taking shape. This is the fallback when `specs/README.md` omits `status`. |
+| Spec review | `spec-review` | Check scope, rules and acceptance criteria. The `plan new` template sets this stage by default. |
 | Design review | `design-review` | Review the prototype or interaction details. |
 | Tasks ready | `tasks-ready` | Check the work proposed for implementation. |
 | In progress | `in-progress` | Development or verification is underway. |

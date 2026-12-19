@@ -6,8 +6,9 @@
 
 | 资料 | 默认位置 | 正文职责 |
 | --- | --- | --- |
-| 日常协作 | [Lumine 协作指南](repowiki/guides/Lumine协作开发指南.md) | 跟着活动报名案例修改规格、试用原型、拆分任务，最后核对测试结果。 |
+| 日常协作 | [Lumine 协作指南](repowiki/guides/Lumine协作开发指南.md) | 从零规划产品或接手已有代码。了解四个项目 Skill 的分工，按需查阅规格、原型、任务和验收记录。 |
 | RepoWiki 总览 | [知识入口](repowiki/README.md) | 查找已交付的功能、系统架构、工程约定和使用指南。 |
+| 参考资料 | [资料目录](references/README.md) | 查阅升级审查时的讨论和依据。当前规则以项目约定和现行文档为准。 |
 | 演进宪章（必读规范） | [架构演进与反膨胀宪章](repowiki/guides/架构演进与反膨胀宪章.md) | 修改 Core、Skill 或阅读器前，先核对新增机制的成本和必须保留的能力。 |
 | 项目方案 | [进行中](plans/README.md) / [已归档](plans/archive/README.md) | 从分组总览进入具体方案，按规格、设计、任务与验收查看详情。小范围修复可直接处理。 |
 | 宿主兼容性 | [adapter-compatibility.zh-CN.md](adapter-compatibility.zh-CN.md) / [adapter-compatibility.md](adapter-compatibility.md) | 6 大宿主协议边界、配置开关、被动观察证据与限制说明。 |
@@ -25,7 +26,7 @@
 
 ## 工作方式入口
 
-- 需求澄清、方案规格与任务蓝图：[lumine-plan](../skills/lumine-harness/assets/skills/lumine-plan/SKILL.md) / [阶段交接](../skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)
+- 讨论需求、修订规格与拆解任务：[lumine-plan](../skills/lumine-harness/assets/skills/lumine-plan/SKILL.md) / [多轮讨论](../skills/lumine-harness/assets/skills/lumine-plan/references/grill.md) / [阶段交接](../skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)
 - 多形态界面设计：[lumine-design](../skills/lumine-harness/assets/skills/lumine-design/SKILL.md)
 - 无状态实施与分层验收：[lumine-run](../skills/lumine-harness/assets/skills/lumine-run/SKILL.md)
 - RepoWiki 与 Lumine 阅读器：[lumine-knowledge](../skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md)

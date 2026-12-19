@@ -48,4 +48,4 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 ./.lumine/cli wiki export --out dist            # 导出供 HTTP 托管的静态站点
 ```
 
-接入或升级时，按[知识交付说明](references/delivery.md)将通用协作指南合入项目 RepoWiki。日常维护与阅读器安全边界见[维护同步与阅读器](references/maintenance.md)。
+接入或升级时，按[知识交付说明](references/delivery.md)将对应语言的通用协作指南合入项目 RepoWiki，并核对导航和人工修订。完整教程供读者按需查阅，日常任务直接读适用的规范和 Skill。维护与阅读器安全边界见[维护同步与阅读器](references/maintenance.md)。

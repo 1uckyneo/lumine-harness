@@ -47,4 +47,4 @@ When writing or reviewing RepoWiki articles, guides or technical reports, read `
 ./.lumine/cli wiki export --out dist            # Export a static site for HTTP hosting
 ```
 
-For adoption and upgrades, follow the [documentation handoff](references/delivery.md) to merge the shared collaboration guide into the project’s RepoWiki. See [maintenance](references/maintenance.md) for routine updates and reader safety.
+For adoption and upgrades, follow the [documentation handoff](references/delivery.md) to merge the shared guide in the project language into RepoWiki and check navigation and manual edits. Keep the tutorial available on demand. For routine work, read the applicable standards and Skills directly. See [maintenance](references/maintenance.md) for routine updates and reader safety.

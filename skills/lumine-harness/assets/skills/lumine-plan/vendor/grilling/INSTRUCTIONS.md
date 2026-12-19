@@ -1,31 +1,23 @@
 # Grilling — Lumine adaptation
 
-Interview the user thoroughly until you reach a shared understanding. Use this method for requested stress-testing or consequential uncertainty, conflict, or trade-offs; do not manufacture questions for already clear or settled work. Follow the project language and the user's requested interview pace. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Use this method for a requested stress test or for consequential uncertainty, conflicts or trade-offs. Work in the project language. Let the user finish sharing ideas before questioning them. Skip interviews for clear requests.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+## Map the decisions
 
-Format a round like so:
+Build a **design tree** of goals, choices and their dependencies. Include exceptions, constraints and changes that cross module boundaries. Test assumptions against a concrete scenario. Distinguish what the system does today from what the user wants it to do.
 
-```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+Investigate facts from available files and tools yourself, delegating when useful and available. A pending fact delays only decisions that depend on it. The user owns product choices.
 
-➡️ <your recommended answer>
+## Choose a round
 
----
+The **frontier** contains all decisions whose prerequisites are settled. By default, choose a coherent group of ready questions, starting with decisions that shape the overall direction or unlock several branches. Adjust the size of each round to the trade-offs involved. Number related questions, give a recommendation and explain its consequences. Phrase each question so that a clear “yes” accepts that recommendation.
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+Follow changes of pace immediately. The user may want to pause, start with a particular topic, answer one question at a time or see everything at once. A full list includes deferred and dependent questions, with missing prerequisites identified. Do not demand an answer that relies on an unresolved choice.
 
-➡️ <your recommended answer>
-```
+## Carry decisions forward
 
-Word each question so "yes" accepts your recommended answer.
+After each reply, update the design tree. A partial answer settles only what it covers. Keep unanswered or ambiguous questions open. A bare “yes” with no clear referent, silence or a change of topic does not accept a group of recommendations. Distinguish suggestions, rejected options and postponed decisions. If the user reverses a rule, follow its dependencies and reopen only affected decisions. Point out any conflict with manual edits before resolving it.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Keep discussion-only and read-only work in chat, including proposed glossary and decision changes. Once authorized to document the plan, reread current files and merge decisions and material open questions into the existing `docs/plans/<plan-name>/specs/` or applicable `tasks/` before the next round. Preserve manual edits and original source material. Apply the bundled domain-modeling module within the same permissions. Resume from the latest files, decisions and outstanding dependencies without repeating settled questions or creating a separate interview database.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it when delegation is available, or investigate it yourself; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
-
-A partial reply settles only what the user actually answered. Retain the unanswered or ambiguous questions as unresolved; silence is not agreement with a recommendation. A clear “yes” accepts the recommendation for the question it unambiguously refers to. Do not interpret a bare “yes” as accepting several different recommendations when its scope is unclear.
-
-After every reply round, write the answered direction into the active plan package's `specs/` or `tasks/` under `docs/plans/<plan-name>/` before asking the next round. Capture newly resolved domain terms and important enduring decisions immediately through the bundled domain-modeling module. Keep outstanding questions and their dependencies in the active `specs/` or `tasks/` files when needed to resume; do not create a separate interview database. For an explicitly read-only session or when the user asks to brainstorm without creating files yet, present the proposed changes without writing.
-
-The session is done when the frontier is empty and no pending factual exploration can open a downstream question: every relevant branch of the design tree visited, nothing left silently assumed. Do not silently narrow the user's scope to finish earlier. Present the resulting shared understanding and seek user confirmation before acting on it. This can be the existing Lumine stage-handoff confirmation of the concrete `specs/` or `tasks/` deliverable and next step; do not introduce an extra approval gate or repeat a valid confirmation. Answering interview questions or accepting recommendations is not approval to cross a stage, implement, commit, push, or publish.
+When the agreed scope is clear and has no unresolved prerequisites, present the shared understanding, any explicit deferrals and the proposed next action. Do not silently narrow scope to finish early. Use the existing Lumine stage handoff without adding a gate or repeating a valid confirmation. Answering questions or accepting recommendations alone does not authorize a stage transition, implementation, commit, push or release.

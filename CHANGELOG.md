@@ -9,6 +9,12 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.1.0 - 2026-12-20
+
+- Plan large changes across conversations. Group questions by what depends on the answer, follow the user's preferred pace, and carry confirmed changes through specs, designs, tasks and acceptance criteria. Agreement on a rule alone does not authorize implementation.
+- Learn the workflow in either language with two worked examples, from a new product to changes in an existing system. The guide also covers quick fixes, the Reader, handoffs and scoped sign-off.
+- Install only `lumine-harness` globally. Adoption supplies the four daily project Skills and short writing examples. During upgrades, the agent reconciles the shared guide with existing Wiki edits and links. CLI commands, plan structure and acceptance records remain compatible.
+
 ## 4.0.2 - 2026-12-17
 
 - Fix a 4.0.1 regression where an earlier approval could conceal an explicit withdrawal or conflicting human verdict in the same cell. Check current records with `./.lumine/cli plan check` and keep history outside the active summary.

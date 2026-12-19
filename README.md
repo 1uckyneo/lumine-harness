@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.0.2** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.1.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -46,19 +46,25 @@ If the agent finds existing test or build commands, it can suggest which ones to
 
 **The agent changes project files only after you approve the proposal.** Setup creates `lumine-plan`, `lumine-design`, `lumine-run`, and `lumine-knowledge` in `.agents/skills/` in the project’s language. These Skills upgrade with the project so the team can share the same version.
 
-After setup, open `docs/README.md` to find project knowledge and plans. The agent also adds the Lumine Collaboration Guide to the project’s RepoWiki. [Setup, upgrades, and recovery (Chinese)](docs/repowiki/architecture/接入升级与迁移机制.md)
+After setup, open `docs/README.md` to find project knowledge and plans. The agent also adds the Lumine Collaboration Guide to RepoWiki in the project’s language. Start there to see what each Skill does, which files you can edit, and how to check the results in the reader. [Setup, upgrades, and recovery (Chinese)](docs/repowiki/architecture/接入升级与迁移机制.md)
 
 ## Working with an agent
 
-You can go from the first idea to final acceptance in one conversation. **You don’t need to memorize paths, commands, or Skill names.** Tell the agent what you want to do and how far to go. It uses your request and the current state of the project to select a Skill and decide where to record the results.
+You can go from the first idea to final acceptance in one conversation. **You don’t need to memorize paths, commands, or Skill names.** Tell the agent what you want to do and how far to go. It uses your request and the current state of the project to select a Skill. If you only want to talk things through, it leaves the files alone.
 
 ### 1. Start with what you have
+
+**You have lots of ideas and haven’t settled on a first release**
+
+> I want a travel journal that works offline and syncs when I get back. I’d also like to write with my travel companions and share selected pages with friends. I’ll send several messages. Wait until I’m done, then help me sort through the ideas. Just discuss them for now. Don’t create any files.
+
+The agent waits until you finish, identifies which decisions depend on each other, then groups related questions. For example, whether two people can edit the same page offline affects how you handle conflicts during sync. You can decide who gets to edit in the first release and come back to sharing later.
 
 **You know some of the rules**
 
 > I want to export orders to Excel. Members can export their own orders, and managers can export orders from their department. I’m not sure what to do with more than 10,000 rows. Check the current code, flesh out the proposal, and ask me about the open decisions.
 
-The agent checks how permissions work in the code and RepoWiki, then identifies the decisions that need your input. If you just want to talk, add “Don’t create any files yet.”
+The agent checks how permissions work in the code and any available project docs, then identifies the decisions that need your input.
 
 **You have a one-line request and want a full draft**
 
@@ -70,15 +76,19 @@ The agent looks at the architecture and what it can reuse, then covers typical s
 
 > Read `docs/references/approval-draft.md` and the attached `approval-meeting-notes.md`. Compare both with the current implementation and flag any conflicts or missing details. Leave the originals alone.
 
-Replace the example path and attachment name with your own. You can also point to files outside the repository. The agent keeps the originals intact and records agreed rules in the specs. Absolute paths to local files outside the project stay out of shared docs.
+Replace the example path and attachment name with your own. You can also point to files outside the repository. The agent keeps the originals intact and records agreed rules in the specs when you ask it to write up the plan. Absolute paths to local files outside the project stay out of shared docs.
 
 ### 2. Discuss and revise the specs
 
-Suppose a manager oversees two departments. Can they export both departments’ orders in a single file? When a choice affects scope or acceptance criteria, the agent uses Lumine’s [built-in grilling process](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/grill.md) to ask focused questions and explain the consequences.
+Back to the order export. Suppose a manager oversees two departments. Can they export both departments’ orders in a single file? Lumine’s [built-in grilling process](skills/lumine-harness/assets/skills/lumine-plan/vendor/grilling/INSTRUCTIONS.md) helps the agent prioritize decisions that affect scope or acceptance criteria and explain the tradeoffs. At any point, you can say “Let’s focus on permissions,” “List all open questions,” or “Ask me one at a time.”
 
-> Let the manager select one department per export. Allow exactly 10,000 rows. Even one row over the limit should prompt the user to narrow the filters. Don’t silently export the first 10,000. Add both cases and their acceptance criteria to the spec.
+> Let’s settle one rule. The manager selects one department per export. Leave the row limit open. Add the rule to the spec and hold off on coding.
 
-Revise the spec as often as needed. In `specs/`, the agent keeps agreed rules separate from open questions. You can also edit the document yourself and ask the agent to reread it. **Before development, confirm the latest scope, key rules, technical choices, and acceptance criteria.**
+The row limit stays open. You can pick it up later.
+
+> Allow exactly 10,000 rows. Even one row over the limit should prompt the user to narrow the filters. Don’t silently export the first 10,000. Add both cases and their acceptance criteria to the spec.
+
+Revise the specs as often as needed. You can edit the files in `specs/` yourself and ask the agent to reread them. When a decision changes, the agent checks the affected specs, acceptance criteria, existing prototypes, and tasks against the new rule. **Approving one rule settles only that rule.** Before development, confirm the latest scope, key rules, technical choices, and acceptance criteria, and say when to start.
 
 ### 3. Try a prototype when you need to compare interactions
 
@@ -147,17 +157,19 @@ Once your individual decisions cover the full delivery, you don’t need to sign
 
 ### 6. Make a small fix, investigate a problem, or resume work
 
-Small, well-defined fixes, questions, and read-only investigations don’t need a new plan. In a new session, the agent can pick up from the existing specs, tasks, and recent changes.
+Small, well-defined fixes, questions, and read-only investigations don’t need a new plan. For small fixes, the agent reports review and verification results directly in its handoff. In a new session, the agent can reread the latest specs, tasks, and code changes to pick up open questions. Bring along any decisions that exist only in the previous chat.
 
 | Goal | What you can say |
 | --- | --- |
+| Take over a project | Trace the request from the Export button on the list page to the server. Show me where permissions are checked. |
 | Investigate only | Login returns HTTP 500. Find the cause and show me the relevant code. Don’t edit anything yet. |
+| Assess a refactor | Three places use similar filters. Compare their behavior and test coverage before recommending what to combine. |
 | Make a small fix | Change the “Export” button label to “Export report”. Leave everything else alone and run the tests. |
 | Resume work | Let’s pick up the department export feature. Tell me where we left off and what’s still open. |
 
 ### Walkthrough and project examples
 
-The [Lumine Collaboration Guide](skills/lumine-harness/references/en/collaboration-guide.md) follows an event registration and waitlist feature from the first conversation through spec revisions, prototype review, tasks, and acceptance. See [Stage handoff and confirmation](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/stage-handoff.md) for when the agent waits for approval.
+The [Lumine Collaboration Guide](skills/lumine-harness/references/en/collaboration-guide.md) walks through planning an offline travel journal from scratch and adding transfers between warehouses to an existing inventory system. Follow the conversations to see how one decision changes the specs, prototypes, tasks, and acceptance criteria. See [Stage handoff and confirmation](skills/lumine-harness/assets/locales/en/skills/lumine-plan/references/stage-handoff.md) for when the agent waits for approval.
 
 Both examples from this repository are in Chinese.
 
@@ -273,6 +285,8 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumi
 ### Upgrade each project
 
 **After updating the global Skill, upgrade each project separately.** Ask the agent to check the version and propose an upgrade. Upgrades preserve the existing RepoWiki and recovery records. If manual edits conflict with an update, keep the originals, review the differences and planned backups, and agree on a resolution before applying it. Check the version again afterwards.
+
+The installer updates managed project Skills and writing instructions. The agent merges the new Lumine Collaboration Guide into RepoWiki separately, preserving manual edits. Open the guide from `docs/README.md` after the upgrade to check the contents and links.
 
 If the reader is running, run `./.lumine/cli wiki reader restart` and refresh the page. Offline copies keep the content and layout from the time of export. Export a fresh copy to a new directory after upgrading.
 

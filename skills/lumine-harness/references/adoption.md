@@ -46,5 +46,7 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 
 接入后由 Agent 使用 `lumine-knowledge`，运行 `./.lumine/cli wiki blueprint --json`，对照源码、配置和现有文档复核候选主题与覆盖缺口，再按[建库与构图规范](../assets/skills/lumine-knowledge/references/建库与构图规范.md)记录已有模块和决定。按[交付说明](../assets/skills/lumine-knowledge/references/delivery.md)把[《Lumine 协作指南》](collaboration-guide.md)完整正文放进项目 RepoWiki。安装器保留已有知识，升级时由 Agent 核对受影响的内容，保留文档 ID 和链接。先将项目特有的有效补充合并到相应文章，再更新通用正文。遇到无法确定去向的人工修改，保留原稿并说明。
 
+项目只需一份与当前语言对应的通用指南。核对正文、摘要、章节链接、来源和阅读器入口，保留有效的本地规则。项目用法留在已有专题，指南和导航不追加定制案例。日常任务按需读取对应 Skill 和项目规范，无需把整篇教程列为每个阶段的必读资料。
+
 <!-- LH-ADOPT-05 -->
 完成后按 [检查与证据](runtime-checks.md) 运行 `./.lumine/cli verify`、`./.lumine/cli wiki audit` 与 `./.lumine/cli adapter check current` 验证分发、根解析和实际宿主状态，并从根 `AGENTS.md` 出发做冷启动验证：核对代表性任务能否准确路由到适用工程规范和四个日常 Skill（及可选 `dev-servers`），确认 **Lumine 阅读器**（`./.lumine/cli wiki reader start`）导航、离线 Mermaid 图解与源码抽屉正常。分别报告安装完成、自动化检查、运行/实机验证、知识覆盖、未验证项与下一步；迁移 `complete` 不表示内容齐备或人类验收完成。需要并行时读 [协作](worker-coordination.md)。

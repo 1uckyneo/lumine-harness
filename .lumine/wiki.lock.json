@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-17T04:08:31.380Z",
+  "updatedAt": "2026-12-19T16:12:08.971Z",
   "documents": {
     "lumine-adapters": {
       "path": "docs/repowiki/architecture/宿主适配与能力边界.md",
@@ -103,8 +103,8 @@
     },
     "lumine-adoption": {
       "path": "docs/repowiki/architecture/接入升级与迁移机制.md",
-      "docHash": "082b1fea6c3ded52513a4145ad5bd10fdac6963fc8fab3425f17a3c75afbfa31",
-      "syncedAt": "2026-12-17T04:08:31.380Z",
+      "docHash": "da2600bdd10b0f68a7c017fad7871ba076b3a1677589dd520780d4958a4e45b6",
+      "syncedAt": "2026-12-19T16:04:52.605Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -114,19 +114,19 @@
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/references/delivery.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-knowledge/references/delivery.md",
-          "fileHash": "b26606095f8224de27fccda007be3fbf4acac40d79ee1879bdef55b326e756d2"
+          "fileHash": "fd9813bcafbc84f62ad2ff90a94aaf3ef65d95ba512f10af0ac481853e9920c5"
         },
         "project:skills/lumine-harness/references/adoption.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/references/adoption.md",
-          "fileHash": "02b703d948fc0f76b5e1dc2cd221eace5b5bbdabaa79e4f75ad0e57f8a6d02c2"
+          "fileHash": "9fe17067764dba8778910dd16973b055b746abba81247704a91df411a12d123b"
         },
         "project:skills/lumine-harness/scripts/harness-manager-main.mjs#createProposal": {
           "repoId": "project",
           "path": "skills/lumine-harness/scripts/harness-manager-main.mjs",
           "symbol": "createProposal",
-          "fileHash": "a0858c4b770a04ab3bc2d6a40b7e3b74e20ae789eb1ac6d0f9dbc95873590ad3",
-          "symbolHash": "357c6531fcf5f5ee056f0bd614b26f30ed224af3e0e966b402c88971fe4d8b7d"
+          "fileHash": "b3efbad054077c88fb720cf8a79328cfbb8bfa31e0a4692053a28a22efcc27d3",
+          "symbolHash": "e3b9440ff0dbafd865ee49e68968d1da16458019a233df4152a36faccd280490"
         },
         "project:skills/lumine-harness/src/harness/core/instruction-entrypoints.ts#checkInstructionEntrypoints": {
           "repoId": "project",
@@ -158,14 +158,14 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "applyProposal",
-          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
+          "fileHash": "3ddbca875a603ae0c88386107b76d540bf32f1c6dab5b7098e7505abf9a61ebc",
           "symbolHash": "5a91c7013b18aca8a798635cce41383bbb0a1a4d63de3ef4791b27b43de41c71"
         },
         "project:skills/lumine-harness/src/scripts/harness-manager-main.ts#createProposal": {
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "createProposal",
-          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
+          "fileHash": "3ddbca875a603ae0c88386107b76d540bf32f1c6dab5b7098e7505abf9a61ebc",
           "symbolHash": "50e3b93bf6285d5e07cea4d48a8b257e79c0b961efb1b11a5a4868d466f65f97"
         },
         "project:skills/lumine-harness/src/scripts/harness-manager.ts": {
@@ -177,8 +177,8 @@
     },
     "lumine-anti-bloat-charter": {
       "path": "docs/repowiki/guides/架构演进与反膨胀宪章.md",
-      "docHash": "a07f3e2d336561895919b80d3982cbad710d45aa63cd2b95abe2365d109ab869",
-      "syncedAt": "2026-12-17T03:26:30.189Z",
+      "docHash": "e407f85083654e4425850233856a3366ac01cfe468c9da59c68aafabdcc46771",
+      "syncedAt": "2026-12-19T16:04:52.605Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -196,7 +196,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/harness/core/plans-manager.ts",
           "symbol": "listPlanPackages",
-          "fileHash": "c36f751a1db4b796cc10ff27b74845568393b38debf67033c7e148e2d4ff0b93",
+          "fileHash": "f3f3af5ad9776b00d7a968241e90955c9b602e8c0fbcb41b1eef06b9a1c6ffe7",
           "symbolHash": "d8dff4864760c2cefb50e8e00fbd2b608a2cadbec194f47b79716abd8b77f4f4"
         },
         "project:skills/lumine-harness/src/harness/core/workspace-gate.ts#evaluateWorkspaceStopGate": {
@@ -225,7 +225,7 @@
     "lumine-architecture": {
       "path": "docs/repowiki/architecture/构建分发与多仓架构.md",
       "docHash": "a6e8ebe6f259468f1292d1826e785a3ebf0dda6fbdec96de61fa491b85870da0",
-      "syncedAt": "2026-12-17T04:08:31.380Z",
+      "syncedAt": "2026-12-19T16:04:52.605Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -269,7 +269,7 @@
         "project:scripts/check-skill-install.test.ts": {
           "repoId": "project",
           "path": "scripts/check-skill-install.test.ts",
-          "fileHash": "b880a9b8ff863f081bb2d75d9242e82873afeef9bf06b5e69ee147e58239fcbf"
+          "fileHash": "4b855e1afcbf1a27d471615f3925f6fb0e9fa6addd3af97f1d32286a20b110f1"
         },
         "project:scripts/check-skill-package.test.ts": {
           "repoId": "project",
@@ -286,7 +286,7 @@
         "project:skills/lumine-harness/assets/skills/lumine-plan/vendor/SOURCE.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/vendor/SOURCE.md",
-          "fileHash": "fea1a0c529b11ef1884fd56d802629e1a36d8048e3bd8b09582bbbc412f7d1b1"
+          "fileHash": "6a98e32b1594ba801b3174942a748c43b86018c256ee328e02995a617b2d692a"
         },
         "project:skills/lumine-harness/src/harness/core/node-runtime.ts": {
           "repoId": "project",
@@ -337,7 +337,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "sourceMap",
-          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
+          "fileHash": "3ddbca875a603ae0c88386107b76d540bf32f1c6dab5b7098e7505abf9a61ebc",
           "symbolHash": "9da01fcee1649df0e1532a7c865428a189aecff03343f1045e5a5244c2410975"
         },
         "project:tsdown.config.ts": {
@@ -349,8 +349,8 @@
     },
     "lumine-collaboration-guide": {
       "path": "docs/repowiki/guides/Lumine协作开发指南.md",
-      "docHash": "0e313b2b1a6d38e89524672a3d986afbe8a69c3a7ae2a8525ad570684bd2fba6",
-      "syncedAt": "2026-12-17T03:28:24.659Z",
+      "docHash": "ea15ee2a22f816dd07c04166746494a26f4b9cfe75221149af2d041cfd93e946",
+      "syncedAt": "2026-12-19T16:12:08.971Z",
       "sources": {
         "project:skills/lumine-harness/assets/root/AGENTS.md": {
           "repoId": "project",
@@ -360,44 +360,44 @@
         "project:skills/lumine-harness/assets/skills/lumine-design/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-design/SKILL.md",
-          "fileHash": "a33414fc10063a80c04a6ae7c289b97a2bbfec89d3235dcbe448cb6220629d6a"
+          "fileHash": "e14c0a4bc693bdf4af4c2dd7e91967f1005f15debda2ee2f023fa71253a6cc37"
         },
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md",
-          "fileHash": "18d95722cabb67c9dd67a7ef2c6598f0aa23b3d5f98795974b78e738c828973e"
+          "fileHash": "50c0371a3edac2f2a64482e36dfc9bc463a41e56ad6ce1abccf48a25220571e4"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/SKILL.md",
-          "fileHash": "f39fac69d539b813a30ca810f33bdf1a7b1cf164e8beb2cab29204eaa3ec6b7d"
+          "fileHash": "62da323bf1afd0686f72d8d8b679a482b08bf23c3f14e48e877a1c8134bb79d1"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md",
-          "fileHash": "a4e6093418af157766e51e3bb1417f7bb3a7f23c798ec724c5b9a35c0812843d"
+          "fileHash": "45de26b46017a91c82455e310124dcd7109570b4da1973deee15a058007bad97"
         },
         "project:skills/lumine-harness/assets/skills/lumine-run/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-run/SKILL.md",
-          "fileHash": "fb212c897039f5df9e8e1739ddebea74ba2cb7e5a59d6944fa9658fc85db50dc"
+          "fileHash": "30089c3c569fe7a51cebdacfb53036eb62ac356ec86bd5aa256e609b33011ce9"
         },
         "project:skills/lumine-harness/references/collaboration-guide.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/references/collaboration-guide.md",
-          "fileHash": "a1b263de7f0b0dadc01f4f735527bc1ddcddead6c4ab3a393ba8117a7ac0165f"
+          "fileHash": "2c2da1fc628485e394bcc18d1880553c7e4ab686c964eee2398d63bd7510a9a5"
         }
       }
     },
     "lumine-command-guide": {
       "path": "docs/repowiki/guides/常用指令与阅读器.md",
       "docHash": "74ba5e465b745d02b50da256e350b3b1af4b1383667a7f755c09ec3c81b3768d",
-      "syncedAt": "2026-12-17T03:26:30.189Z",
+      "syncedAt": "2026-12-19T16:04:52.605Z",
       "sources": {
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md",
-          "fileHash": "18d95722cabb67c9dd67a7ef2c6598f0aa23b3d5f98795974b78e738c828973e"
+          "fileHash": "50c0371a3edac2f2a64482e36dfc9bc463a41e56ad6ce1abccf48a25220571e4"
         },
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/references/maintenance.md": {
           "repoId": "project",
@@ -439,8 +439,8 @@
     },
     "lumine-project-overview": {
       "path": "docs/repowiki/README.md",
-      "docHash": "e2b122deb457681722e19dee6571894183d42d044e713f250c0b961f9578eb45",
-      "syncedAt": "2026-12-17T04:08:31.380Z",
+      "docHash": "ca4d98f94f94f11210e0b56052192fc2a439cecba9deab0cf751fdab1c866a6c",
+      "syncedAt": "2026-12-19T16:04:52.605Z",
       "sources": {
         "project:AGENTS.md": {
           "repoId": "project",
@@ -450,12 +450,12 @@
         "project:README.zh-CN.md": {
           "repoId": "project",
           "path": "README.zh-CN.md",
-          "fileHash": "e3ba6fb3da97f3f61240ebdb589a3008c4ad4f1025a5eaaa750c6bdbe3c4fdca"
+          "fileHash": "9cd26385b9cd7008db4fc16deddc9f415271ac8a7c702fc6d6ff14f4c025c563"
         },
         "project:docs/README.md": {
           "repoId": "project",
           "path": "docs/README.md",
-          "fileHash": "5e934487b26ceb7b05d5c523b90a52f029d5154be5de5e8c4ae4aebf72c787fe"
+          "fileHash": "83c14f7d7158fc989883194d6af819cdd529f9d54a3195b1f61ce1b17d9b34a5"
         },
         "project:skills/lumine-harness/src/browser/reader.tsx#ReaderApp": {
           "repoId": "project",
@@ -513,7 +513,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/scripts/harness-manager-main.ts",
           "symbol": "createProposal",
-          "fileHash": "915a76b941c27a979029072b1edff31c88210e66583b700c51ede432758c8247",
+          "fileHash": "3ddbca875a603ae0c88386107b76d540bf32f1c6dab5b7098e7505abf9a61ebc",
           "symbolHash": "50e3b93bf6285d5e07cea4d48a8b257e79c0b961efb1b11a5a4868d466f65f97"
         }
       }
@@ -828,43 +828,48 @@
     },
     "lumine-workflow": {
       "path": "docs/repowiki/architecture/Skill体系与工作流.md",
-      "docHash": "cb3def5cda804a179ec41f93d8476126ae19048fb303096e7cdab46fe4ec7dc2",
-      "syncedAt": "2026-12-17T03:28:24.659Z",
+      "docHash": "74b25636e1f2b2653a140b8a99c5db9c74f43b2fa602ae7e9d006f028fc4c6ef",
+      "syncedAt": "2026-12-19T16:12:08.971Z",
       "sources": {
         "project:skills/lumine-harness/assets/skills/lumine-design/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-design/SKILL.md",
-          "fileHash": "a33414fc10063a80c04a6ae7c289b97a2bbfec89d3235dcbe448cb6220629d6a"
+          "fileHash": "e14c0a4bc693bdf4af4c2dd7e91967f1005f15debda2ee2f023fa71253a6cc37"
         },
         "project:skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md",
-          "fileHash": "18d95722cabb67c9dd67a7ef2c6598f0aa23b3d5f98795974b78e738c828973e"
+          "fileHash": "50c0371a3edac2f2a64482e36dfc9bc463a41e56ad6ce1abccf48a25220571e4"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/SKILL.md",
-          "fileHash": "f39fac69d539b813a30ca810f33bdf1a7b1cf164e8beb2cab29204eaa3ec6b7d"
+          "fileHash": "62da323bf1afd0686f72d8d8b679a482b08bf23c3f14e48e877a1c8134bb79d1"
+        },
+        "project:skills/lumine-harness/assets/skills/lumine-plan/references/grill.md": {
+          "repoId": "project",
+          "path": "skills/lumine-harness/assets/skills/lumine-plan/references/grill.md",
+          "fileHash": "33eba453940e0243dbd36425371f2205c212b3cf54234da375851d0b9b9a44c7"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md",
-          "fileHash": "a4e6093418af157766e51e3bb1417f7bb3a7f23c798ec724c5b9a35c0812843d"
+          "fileHash": "45de26b46017a91c82455e310124dcd7109570b4da1973deee15a058007bad97"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/vendor/domain-modeling/INSTRUCTIONS.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/vendor/domain-modeling/INSTRUCTIONS.md",
-          "fileHash": "56d4ee9fd5a66bb7e5017575066c317aa6e42230f9f02365851a794edef68f77"
+          "fileHash": "7525ed068b5ccd760b94794f924de07c941200120b49363d8b91af15b4a0c5a5"
         },
         "project:skills/lumine-harness/assets/skills/lumine-plan/vendor/grilling/INSTRUCTIONS.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-plan/vendor/grilling/INSTRUCTIONS.md",
-          "fileHash": "b532555dea310c32abe025f0d7d824e581f1208e2ea8ccac0eb6adcb72162c37"
+          "fileHash": "5a6dd558ebcb5b6e6f8b95a3f9fe945970464f3a247085dff537df31429584fe"
         },
         "project:skills/lumine-harness/assets/skills/lumine-run/SKILL.md": {
           "repoId": "project",
           "path": "skills/lumine-harness/assets/skills/lumine-run/SKILL.md",
-          "fileHash": "fb212c897039f5df9e8e1739ddebea74ba2cb7e5a59d6944fa9658fc85db50dc"
+          "fileHash": "30089c3c569fe7a51cebdacfb53036eb62ac356ec86bd5aa256e609b33011ce9"
         },
         "project:skills/lumine-harness/src/harness/core/phase-router.ts#suggestHarnessPhases": {
           "repoId": "project",
@@ -877,7 +882,7 @@
           "repoId": "project",
           "path": "skills/lumine-harness/src/harness/core/plans-manager.ts",
           "symbol": "listPlanPackages",
-          "fileHash": "d9a7d5acd3e4de74f0c73b6f8aa974acd726038a5358a5b034a8ddf132a02158",
+          "fileHash": "f3f3af5ad9776b00d7a968241e90955c9b602e8c0fbcb41b1eef06b9a1c6ffe7",
           "symbolHash": "d8dff4864760c2cefb50e8e00fbd2b608a2cadbec194f47b79716abd8b77f4f4"
         },
         "project:skills/lumine-harness/src/harness/core/session-context.ts#buildSessionStartContext": {
