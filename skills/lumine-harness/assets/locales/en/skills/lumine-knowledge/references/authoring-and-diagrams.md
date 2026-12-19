@@ -27,12 +27,15 @@ Declare `pillars` only for questions the text answers. The Reader links to the f
 
 1. Run `./.lumine/cli wiki blueprint --json` to inspect the repository, key modules and declarations and possible matches across nine topics. Check dependency versions against manifests and lockfiles. Show only relevant dependency relationships on overview pages and `html lumine` canvases.
 2. **Topic & Navigation Planning**: Map applicable topics (`overview`, `structure`, `tech-stack`, `architecture`, `features`, `data-model`, `interfaces`, `decisions`, `operations`) into `.lumine/wiki-navigation.json`. Skip `not_applicable` topics rather than creating empty stubs.
-3. **Source-Anchored Writing**: Keep minimal Frontmatter (`id`, `title`, `summary`, `question`, `pillars`, optional `relations`/`watch`) with zero trailing machine JSON blocks. Link code directly with `[symbolName](source://path/to/file.ts#symbolName)`; always use `symbol` or exact line ranges for files over 300 lines.
+3. **Source-Anchored Writing**: Keep minimal Frontmatter (`id`, `title`, `summary`, `question`, `pillars`, optional `relations`/`watch`) with zero trailing machine JSON blocks. Link specific behavior to a symbol such as `[load](source://src/file.ts#load)` or a precise range, especially in files over 300 lines. Map responsibilities to source links in a table or `codemap`. A file index can open whole files. Avoid duplicate indexes and confirm each destination explains the behavior.
+   - Check what question each neighboring page answers. Link business rules, implementation and operational risks across pages. Cite evidence for decisions and leave unknown reasons open.
 4. **Review and refresh.** Run `./.lumine/cli wiki sync <doc-id> ...` for reviewed pages only. Reserve `--all` for a complete review. Run `./.lumine/cli wiki audit` and resolve broken source and diagram references. Use judgment on missing topics, dense text and other warnings. Check that a new reader can answer the page’s question and follow its links.
 
 ## 3. Architecture diagrams, dependency tables, and short labels
 
-Lumine Reader handles offline Mermaid flowchart routing and spacing. In preview, trace each arrow. Check the padding above and below each group title separately from the gaps between neighboring group borders.
+Give each diagram one question. Show ownership or dependencies in a relationship diagram and sequence or branching in a flowchart. When entry points and paths vary independently, list combinations in a table first. Draw a single action with multiple effects as one step. Explain shared constraints once beside the diagram. Include exceptions that change the outcome.
+
+At article width, follow each condition, loop and join to its destination. Check type size, arrowheads, labels and group titles for overlaps. Try a vertical layout or separate questions if a long chain is too wide. Zoom in for details and check offline output when relevant. Static counts cannot verify routing or meaning.
 
 1. **Start with the reader’s question.** Start the overview with the system’s purpose, key actors and how they work together. Point readers to code by development task. When describing module responsibilities and boundaries, identify direct dependencies and pending integrations. For runtime behavior, trace a specific request or asynchronous job to its outcome, distinguishing user entry points from background processes. Choose sections or pages as needed and cross-link them. Add a diagram only when it answers a new question.
 2. **Make dependencies verifiable.** Use the title or text to distinguish design relationships, manifest declarations, source imports (flag type-only imports), and actual calls. Verify each independently. Never infer calls from declarations or imports. If lines crowd the diagram, focus on one module or scenario, state the scope, and link to a matrix or table listing all direct dependencies by consumer. Explain the axes, scope, status labels and symbols for missing values next to the table, including on narrow screens. Reuse an `html lumine` canvas if readers need to switch modules or scenarios.
@@ -42,6 +45,6 @@ Lumine Reader handles offline Mermaid flowchart routing and spacing. In preview,
 
 ## 4. Anti-Wall-of-Text & 5-Color GFM Alerts
 
-- Break sections exceeding 1,200 characters of unbroken prose with subheadings, tables, Mermaid diagrams, `yaml lumine` blocks (`codemap`, `decision`, `comparison`, `tabs`, `steps`), or inline `html lumine` canvases.
+- For `WALL_OF_TEXT`, read the flagged paragraphs together. Use lists for steps, tables for conditions, and Mermaid, `yaml lumine` or `html lumine` for complex relationships. Add task links to long references. Split topics when readers can use them independently.
 - Use pure Markdown 5-color GFM Alerts (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`) for key takeaways, invariants, and hazards—never hand-written inline `<div style="...">`, and never stack or nest alerts.
 - Keep `AGENTS.md`-authorized engineering standards intact; ordinary knowledge synchronization must never weaken standards or turn confirmed terms into proof of implementation.

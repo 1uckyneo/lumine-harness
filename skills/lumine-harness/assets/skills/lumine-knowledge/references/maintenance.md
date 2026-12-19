@@ -59,6 +59,6 @@ Lumine Runtime 原生提供受控后台生命周期命令（状态记录在 `.lu
 
 1. **先用 `wiki lens` 定位影响与结构信号**：代码交付后运行 `./.lumine/cli wiki lens --range working`，核对命中的符号、受影响的 RepoWiki 页面以及「结构信号（未覆盖改动模块）」。文档有改动、来源指纹为 `current` 时，Agent 仍应核实正文与图解能否准确反映当前行为。若仅格式化或注释变动且行为不变，核实后执行 `./.lumine/cli wiki sync <doc-id> ...` 仅刷新已核对的页面，全库复核后才用 `--all`；若角色、条件、状态、接口或行为有变，必须同步更新正文、图解、摘要与符号锚点。
 2. **按内容类型升格并做里程碑结构复核**：实施时同步已核实的变化。全部签收后，复核还有哪些长期知识需要补充，按需更新 `docs/repowiki/`（产品功能与业务规则进 `features/`；现有架构与模块内取舍进 `architecture/`；跨模块/选型类全局 ADR 进 `decisions/`，小项目可就近放 `architecture/`；规范与运维进 `guides/`）。每次里程碑归档前逐项复核结构：是否有新模块需要新文档、是否有文档触发 `DOC_TOO_BROAD` 或覆盖多主题该拆、是否有过薄文档该合、标题是否失配该改名、是否放错目录、`.lumine/wiki-navigation.json` 是否同步调整（拆合改名一律保留稳定 `id`、用 `git mv` 并修引用），复核结论记入 `validation/`，再执行 `./.lumine/cli plan archive <方案名称>`。归档成功后，按 `lumine-run` 同步进行中和已归档两份方案目录。
-3. **验证闭环**：修订后运行 `./.lumine/cli verify` 与 `./.lumine/cli wiki audit`，并核实阅读器导航、图解和源码抽屉无异常。
+3. **复核改动。** 运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki audit`。按[建库与构图规范](建库与构图规范.md)检查受影响的目录、链接落点和实图。修改公共渲染规则时，扩大到现有图集和可能受影响的导出方式。报告看过的范围和无法实测的部分。
 
 建库、命名与 Mermaid 构图规范见 [建库与构图规范](建库与构图规范.md)，结构化视图与交互画布细则见 [阅读表达](阅读表达.md)。

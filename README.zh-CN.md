@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v4.3.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.4.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -235,9 +235,9 @@ Agent 会按任务选用以下四个日常 Skill。
 
 接手项目时，可从概览了解技术栈和运行条件。目录中的现行文章明确标注了技术栈时，首页会提供「查看技术栈」入口。也可以让 Agent 从一次操作查到数据存放位置、访问条件和恢复办法。页末「知识维护」区分主题声明与待核实的线索，验收结果见项目方案。
 
-在 RepoWiki 中搜索文档、看架构图、对照源码。点击 `source://path#symbol` 链接可以在侧边栏直接查看对应代码。文件和符号的指纹统一保存在 `.lumine/wiki.lock.json`。运行 `./.lumine/cli wiki audit` 可以检查文档覆盖范围、链接和源码引用。
+在 RepoWiki 中搜索文档、看架构图、对照源码。点击 `source://path#symbol` 链接可以在侧边栏直接查看对应代码。文件和符号的指纹统一保存在 `.lumine/wiki.lock.json`。运行 `./.lumine/cli wiki audit` 可以检查文档覆盖范围、链接和源码引用。遇到篇幅或图解提醒时，按读者看到的尺寸检查原文。
 
-- **Mermaid 图解**支持离线查看。流程图优先用直线和直角折线，给分组标题留出空间。分支或回路用曲线更清楚时也可以调整。放大图解后可以逐步高亮节点。
+- **Mermaid 图解**支持离线查看。流程图优先直连，转弯时尽量少折，避开条件文字和分组标题。宽图可以在正文内横向滚动，也可以放大查看。分支或回路用曲线更清楚时也可以调整。放大图解后可以逐步高亮节点。
 - **内置结构化组件**用 `yaml lumine` 编写，适合代码地图、决策卡等常见内容。
 - **自定义交互演示**用 `html lumine` 嵌入，画布默认展开。普通 `yaml` 和 `html` 代码块只展示源码。已有文档中的 `lumine-view` 和 `lumine-html` 仍可正常显示。
 

@@ -49,19 +49,14 @@ relations:
 
 ```mermaid
 flowchart TD
-  subgraph pre["开工前审阅方案"]
-    U["听完想法，按需分批讨论"] -->|整理方案| P["lumine-plan 修订 specs/"]
-    P -->|涉及界面取舍| D["lumine-design 设计界面或交互"]
-    D -.->|写回交互规则和预览链接| P
-    P -->|确认规格后| T["lumine-plan 在 tasks/ 拆解任务"]
-  end
-  subgraph exec["实施、审查与验收"]
-    T -->|获准开工| R["lumine-run 实施与基础验证"]
-    R --> Review["涉及界面先审 UI，再审代码，修复并复验"]
-    Review --> V["最终验证与知识同步，结果记入 validation/"]
-    V -->|用户签收后| K["lumine-knowledge 核对长期知识"]
-    K --> F["lumine-run 归档方案并更新目录"]
-  end
+  U[提出想法，按需分批讨论] --> P[lumine-plan 修订规格]
+  P -->|按需设计| D[lumine-design 制作或调整设计]
+  D -.->|写回规格| P
+  P -->|方案确认| T[lumine-plan 拆解任务]
+  T -->|获准开工| R[lumine-run 实施、审查和复验]
+  R --> V[lumine-knowledge 核对长期知识]
+  V --> Report[lumine-run 记录证据并交付验收]
+  Report -->|全部签收且需要归档| F[lumine-run 归档方案并更新目录]
 ```
 
 ## Agent 如何识别请求

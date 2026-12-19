@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.3.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.4.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -237,9 +237,9 @@ Replace `start` with `status`, `restart`, or `stop` to check, restart, or stop t
 
 Start with the overview for the stack and runtime requirements. When a current article in the reading order explicitly declares the tech stack topic, the home page links to it. Ask the agent to trace an action to where data is stored, who can access it and how to restore it. “Knowledge maintenance” distinguishes topic declarations from possible matches. Check the plan for acceptance results.
 
-Search articles, explore architecture diagrams, and inspect code. Follow a `source://path#symbol` link to open the relevant code in the source drawer. Lumine keeps file and symbol fingerprints in `.lumine/wiki.lock.json`. Run `./.lumine/cli wiki audit` to check documentation coverage, links, and source references.
+Search articles, explore architecture diagrams, and inspect code. Follow a `source://path#symbol` link to open the relevant code in the source drawer. Lumine keeps file and symbol fingerprints in `.lumine/wiki.lock.json`. Run `./.lumine/cli wiki audit` to check documentation coverage, links, and source references. Treat length and diagram warnings as prompts to review the page at reading size.
 
-- **Mermaid diagrams** work offline. Flowcharts favor straight lines and right-angle turns with space around group titles. Use curves where they make branches or loops easier to follow. Zoom in to highlight nodes step by step.
+- **Mermaid diagrams** work offline. Flowcharts favor straight lines and short right-angle routes around labels and group titles. Scroll wide diagrams within the page or open the larger view. Use curves where they make branches or loops easier to follow. Zoom in to highlight nodes step by step.
 - **Built-in views** use `yaml lumine` for code maps, decision cards, and other structured content.
 - **Custom interactions** use `html lumine` for embedded demos that open by default. Plain `yaml` and `html` blocks display source code. The reader still supports `lumine-view` and `lumine-html` in existing docs.
 

@@ -1,4 +1,5 @@
 import { parseDocument } from 'yaml';
+import { markdownStructure } from './sections.ts';
 
 export const canvasHeight = { min: 180, max: 1200 } as const;
 
@@ -281,20 +282,10 @@ export function lumineFenceKind(info: string): 'view' | 'html' | undefined {
 /** Keep nested examples inside longer code fences inert. Lines are one-based. */
 export function* markdownFences(markdown: string) {
   const lines = markdown.split('\n');
-  let fence: { marker: string; start: number; info: string } | undefined;
-  for (const [index, line] of lines.entries()) {
-    if (!fence) {
-      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.trimEnd());
-      if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
-        fence = { marker: open[1], start: index, info: open[2].trim() };
-      }
-      continue;
-    }
-    const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
-    if (!close || !close[1].startsWith(fence.marker)) continue;
-    const { start, info } = fence;
-    yield { info, line: start + 1, endLine: index + 1, value: lines.slice(start + 1, index).join('\n') };
-    fence = undefined;
+  for (const block of markdownStructure(lines)) {
+    if (block.kind !== 'fence') continue;
+    const { start, end, info } = block;
+    yield { info, line: start + 1, endLine: end + 1, value: lines.slice(start + 1, end).join('\n') };
   }
 }
 

@@ -447,6 +447,36 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     '  A[依赖版本] --> S', '  A --> P', '```', '',
     // Keep the label above the four branches and the decision above the merge.
     // These two guide topologies used to miss the rectangular routing pass.
+    '```mermaid', '%% id: choices', 'flowchart TD',
+    '  A[检查身份] -->|允许| B[加载内容]', '  A -->|拒绝| C[给出提示]', '```', '',
+    '```mermaid', '%% id: ports', 'flowchart TD',
+    '  A[审查项目资料] --> B[程序检查]', '  A --> C[内容审查]',
+    '  B --> D[核对链接和文件]', '  B --> E[检查折点和碰撞]',
+    '  C --> F[核对技术事实]', '  C --> G[检查阅读顺序]', '  C --> H[评估图解]',
+    '  D --> I[综合判断需要改善的内容]', '  E --> I', '  F --> I', '  G --> I', '  H --> I', '```', '',
+    '```mermaid', '%% id: seven', 'flowchart LR',
+    ...Array.from({ length: 7 }, (_, i) => `S{选择} -->|选项 ${i}| A${i}[节点 ${i}]`),
+    ...Array.from({ length: 7 }, (_, i) => `A${i} -->|条件 ${i}| E[汇总结果]`), '```', '',
+    '```mermaid', '%% id: recovery', 'flowchart TD',
+    '  Inspect[预检并生成提案] -->|确认提案| Check[核对目标身份与文件哈希]',
+    '  Check -->|一致| Apply[备份并逐项写入]', '  Apply -->|中断后续跑| File{文件内容}',
+    '  File -->|原内容或本次写入| Apply', '  File -->|另有修改| Keep[保留修改并报告冲突]',
+    '  Apply -->|完成| Verify[验证并收尾]', '  Apply -->|选择回滚| Undo[仅撤销仍匹配的改动]', '```', '',
+    '```mermaid', '%% id: retry', 'flowchart TD',
+    '  Start[登记变更请求] --> Plan[确定修改范围和提交日期]',
+    '  Plan --> Edit[完成本次内容的修改] --> Review[申请人核对修改]',
+    '  Review -->|全部通过| Done[关闭本次申请]',
+    '  Review -->|仍需调整| Again[保留意见并安排修改]', '  Again --> Plan', '```', '',
+    '```mermaid', '%% id: feedback', 'flowchart LR',
+    '  A[收到修改建议] --> B[重新安排修改] --> C[完成修改] --> D[检查提交]',
+    '  D -->|通过| E[记录结果] --> F[发布本次内容]',
+    '  D -->|未通过| G[保留意见并继续修改]', '  G --> B', '```', '',
+    '```mermaid', '%% id: crossing', 'flowchart TB',
+    '  subgraph Sources["选择入口"]', '    A[从草稿开始]', '    B[直接创建]', '  end',
+    '  subgraph Steps["按已有记录生成（普通与高级）"]',
+    '    C[整理条目和操作记录] --> D[逐项检查] --> E[保存]', '  end',
+    '  subgraph Direct["直接导入"]', '    F[选择文件] --> G[核对导入内容]', '  end',
+    '  A -->|使用记录| C', '  B -->|重新填写| C', '  A -->|导入草稿| F', '  B -->|从文件创建| F', '```', '',
     '```mermaid', '%% id: onboarding', 'flowchart TD',
     '  A[全局安装 lumine-harness] --> B[检查项目，提出接入方案]',
     '  B -->|你确认后| C[在 .agents/skills/ 生成四个日常 Skill]',
@@ -540,6 +570,58 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
     }
   };
 
+  // Check the path that readers actually see, including after export.
+  const checkRouting = async (scope: Locator, kind: string) => {
+    await expect(scope.locator('path.flowchart-link').first()).toBeAttached();
+    const defects = await scope.evaluate((e, kind) => {
+      const problems: string[] = [];
+      const lines = Array.from(e.querySelectorAll<SVGPathElement>('path.flowchart-link'));
+      const labels = Array.from(e.querySelectorAll<SVGGElement>('g.edgeLabel .label, .cluster-label'))
+        .filter(label => label.textContent?.trim());
+      if (kind === 'seven') {
+        const tips = lines.slice(-7).map(p => p.getPointAtLength(p.getTotalLength()).y);
+        if (lines.length !== 14 || tips.some((y, i) => i > 0 && y - tips[i - 1] < 6.9))
+          problems.push('crowded or unordered seven-way join');
+      }
+      if (kind === 'retry') {
+        const direct = lines.find(p => p.dataset.id === 'L_Review_Done_0');
+        if (!direct || direct.getBBox().width > 0.5) problems.push('detour on a clear vertical exit');
+      }
+      if (kind === 'recovery') {
+        const fork = lines.filter(p => p.dataset.id?.startsWith('L_Apply_')).map(p => p.getPointAtLength(0).x);
+        if (fork.length !== 3 || fork.some((x, i) => i && x <= fork[i - 1])) problems.push('crossed recovery branches');
+      }
+      if (kind === 'ports') {
+        const join = lines.slice(-5).map(p => [p.getPointAtLength(0).x, p.getPointAtLength(p.getTotalLength()).x])
+          .sort((a, b) => a[0] - b[0]);
+        if (lines.length !== 12 || join.some((pair, i) => i && pair[1] - join[i - 1][1] < 10))
+          problems.push('unordered or shared join');
+        const fork = lines.slice(4, 7).map(p => p.getPointAtLength(0).x);
+        if (new Set(fork).size !== 3) problems.push('shared fork');
+      }
+      for (const path of lines) {
+        const id = path.dataset.id!, d = path.getAttribute('d')!;
+        const route = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+        const turns = route.slice(1).map(([x, y], i) => Math.sign(x - route[i][0]) + 2 * Math.sign(y - route[i][1]))
+          .filter(Boolean).filter((d, i, a) => !i || d !== a[i - 1]).length - 1;
+        if (kind !== 'crossing' && turns > 2) problems.push(id + ' staircase');
+        const matrix = path.getScreenCTM()!;
+        const samples = Array.from({ length: Math.ceil(path.getTotalLength() / 2) },
+          (_, i) => path.getPointAtLength(i * 2).matrixTransform(matrix));
+        for (const label of labels) {
+          const { left, top, right, bottom } = label.getBoundingClientRect();
+          const hit = samples.some(p => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom);
+          if (hit !== (id === label.dataset.id)) problems.push(id + ' / ' + label.textContent);
+        }
+        const length = path.getTotalLength();
+        const tip = path.getPointAtLength(length), prev = path.getPointAtLength(length - 6);
+        if (Math.max(Math.abs(tip.x - prev.x), Math.abs(tip.y - prev.y)) < 5.9) problems.push(id + ' marker');
+      }
+      return problems;
+    }, kind);
+    expect(defects).toEqual([]);
+  };
+
   const checkDiagrams = async () => {
     const split = page.locator('figure#split');
     const edges = split.locator('path.flowchart-link');
@@ -615,6 +697,48 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
       await preview.setContent(await downloadSvg(page.locator('figure#' + id)));
       await checkGuide(preview.locator('svg'), id === 'onboarding');
     }
+    for (const kind of ['choices', 'feedback', 'retry', 'crossing', 'ports', 'seven', 'recovery']) {
+      const figure = page.locator('figure#' + kind);
+      await figure.scrollIntoViewIfNeeded();
+      await checkRouting(figure, kind);
+      await preview.setContent(await downloadSvg(figure));
+      await checkRouting(preview.locator('svg'), kind);
+    }
+    const previous = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const canvas = page.locator('figure#onboarding .diagram-canvas');
+    const hint = page.locator('figure#onboarding .diagram-scroll-tip');
+    await expect(hint).toBeVisible();
+    await expect(canvas).toHaveAccessibleDescription(/左右滚动|Scroll sideways/);
+    await canvas.focus();
+    expect(await canvas.evaluate(el => {
+      const svg = el.querySelector('svg')!;
+      return el.scrollWidth > el.clientWidth && svg.getBoundingClientRect().width >= svg.viewBox.baseVal.width * 0.8
+        && document.documentElement.scrollWidth <= window.innerWidth;
+    })).toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => canvas.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    await page.locator('figure#delivery header button').click();
+    const viewport = page.locator('.diagram-viewport[data-ready=true]');
+    await viewport.waitFor();
+    const zoom = page.locator('.zoom-level');
+    const fitScale = await zoom.innerText();
+    expect(parseInt(fitScale)).toBeLessThan(100);
+    await page.getByRole('button', { name: /原始大小|Actual size/ }).click();
+    await expect(zoom).toHaveText('100%');
+    await expect.poll(() => viewport.evaluate(v => {
+      const svg = v.querySelector<SVGSVGElement>('svg[role="img"]')!;
+      const rect = svg.getBoundingClientRect();
+      const top = rect.top - v.getBoundingClientRect().top;
+      return Math.abs(rect.width - svg.viewBox.baseVal.width) < 1 && top >= 0 && top < 30;
+    })).toBe(true);
+    await viewport.focus();
+    await page.keyboard.press('0');
+    await expect(zoom).toHaveText(fitScale);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize(previous);
+    await expect(hint).toBeHidden();
+    await expect(canvas).not.toHaveAttribute('tabindex', '0');
     await preview.close();
   };
   const reader = await serveWiki(root, { port: 0, assetsRoot });
@@ -779,5 +903,67 @@ test('embedded sources use the article repository and explicit links allow root 
         await expect(lines).toHaveCount(0);
       }
     }
+  } finally { await reader.close(); }
+});
+
+test('a mixed-height fork keeps its exits in visual order when a child has another input', async ({ page }) => {
+  // Freeze the reversed waypoints so this regression is independent of
+  // the platform font and of the order selected by a Dagre release.
+  const node = (x: number, y: number, h: number) =>
+    `<g class="node"><rect class="label-container" x="${x}" y="${y}" width="100" height="${h}" /></g>`;
+  const edge = (coords: number[][]) => {
+    const points = Buffer.from(JSON.stringify(coords.map(([x, y]) => ({ x, y })))).toString('base64');
+    return `<path class="flowchart-link" data-points="${points}" d="M${coords.join('L')}" />`;
+  };
+  await page.setContent(`<svg width="400" height="260"><g class="root">
+    <g class="nodes">${node(150, 0, 60)}${node(0, 0, 60)}${node(40, 169, 62)}${node(260, 180, 40)}</g>
+    <g class="edgePaths">
+      ${edge([[220, 60], [220, 114], [110, 114], [110, 169]])}
+      ${edge([[180, 60], [180, 114], [310, 114], [310, 180]])}
+      ${edge([[60, 60], [60, 114], [60, 169]])}
+    </g></g></svg>`);
+  const { buildSync } = await import('esbuild');
+  const result = buildSync({ entryPoints: ['skills/lumine-harness/src/browser/reader-flowchart.ts'],
+    globalName: 'routes', format: 'iife', write: false });
+  await page.addScriptTag({ content: result.outputFiles[0].text + '\nroutes.alignFlowchart(document.querySelector("svg"), "flowchart TD");' });
+  const exits = await page.locator('path').evaluateAll((lines: SVGPathElement[]) => lines.map(p => p.getPointAtLength(0).x));
+  expect(exits[0]).toBeLessThan(exits[1]);
+});
+
+test('a direct offline link is scoped to its export, with resets only on project replacement', async ({ page, context }, info) => {
+  const root = info.outputPath('project');
+  writeProject(root, '离线目录隔离测试');
+  const exportProject = async (id: string) => {
+    writeFileSync(path.join(root, '.lumine/root.json'), JSON.stringify({ schemaVersion: 2, kind: 'lumine-root', projectId: id }));
+    const folder = info.outputPath(id);
+    await exportWikiSite(root, folder, { offline: true, assetsRoot });
+    return pathToFileURL(path.join(folder, 'index.html')).href;
+  };
+  // Offline sites also work in browser contexts without Web Crypto.
+  await page.addInitScript(() => Object.defineProperty(window.crypto, 'subtle', { value: undefined }));
+  const first = await exportProject('snapshot-a');
+  const second = await exportProject('snapshot-b');
+  const notice = page.getByText(/阅读服务已切换项目/);
+  await context.setOffline(true);
+  for (const target of [first + '?doc=overview', second + '#!?doc=overview', first + '#!?doc=overview']) {
+    await page.goto(target);
+    await expect(page.locator('main .prose')).toContainText('离线目录隔离测试');
+    await expect(notice).toHaveCount(0);
+  }
+  // Open another project at the original location with a stale article URL.
+  const content = (id: string) => info.outputPath(id, 'assets', 'content.js');
+  writeFileSync(content('snapshot-a'), readFileSync(content('snapshot-b')));
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await expect(page.locator('main .prose')).toHaveCount(0);
+  await context.setOffline(false);
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await page.goto(reader.url + '/?doc=overview');
+    await expect(page.locator('main .prose')).toContainText('离线目录隔离测试');
+    await page.evaluate(() => sessionStorage.setItem('lumine:active-project', 'snapshot-a'));
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await expect(page.locator('main .prose')).toHaveCount(0);
   } finally { await reader.close(); }
 });

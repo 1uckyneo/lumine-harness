@@ -2,8 +2,8 @@
 // Source: skills/lumine-harness/src/harness/wiki/server.ts
 import { loadProjectConfig, resolveProjectPath } from "../core/project-config.mjs";
 import { containedPath, hash, isExcluded, readSource, readerDocumentPath, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from "./files.mjs";
-import { findPlanPackage, readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
 import { parseSections } from "./sections.mjs";
+import { findPlanPackage, readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
 import { documentRepoId, findSourceRef, parseSourceSpecifier } from "./references.mjs";
 import { parseDocument } from "./documents.mjs";
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";

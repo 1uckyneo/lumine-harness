@@ -11,23 +11,52 @@ function diagramSource(raw) {
 		unsafe
 	};
 }
+function* markdownStructure(lines) {
+	let fence;
+	let comment = false;
+	for (const [index, line] of lines.entries()) {
+		if (!fence) {
+			const content = line.replace(/^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]{1,4}/, "");
+			if (comment || /^ {0,3}<!--/.test(content)) {
+				comment = !line.includes("-->");
+				continue;
+			}
+			const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(content.trimEnd());
+			if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+				fence = {
+					marker: open[1],
+					start: index,
+					info: open[2].trim(),
+					indent: line.length - content.length
+				};
+			} else yield {
+				kind: "line",
+				index,
+				line
+			};
+			continue;
+		}
+		const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(fence.indent && line.startsWith(" ".repeat(fence.indent)) ? line.slice(fence.indent) : line);
+		if (!close || !close[1].startsWith(fence.marker)) continue;
+		const { start, info } = fence;
+		yield {
+			kind: "fence",
+			start,
+			end: index,
+			info
+		};
+		fence = undefined;
+	}
+}
 /** The Markdown source owns section identity. Generated heading slugs remain readable but are not stable references. */
 function parseSections(body) {
 	const lines = body.replaceAll("\r\n", "\n").split("\n");
 	const headings = [];
-	let fence = null, pendingAnchor = null;
+	let pendingAnchor = null;
 	const used = new Set();
-	for (let index = 0; index < lines.length; index++) {
-		const line = lines[index], delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-		if (delimiter) {
-			if (!fence) fence = {
-				char: delimiter[1][0],
-				size: delimiter[1].length
-			};
-			else if (delimiter[1][0] === fence.char && delimiter[1].length >= fence.size) fence = null;
-			continue;
-		}
-		if (fence) continue;
+	for (const block of markdownStructure(lines)) {
+		if (block.kind !== "line") continue;
+		const { index, line } = block;
 		const anchor = /^\s*<a\s+id=["']([\p{L}\p{N}_.:-]+)["']\s*>\s*<\/a>\s*$/u.exec(line);
 		if (anchor) {
 			pendingAnchor = anchor[1];
@@ -70,4 +99,4 @@ function parseSections(body) {
 }
 
 //#endregion
-export { diagramSource, parseSections };
+export { diagramSource, markdownStructure, parseSections };

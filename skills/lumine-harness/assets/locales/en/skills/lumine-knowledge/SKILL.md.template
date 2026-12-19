@@ -34,6 +34,8 @@ For navigation and status labels, check `writing-guides/ui-copy.md`. When tracin
 3. **Structured views and interactive canvases**. Use `yaml lumine` for built-in components such as diagram walkthroughs, `codemap`, `decision`, or `tabs`. Use `html lumine` for custom interactions. The canvas opens by default, and HTML fragments receive offline styles. Plain `yaml` and `html` fences only display source code. See [presentation examples](references/presentation.md).
 4. **Pure Markdown 5-Color GFM Alerts**: Use `> [!NOTE|TIP|IMPORTANT|WARNING|CAUTION]`—never hand-written inline `<div style="...">`.
 
+Start with a reader’s question and follow the navigation through the text, diagrams and source. Link the page explaining who can do what and its exceptions to the page explaining implementation and recovery. Lead with what users do differently in an exceptional module, then verify the conditions. Treat `wiki audit` warnings as leads. Check changed diagrams in the actual reader.
+
 ## Essential Commands
 
 ```bash
@@ -44,7 +46,7 @@ For navigation and status labels, check `writing-guides/ui-copy.md`. When tracin
 ./.lumine/cli wiki serve [--port 4318]          # Foreground debug mode
 ./.lumine/cli wiki blueprint                    # Scan topology, stack & 9 documentation topic gaps
 ./.lumine/cli wiki sync <doc-id> ...            # Refresh .lumine/wiki.lock.json for reviewed pages
-./.lumine/cli wiki audit                        # Audit 9 doc topics, symbol anchors, oversized docs, diagrams & text walls
+./.lumine/cli wiki audit                        # Check topics and anchors, flag long articles and complex diagrams
 ./.lumine/cli wiki lens --range working         # Change Lens: trace diffs to symbols, RepoWiki pages & uncovered module signals
 ./.lumine/cli wiki export --out dist            # Export a static site for HTTP hosting
 ```

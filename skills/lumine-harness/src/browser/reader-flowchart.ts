@@ -28,6 +28,11 @@ function clearTitles(root: SVGGElement, paths: SVGPathElement[]) {
     const title = bounds(label, root);
     const radius = (title.right - title.left) / 2 + 10;
     const spans = [[box.right, box.right]];
+    for (const badge of root.querySelectorAll<SVGGElement>(':scope > .edgeLabels > g')) {
+      if (!badge.textContent?.trim()) continue;
+      const b = bounds(badge, root);
+      if (b.top < title.bottom + 4 && b.bottom > title.top - 4) spans.push([b.left, b.right]);
+    }
     for (const path of paths) {
       const points = path.getAttribute('d')?.match(/-?[\d.]+,-?[\d.]+/g) ?? [];
       let last: Point | undefined;
@@ -87,31 +92,30 @@ export function alignFlowchart(svg: SVGSVGElement, code: string) {
   for (const [, id] of statements.matchAll(/([\w-]+)@\{[^}]*\bcurve\s*:/gi)) customIds.add(id);
   const protectedEdges = new Set([...svg.querySelectorAll<SVGPathElement>('path.flowchart-link')]
     .filter((edge, index) => custom.has(index) || customIds.has(edge.dataset.id ?? edge.id)));
-  const reverse = direction === 'BT' || direction === 'RL' || /^\s*direction\s+(?:BT|RL)\b/im.test(code);
   for (const root of svg.querySelectorAll<SVGGElement>('g.root')) {
     if (!root.getCTM()?.a) continue;
     separateGroups(root);
     if (custom.has(-1)) continue;
     const paths = [...root.querySelectorAll<SVGPathElement>(':scope > .edgePaths > path.flowchart-link')];
     if (!paths.length) continue;
-    // A single labelled edge or diamond must not disable unrelated shortcuts.
-    const nodes = [...root.querySelectorAll<SVGGElement>(':scope > .nodes > g')];
     const rects = root.querySelectorAll<SVGRectElement>(':scope > .nodes > g.node > rect.label-container');
     const boxes = [...rects].map(r => bounds(r, root));
     const edges = paths.filter(path => !protectedEdges.has(path)).map(path => ({ path, points: waypoints(path) }));
     for (const { path, points } of edges) {
       correctEnds(path, boxes, points[0], points.at(-1));
     }
-    const labels = [...root.querySelectorAll<SVGGElement>(':scope > .edgeLabels > g')].filter(g => g.textContent?.trim());
-    const labelled = new Set(labels.map(g => g.querySelector('[data-id]')?.getAttribute('data-id')));
-    // If Mermaid changes the association, keep the layout rather than moving a label's line.
-    if (!reverse && [...labelled].every(id => id && paths.some(p => p.dataset.id === id))) {
-      const obstacles = [...nodes.filter(g => !g.matches('.node') || !g.querySelector(':scope > rect.label-container')),
-        ...labels, ...root.querySelectorAll<SVGGElement>(':scope > .clusters > .cluster > .cluster-label')];
-      const candidates = edges.filter(({ path }) => !labelled.has(path.dataset.id));
-      route(candidates, boxes, direction === 'LR', obstacles.map(g => bounds(g, root)), paths);
-    }
     clearTitles(root, paths);
+    route(root, paths, protectedEdges, direction);
+    clearTitles(root, paths);
+  }
+  // A feedback lane may sit outside the original layout. Keep its margin
+  // both in the document and in the exported SVG.
+  const view = svg.viewBox.baseVal, content = svg.getBBox();
+  if (view.width && view.height) {
+    const left = Math.min(view.x, content.x - 8), top = Math.min(view.y, content.y - 8);
+    const width = Math.max(view.x + view.width, content.x + content.width + 8) - left;
+    const height = Math.max(view.y + view.height, content.y + content.height + 8) - top;
+    svg.setAttribute('viewBox', [left, top, width, height].join(' '));
   }
 }
 
@@ -141,7 +145,7 @@ function writePath(path: SVGPathElement, points: Point[], round = false) {
   path.setAttribute('d', 'M' + pairs.filter((p, i) => p !== pairs[i - 1]).join('L'));
 }
 
-// For labelled and mixed-shape graphs keep Dagre's route. Move the last
+// Fix Dagre's fallback before searching for shorter routes. Move the last
 // bend away from the border and keep the arrow clear of rounded corners.
 function correctEnds(path: SVGPathElement, boxes: Box[], start?: Point, end?: Point) {
   const d = path.getAttribute('d') ?? '';
@@ -175,88 +179,301 @@ function correctEnds(path: SVGPathElement, boxes: Box[], start?: Point, end?: Po
   writePath(path, points);
 }
 
-// A nested graph can have its own direction. Prefer the axis along which
-// consecutive ranks align, falling back to the chart direction on a tie.
-function route(edges: { path: SVGPathElement; points: Point[] }[], original: Box[], horizontal: boolean,
-  obstacles: Box[], paths: SVGPathElement[]) {
+// Work in rank order (top to bottom), including when a nested graph uses
+// a different direction. Keep Dagre's node placement and edge identities.
+function route(root: SVGGElement, paths: SVGPathElement[], protectedEdges: Set<SVGPathElement>, direction: string) {
+  const labels = new Map<string, SVGGElement>();
+  for (const label of root.querySelectorAll<SVGGElement>(':scope > .edgeLabels > g')) {
+    if (!label.textContent?.trim()) continue;
+    const id = label.querySelector<SVGGElement>('[data-id]')?.dataset.id;
+    if (!id || labels.has(id) || !paths.some(p => p.dataset.id === id)) return;
+    labels.set(id, label);
+  }
+  const nodes = [...root.querySelectorAll<SVGGElement>(':scope > .nodes > g')];
+  const original = nodes.map(n => bounds(n, root));
+  const input = paths.map(path => ({ path, points: waypoints(path) }));
   let rows = 0, columns = 0;
-  for (const { points } of edges) {
-    if (!points.length) continue;
-    const from = containing(original, points[0]), to = containing(original, points.at(-1)!);
-    if (!from || !to) continue;
-    if (from.right + 30 < to.left && from.bottom + 30 >= to.top) columns++;
-    if (from.bottom + 30 < to.top && from.right + 30 >= to.left) rows++;
+  for (const { points } of input) {
+    if (points.length < 2) continue;
+    const a = containing(original, points[0]), b = containing(original, points.at(-1)!);
+    if (!a || !b) continue;
+    const across = a.right + 24 <= b.left || b.right + 24 <= a.left;
+    const down = a.bottom + 24 <= b.top || b.bottom + 24 <= a.top;
+    if (across && !down) columns += Math.sign(b.center - a.center);
+    if (down && !across) rows += Math.sign(b.top - a.top);
   }
-  if (rows !== columns) horizontal = columns > rows;
-  const project = (p: Point) => horizontal ? { x: p.y, y: p.x } : p;
-  const projectBox = (b: Box) => horizontal
-    ? { left: b.top, right: b.bottom, top: b.left, bottom: b.right, center: (b.top + b.bottom) / 2 } : b;
-  const boxes = original.map(projectBox);
-  const blocked = [...boxes, ...obstacles.map(projectBox)];
-  const links = edges.flatMap(({ path, points: input }) => {
-    if (!/^[ML\d., -]+$/.test(path.getAttribute('d') ?? '') || path.hasAttribute('marker-start')
-      || (path.hasAttribute('marker-end') && !path.getAttribute('marker-end')?.includes('pointEnd'))) return [];
-    const points = input.map(project);
-    if (points.length < 3) return [];
-    const from = containing(boxes, points[0]), to = containing(boxes, points.at(-1)!);
-    if (!from || !to || from.bottom + 30 > to.top) return [];
-    // Preserve the track chosen by Dagre where a connection skips a rank.
-    const via = points.slice(1, -1).filter(p => boxes.some(b => p.y > b.top && p.y < b.bottom));
-    if (via.length > 1 && via.some(p => Math.abs(p.x - via[0].x) > 1)) return [];
-    return [{ path, from, to, via: via.at(0) }];
+  const horizontal = Math.abs(columns) === Math.abs(rows) ? ['LR', 'RL'].includes(direction) : Math.abs(columns) > Math.abs(rows);
+  const sign = Math.sign(horizontal ? columns : rows) || (['BT', 'RL'].includes(direction) ? -1 : 1);
+  const project = ({ x, y }: Point) => horizontal ? { x: y, y: sign * x } : { x, y: sign * y };
+  const restore = ({ x, y }: Point) => horizontal ? { x: sign * y, y: x } : { x, y: sign * y };
+  function frame(b: Box) {
+    return span(project({ x: b.left, y: b.top }), project({ x: b.right, y: b.bottom }));
+  }
+  const boxes = original.map(frame);
+  const diamonds = new Set(boxes.filter((_, i) => nodes[i].querySelector(':scope > polygon[data-decision]')));
+  const diamond = (box: Box) => diamonds.has(box);
+  const ports = boxes.filter((box, i) => nodes[i].matches('g.node') &&
+    (nodes[i].querySelector(':scope > rect.label-container') || diamond(box)));
+  const headings = [...root.querySelectorAll<SVGGElement>(':scope > .clusters > .cluster > .cluster-label')];
+  const frames = [...root.querySelectorAll<SVGRectElement>(':scope > .clusters > .cluster > rect')].map(n => frame(bounds(n, root)));
+  const titles = headings.map(n => frame(bounds(n, root)));
+  const fixed = [...boxes, ...titles];
+  const links = input.map(({ path, points }) => {
+    const d = path.getAttribute('d') ?? '';
+    const label = labels.get(path.dataset.id ?? '');
+    const raw = points.map(project);
+    const from = raw.length ? containing(ports, raw[0]) : undefined;
+    const to = raw.length ? containing(ports, raw.at(-1)!) : undefined;
+    const eligible = !protectedEdges.has(path) && raw.length >= 3 && /^[ML\d., -]+$/.test(d)
+      && !path.hasAttribute('marker-start') && (!path.hasAttribute('marker-end') || path.getAttribute('marker-end')!.includes('pointEnd'));
+    // Reserve the actual segments, not the entire rectangle spanned by a fork.
+    const trace = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(m => project({ x: +m[1], y: +m[2] }));
+    const parts = /^[ML\d., -]+$/.test(d) ? segments(trace) : [frame(bounds(path, root))];
+    return { path, raw, from, to, eligible, parts, label, badge: label && frame(bounds(label, root)) };
   });
-  if (!links.length) return;
-  // Reserve other lines, including curves, in this edge layer's coordinates. Only
-  // siblings on the same split may share the outgoing trunk and horizontal rail.
-  const grouped = paths[0].closest('g.root')?.querySelector(':scope > .clusters > .cluster');
-  const occupied = paths.map(path => {
-    const { x, y, width, height } = path.getBBox();
-    return { path, link: links.find(link => link.path === path), box: projectBox({
-      left: x, right: x + width, top: y, bottom: y + height, center: x + width / 2
-    }) };
-  });
-  for (const link of links) {
-    const { path, from, to, via } = link;
-    const incoming = links.filter(l => l.to === to).sort((a, b) =>
-      (a.via?.x ?? a.from.center) - (b.via?.x ?? b.from.center));
-    const index = incoming.indexOf(link);
-    const step = (to.right - to.left) / (incoming.length + 1);
-    const port = to.left + step * (index + 1);
-    const track = via?.x ?? from.center;
-    const straight = Math.abs(track - port) < step * 0.4;
-    const end = straight ? track : port;
-    // Branches from one box share a horizontal lane. Neighbouring sources
-    // get separate lanes so crossings remain traceable.
-    const row = boxes.filter(b => Math.abs(b.bottom - from.bottom) < 1).sort((a, b) => a.center - b.center);
-    const space = Math.min(...boxes.filter(b => b.top > from.bottom + 1).map(b => b.top)) - from.bottom;
-    if (space < 24) continue;
-    // Centre forks and joins. For separate flows, reserve the first half
-    // of the gap for splits, the second for returning long edges.
-    const shared = !via && row.every(node => incoming.some(l => l.from === node));
-    const split = from.bottom + space * (shared ? 0.5 : 0.25 + 0.3 * (row.indexOf(from) + 1) / (row.length + 1));
-    const points = [{ x: from.center, y: from.bottom }, { x: from.center, y: split }];
-    let y = split;
-    if (via && track !== end) {
-      const previous = Math.max(...boxes.filter(b => b.bottom < to.top).map(b => b.bottom));
-      const gap = to.top - previous;
-      if (gap < 24) continue;
-      y = previous + gap * (0.48 + 0.12 * (index + 1) / (incoming.length + 1));
-      points.push({ x: track, y: split }, { x: track, y });
+
+  const crossesFrame = (box: Box) => frames.some(f => overlaps(box, f, 2)
+    && (box.left < f.left + 2 || box.right > f.right - 2 || box.top < f.top + 2 || box.bottom > f.bottom - 2));
+  type Link = typeof links[number];
+  function placeLabel(link: Link, position?: Box) {
+    const { label, badge } = link;
+    if (!label || !badge || !position) return;
+    const move = restore({ x: position.left - badge.left, y: position.top - badge.top });
+    label.setAttribute('transform', 'translate(' + move.x + ' ' + move.y + ') ' + (label.getAttribute('transform') ?? ''));
+    link.badge = position;
+  }
+
+  // Nodes in one rank have aligned centres but can be different sizes.
+  function sameRank(group: Link[], opposite: (link: Link) => Box) {
+    const rank = (b: Box) => (b.top + b.bottom) / 2;
+    const reference = rank(opposite(group[0]));
+    return group.every(l => Math.abs(rank(opposite(l)) - reference) <= 1);
+  }
+
+  // Order all ports of a simple fork/join together. The lane nearest
+  // the shared box serves the outermost node on each side. If any route
+  // is obstructed, leave the entire group to the obstacle search below.
+  for (const box of ports) for (const join of [false, true]) {
+    const group = links.filter(l => (join ? l.to : l.from) === box);
+    if (group.length < 2 || diamond(box)) continue;
+    const opposite = (l: Link) => (join ? l.from : l.to)!;
+    if (group.some(l => !l.eligible || !opposite(l) || diamond(opposite(l)) ||
+      links.some(other => other !== l && opposite(other) === opposite(l)))) continue;
+    if (!sameRank(group, opposite)) continue;
+    group.sort((a, b) => opposite(a).center - opposite(b).center);
+    const start = Math.max(...group.map(l => l.from!.bottom)), end = Math.min(...group.map(l => l.to!.top));
+    const step = Math.max(7, (box.right - box.left) / (group.length + 1));
+    if (step * (group.length - 1) > box.right - box.left - 10) continue;
+    const slots = group.map((l, i) => {
+      const port = box.center + step * (i - (group.length - 1) / 2), node = opposite(l).center;
+      return { l, port, node, lane: node === port ? 0 : node < port ? i + 1 : group.length - i };
+    });
+    // Put conditions beside the distinct nodes before reserving the turn
+    // nearest the shared box. Size this strip using rendered text.
+    const strip = Math.max(...group.map(l => l.badge ? l.badge.bottom - l.badge.top + 16 : 0));
+    const spacing = (end - start - strip) / (Math.max(...slots.map(s => s.lane)) + 1);
+    if (spacing < (strip ? 7 : 13)) continue;
+    const obstacles = fixed.filter(b => b !== box && !group.some(l => opposite(l) === b));
+    const others = links.filter(l => !group.includes(l));
+    const routes = slots.map(({ l, port, node, lane }) => {
+      const x = join ? node : port, t = join ? port : node;
+      const inset = Math.max(0, 14 - spacing);
+      const y = join ? end - inset - spacing * lane : start + inset + spacing * lane;
+      const points = [{ x, y: l.from!.bottom }, { x: t, y: l.to!.top - (l.path.hasAttribute('marker-end') ? 4 : 0) }];
+      if (lane) points.splice(1, 0, { x, y }, { x: t, y });
+      const badge = l.badge;
+      const cy = join ? start + strip / 2 : end - strip / 2 - 2;
+      const position = badge && span({ x: node + badge.left - badge.center, y: cy - (badge.bottom - badge.top) / 2 },
+        { x: node + badge.right - badge.center, y: cy + (badge.bottom - badge.top) / 2 });
+      const parts = segments(points);
+      return { l, points, parts, position, occupied: position ? [...parts, position] : parts };
+    });
+    if (routes.some(r => (r.position && crossesFrame(r.position)) || r.occupied.some(a => obstacles.some(b => overlaps(a, b, 8)) ||
+      others.some(o => (o.badge && overlaps(a, o.badge, 6)) || o.parts.some(b => overlaps(a, b, 4))) ||
+      routes.some(t => t !== r && t.occupied.some(b => overlaps(a, b, 4)))))) continue;
+    for (const { l, points, parts, position } of routes) {
+      l.parts = parts;
+      placeLabel(l, position);
+      writePath(l.path, points.map(restore), !headings.length);
+      l.eligible = false;
     }
-    points.push({ x: end, y }, { x: end, y: to.top - (path.hasAttribute('marker-end') ? 4 : 0) });
-    // Keep clearance for the rounded corners and arrowheads. If in doubt,
-    // retain Dagre's route with its corrected ends.
-    const intersects = (b: Box) => points.some((p, i) => i > 0
-      && Math.max(points[i - 1].x, p.x) > b.left - 8 && Math.min(points[i - 1].x, p.x) < b.right + 8
-      && Math.max(points[i - 1].y, p.y) > b.top - 8 && Math.min(points[i - 1].y, p.y) < b.bottom + 8);
-    if (blocked.some(b => b !== from && b !== to && intersects(b))) continue;
-    if (occupied.some(other => other.path !== path
-      && (other.link?.from !== from || other.link.to === to) && intersects(other.box))) continue;
-    writePath(path, points.map(project), !via && !grouped);
-    const coverage = occupied.find(other => other.path === path)!.box;
-    coverage.left = Math.min(...points.map(p => p.x));
-    coverage.right = Math.max(...points.map(p => p.x));
-    coverage.top = from.bottom;
-    coverage.bottom = to.top;
   }
+
+  // Keep both ends in layout order. A shared rank may contain labelled
+  // edges, unequal boxes or obstacles that prevented a group shortcut.
+  function preferredPort(link: typeof links[number], box: Box, join: boolean) {
+    if (diamond(box)) return box.center;
+    const position = (l: typeof link) => join ? l.raw.at(-2)!.x : l.raw[1].x;
+    const group = links.filter(l => (join ? l.to : l.from) === box && l.raw.length >= 2
+      && l.from && l.to && l.from.bottom < l.to.top);
+    const opposite = (l: Link) => (join ? l.from : l.to)!;
+    // At a fork into one rank, waypoints can be in reverse order even
+    // though the children are side by side. Preserve their visual order.
+    const sameRankFork = !join && sameRank(group, opposite);
+    group.sort((a, b) => (sameRankFork ? 0 : position(a) - position(b)) || opposite(a).center - opposite(b).center);
+    const span = box.right - box.left;
+    const pitch = Math.min((span - 10) / Math.max(1, group.length - 1), Math.max(7, span / (group.length + 1)));
+    return box.center + Math.max(0, pitch) * (group.indexOf(link) - (group.length - 1) / 2);
+  }
+
+  // Route returns first. Their original badges can otherwise block the
+  // forward path when both connect the same pair of nodes.
+  const backwards = (l: Link) => Boolean(l.from && l.to && l.from.top > l.to.bottom);
+  for (const link of [...links].sort((a, b) => Number(backwards(b)) - Number(backwards(a)))) {
+    const { path, from, to, eligible, raw, badge } = link;
+    if (!eligible || !from || !to || from === to) continue;
+    const tip = path.hasAttribute('marker-end') ? 4 : 0;
+    const others = links.filter(l => l !== link);
+    const obstacles = [...fixed, ...others.flatMap(l => l.badge ? [l.badge] : [])];
+    const tracks = others.flatMap(l => l.parts);
+    const minSpacing = Math.min(10, (to.right - to.left) / (links.filter(l => l.to === to).length + 1) * 0.85);
+    let best: { cost: number; points: Point[]; position?: Box } | undefined;
+    function consider(points: Point[], extra = 0) {
+      points = points.filter((p, i) => !i || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
+      const parts = segments(points);
+      let cost = extra + parts.length * 12;
+      if (parts.some((p, i) => i > 0 && i < parts.length - 1 && p.right - p.left + p.bottom - p.top < 6)) cost += 12;
+      if (best && cost >= best.cost) return;
+      if (obstacles.some(b => b !== from && b !== to && parts.some(s => overlaps(s, b, 7)))) return;
+      for (const other of others) {
+        if (other.from === from && other.to !== to && path.classList.contains('edge-pattern-dotted')
+          === other.path.classList.contains('edge-pattern-dotted')) continue;
+        if (other.to === to) {
+          const last = parts.at(-1)!, end = other.parts.at(-1);
+          if (end && overlaps(last, end, minSpacing)) return;
+        }
+        for (const a of parts) for (const b of other.parts) {
+          if (!overlaps(a, b, 3)) continue;
+          const shared = Math.max(Math.min(a.right, b.right) - Math.max(a.left, b.left),
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          if (shared > 4) return;
+          cost += 6;
+        }
+      }
+      if (!badge) {
+        if (!best || cost < best.cost) best = { cost, points };
+        return;
+      }
+      // The whole condition must fit on a single unshared run of its own
+      // connector. Never leave a label behind on a previous path.
+      const w = (badge.right - badge.left) / 2, h = (badge.bottom - badge.top) / 2;
+      const cy = badge.top + h;
+      for (const part of parts) {
+        const vertical = part.left === part.right;
+        const min = vertical ? part.top + h + 6 : part.left + w + 6;
+        const max = vertical ? part.bottom - h - 6 : part.right - w - 6;
+        if (min > max) continue;
+        for (const pos of [clamp(vertical ? cy : badge.center, min, max), (min + max) / 2, min, max]) {
+          const x = vertical ? part.left : pos, y = vertical ? pos : part.top;
+          const score = cost + Math.hypot(x - badge.center, y - cy) / 20;
+          if (best && score >= best.cost) continue;
+          const box = span({ x: x - w, y: y - h }, { x: x + w, y: y + h });
+          if (crossesFrame(box)) continue;
+          if (obstacles.some(b => overlaps(box, b, 6)) || tracks.some(s => overlaps(box, s, 5))
+            || parts.some(s => s !== part && overlaps(box, s, 4))) continue;
+          best = { cost: score, points, position: box };
+        }
+      }
+    }
+    if (from.top > to.bottom) {
+      // Route a return outside the intervening ranks, with its own arrow
+      // entering from the side. Do not fold it onto the forward edge.
+      const middle = raw[Math.floor(raw.length / 2)].x;
+      if (badge && !diamond(from) && !diamond(to) && from.top - to.bottom >= 24
+        && middle > Math.max(from.left, to.left) + 12 && middle < Math.min(from.right, to.right) - 12) {
+        consider([{ x: middle, y: from.top }, { x: middle, y: to.bottom + tip }]);
+      }
+      const preferred = Math.sign(middle - from.center) || 1;
+      for (const side of [preferred, -preferred]) {
+        const start = side > 0 ? from.right : from.left, end = side > 0 ? to.right : to.left;
+        const y = (from.top + from.bottom) / 2, target = (to.top + to.bottom) / 2;
+        const near = boxes.filter(b => b.bottom >= target && b.top <= y);
+        const clearance = badge ? Math.max(24, (badge.right - badge.left) / 2 + 12) : 24;
+        const rail = side > 0 ? Math.max(...near.map(b => b.right)) + clearance : Math.min(...near.map(b => b.left)) - clearance;
+        for (const x of [middle, rail]) {
+          if ((x - start) * side >= 14 && (x - end) * side >= 14)
+            consider([{ x: start, y }, { x, y }, { x, y: target }, { x: end + side * tip, y: target }]);
+        }
+      }
+    } else if (to.top - from.bottom >= 28) {
+      const start = from.bottom, end = to.top - tip;
+      const departure = preferredPort(link, from, false), port = preferredPort(link, to, true);
+      const fork = others.some(o => o.from === from && o.to && o.to.top > from.bottom);
+      const first = Math.min(to.top, ...boxes.filter(b => b.top > start + 1).map(b => b.top));
+      const last = Math.max(start, ...boxes.filter(b => b.bottom < to.top - 1).map(b => b.bottom));
+      const split = (start + first) / 2, join = (last + to.top) / 2;
+      const target = (x: number) => ({ x, y: end });
+      if (diamond(from) && (port < from.left - 12 || port > from.right + 12)) {
+        const y = (from.top + from.bottom) / 2;
+        consider([{ x: port < from.left ? from.left : from.right, y }, { x: port, y }, target(port)]);
+      }
+      const clampX = (x: number, b: Box) => diamond(b) || b.right - b.left < 28 ? b.center : clamp(x, b.left + 14, b.right - 14);
+      const source = clampX(raw[0].x, from);
+      const dest = clampX(raw.at(-1)!.x, to);
+      // A single incoming branch can land near the middle of the box.
+      // Keep its assigned exit so a small offset doesn't add two bends.
+      if (fork && !others.some(o => o.to === to) && Math.abs(departure - port) <= (to.right - to.left) / 4
+        && clampX(departure, to) === departure) {
+        const exit = { x: departure, y: start }, entry = target(departure);
+        const direct = span(exit, entry);
+        if (!tracks.some(track => overlaps(direct, track, 3))) consider([exit, entry], 4);
+      }
+      for (const [x, t, offset] of [[departure, port, 0], [from.center, port, 4], [source, dest, 5],
+        [clampX(port, from), port, 6], [from.center, clampX(from.center, to), 7]]) {
+        // A straight shortcut must not claim the neighbouring branch's port.
+        const penalty = offset + (fork && Math.abs(x - departure) > 1 ? 28 : 0);
+        if (x === t) consider([{ x, y: start }, target(t)], penalty);
+        else for (const y of [split, join, start + 16, end - 16, (start + end) / 2]) {
+          if (y >= start + 10 && y <= end - 10) consider([{ x, y: start }, { x, y }, { x: t, y }, target(t)], penalty);
+        }
+      }
+      // A diagonal endpoint in Dagre may project into a neighbour when
+      // stepped. Try a few separate lanes before keeping that fallback.
+      if (!best && end - start >= 40) {
+        const x = from.center;
+        for (const t of new Set([port, to.center, clampX(to.left, to), clampX(to.right, to)])) {
+          for (const offset of [12, 24, 36]) for (const y of [start + offset, end - offset]) {
+            if (y >= start + 10 && y <= end - 10) consider([{ x, y: start }, { x, y }, { x: t, y }, target(t)]);
+          }
+        }
+      }
+      // If direct paths are blocked, try the original corridor and the
+      // two clearances either side of a group title just above the target.
+      if (!best && end - start > 48) {
+        const heading = titles.find(b => b.top > start && b.bottom < end && end - b.bottom < 48
+          && b.right > to.left && b.left < to.right);
+        const lanes = [badge?.center ?? raw[Math.floor(raw.length / 2)].x];
+        if (heading) lanes.push(heading.left - 14, heading.right + 14);
+        for (const x of lanes) for (const exit of [start + 16, start + 32]) {
+          const enter = end - 12;
+          if (x > to.left + 12 && x < to.right - 12 && !diamond(to))
+            consider([{ x: from.center, y: start }, { x: from.center, y: exit }, { x, y: exit }, target(x)]);
+          for (const firstX of [source, from.center])
+            consider([{ x: firstX, y: start }, { x: firstX, y: exit }, { x, y: exit },
+              { x, y: enter }, { x: port, y: enter }, target(port)]);
+        }
+      }
+    }
+    if (!best) continue;
+    link.parts = segments(best.points);
+    writePath(path, best.points.map(restore), !headings.length);
+    placeLabel(link, best.position);
+  }
+}
+
+function span(a: Point, b: Point): Box {
+  return { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: Math.min(a.y, b.y),
+    bottom: Math.max(a.y, b.y), center: (a.x + b.x) / 2 };
+}
+
+function segments(points: Point[]) {
+  return points.slice(1).map((p, i) => span(points[i], p));
+}
+
+function overlaps(a: Box, b: Box, gap: number) {
+  return a.right + gap > b.left && a.left - gap < b.right && a.bottom + gap > b.top && a.top - gap < b.bottom;
+}
+
+function clamp(n: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, n));
 }

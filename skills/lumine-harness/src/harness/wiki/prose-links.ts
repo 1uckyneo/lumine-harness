@@ -4,16 +4,53 @@ import { marked } from '../vendor/marked.ts';
 import { splitReference } from './reader-model.ts';
 import type { CheckIssue, KnowledgeDocument } from './types.ts';
 
-/** Inspect rendered Markdown links, including resolved reference definitions. Never render or execute HTML. */
-function linkCounts(body: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  if (body.includes('[')) {
-    marked.walkTokens(marked.lexer(body), token => {
-      // An image description is rendered as alt text, including any nested link syntax.
-      if (token.type === 'image') token.tokens = [];
-      if (token.type === 'link') counts.set(token.href, (counts.get(token.href) ?? 0) + 1);
-    });
+// Preserve line numbers for section attribution. A visible code block or
+// diagram breaks a run of prose, even if there are no surrounding blank lines.
+export function readingLines(body: string): string[] {
+  const breaks = (raw: string) => raw.replace(/[^\n]/g, '');
+  function read(block: ReturnType<typeof marked.lexer>[number]): string {
+    const { type, raw } = block;
+    if (block.type === 'list' || block.type === 'list_item' || block.type === 'blockquote') {
+      // Children omit the marker and sometimes the trailing newline. Restore
+      // the original prefix only on lines that still contain visible text.
+      const children = 'items' in block ? block.items : block.tokens ?? [];
+      const inner = children.map(read).join('').split('\n');
+      return raw.split('\n').map((line, i) => {
+        const text = inner[i] ?? '';
+        return text && line.endsWith(text) ? line : text;
+      }).join('\n');
+    }
+    if (type === 'code') return '<!-- block -->' + breaks(raw);
+    if (type === 'def' || (type === 'html' && raw.trimStart().startsWith('<!--'))) return breaks(raw);
+    if (!raw.includes('<!--') && !(raw.includes('`') && raw.trimEnd().includes('\n'))) return raw;
+    return marked.Lexer.lexInline(raw).map(token => {
+      if (token.type === 'html' && token.raw.startsWith('<!--')) return breaks(token.raw);
+      if (token.type === 'codespan' && token.raw.includes('\n')) return breaks(token.raw);
+      return token.raw;
+    }).join('');
   }
+  return marked.lexer(body).map(read).join('').split('\n');
+}
+
+/** Inspect links without rendering or executing HTML. Link-shaped code and image descriptions are inert. */
+function visitLinks(tokens: ReturnType<typeof marked.Lexer.lexInline>, visit: (href: string, text: string) => void) {
+  marked.walkTokens(tokens, token => {
+    if (token.type === 'image') token.tokens = [];
+    if (token.type === 'link') visit(token.href, token.text);
+  });
+}
+
+export function sourceLinks(line: string) {
+  const links: { href: string; label: string }[] = [];
+  if (line.includes('source:')) visitLinks(marked.Lexer.lexInline(line), (href, text) => {
+    if (href.startsWith('source:')) links.push({ href, label: text.trim() });
+  });
+  return links;
+}
+
+export function linkCounts(body: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (body.includes('[')) visitLinks(marked.lexer(body), href => counts.set(href, (counts.get(href) ?? 0) + 1));
   return counts;
 }
 

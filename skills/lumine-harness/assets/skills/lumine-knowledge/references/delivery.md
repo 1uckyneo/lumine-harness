@@ -22,6 +22,6 @@
 ## 分层报告验收结果
 
 1. 运行 `./.lumine/cli verify`，核对分发文件、根目录解析、配置、恢复记录、`.gitignore` 和所选宿主配置。
-2. 在 **Lumine 阅读器**（`项目知识 | 项目方案 | 变更透视`）里检查导航、中文命名、文章范围和图解。结合 `DOC_NAME_AWKWARD`、`DOC_TOO_BROAD` 和 `DIAGRAM_DENSE_UNLAYERED` 提醒检查原文。
+2. 用 **Lumine 阅读器**（`项目知识 | 项目方案 | 变更透视`）从目录进入正文，检查同名或近义入口能否区分，追踪图上分支，对照源码核实正常路径、例外和失败结果。`DOC_NAME_AWKWARD`、`DOC_TOO_BROAD` 和 `DIAGRAM_DENSE_UNLAYERED` 仅提示复读位置。
 3. 在新会话里确认 Agent 能从 `AGENTS.md` 找到适用的规范和 Skill。实测阅读器搜索、离线 Mermaid 图解和源码抽屉。生成了 `dev-servers` 时测试单个及全部服务启停、端口冲突保护。宿主 Hook 只报告实际观察到的行为，缺少实机证据时注明未验证。
 4. 人工验收由用户确认。用户可手改或在对话中整批、逐项验收。Agent 按 `lumine-run` 记录明确结论，不自行批准。

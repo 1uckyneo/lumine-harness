@@ -24,6 +24,8 @@ Keep the full rule in one place and reference it elsewhere. Each row is an indep
 
 In RepoWiki, put expected outcomes and troubleshooting tips next to the relevant steps. Explain architecture by tracing a real request or data flow to its source. Document when a decision applies, why the team made it and what it costs. In incident reports, distinguish symptoms, confirmed causes and hypotheses.
 
+Start with the usual path, then explain when the outcome changes. Compare conditions in a table, show steps and loops in a flowchart, and use a relationship diagram for ownership. Put exceptions beside the affected step. At article width, check that readers can read each label and follow each branch to its outcome.
+
 ## Read the result in context
 
 “Handle permission errors” leaves the actor and outcome unclear. If verified, write “When a read-only member submits changes, the API returns 403 and leaves the data intact.” Leave unconfirmed behavior open.

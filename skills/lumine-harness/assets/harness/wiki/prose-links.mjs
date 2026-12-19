@@ -6,15 +6,49 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 
 //#region skills/lumine-harness/src/harness/wiki/prose-links.ts
-/** Inspect rendered Markdown links, including resolved reference definitions. Never render or execute HTML. */
+function readingLines(body) {
+	const breaks = (raw) => raw.replace(/[^\n]/g, "");
+	function read(block) {
+		const { type, raw } = block;
+		if (block.type === "list" || block.type === "list_item" || block.type === "blockquote") {
+			const children = "items" in block ? block.items : block.tokens ?? [];
+			const inner = children.map(read).join("").split("\n");
+			return raw.split("\n").map((line, i) => {
+				const text = inner[i] ?? "";
+				return text && line.endsWith(text) ? line : text;
+			}).join("\n");
+		}
+		if (type === "code") return "<!-- block -->" + breaks(raw);
+		if (type === "def" || type === "html" && raw.trimStart().startsWith("<!--")) return breaks(raw);
+		if (!raw.includes("<!--") && !(raw.includes("`") && raw.trimEnd().includes("\n"))) return raw;
+		return marked.Lexer.lexInline(raw).map((token) => {
+			if (token.type === "html" && token.raw.startsWith("<!--")) return breaks(token.raw);
+			if (token.type === "codespan" && token.raw.includes("\n")) return breaks(token.raw);
+			return token.raw;
+		}).join("");
+	}
+	return marked.lexer(body).map(read).join("").split("\n");
+}
+/** Inspect links without rendering or executing HTML. Link-shaped code and image descriptions are inert. */
+function visitLinks(tokens, visit) {
+	marked.walkTokens(tokens, (token) => {
+		if (token.type === "image") token.tokens = [];
+		if (token.type === "link") visit(token.href, token.text);
+	});
+}
+function sourceLinks(line) {
+	const links = [];
+	if (line.includes("source:")) visitLinks(marked.Lexer.lexInline(line), (href, text) => {
+		if (href.startsWith("source:")) links.push({
+			href,
+			label: text.trim()
+		});
+	});
+	return links;
+}
 function linkCounts(body) {
 	const counts = new Map();
-	if (body.includes("[")) {
-		marked.walkTokens(marked.lexer(body), (token) => {
-			if (token.type === "image") token.tokens = [];
-			if (token.type === "link") counts.set(token.href, (counts.get(token.href) ?? 0) + 1);
-		});
-	}
+	if (body.includes("[")) visitLinks(marked.lexer(body), (href) => counts.set(href, (counts.get(href) ?? 0) + 1));
 	return counts;
 }
 function readerOnlyLinks(root, doc, wikiPaths, previousBody) {
@@ -39,4 +73,4 @@ function readerOnlyLinks(root, doc, wikiPaths, previousBody) {
 }
 
 //#endregion
-export { readerOnlyLinks };
+export { linkCounts, readerOnlyLinks, readingLines, sourceLinks };

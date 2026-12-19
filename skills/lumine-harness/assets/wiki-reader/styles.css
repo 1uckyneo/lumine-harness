@@ -242,6 +242,8 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .diagram-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .diagram-header strong { flex: 1; min-width: 160px; font-size: 16px; font-weight: 500; }
 .diagram-header button { min-height: 32px; padding: 3px 9px; font-size: 14px; background: transparent; border-color: transparent; color: var(--muted); }
+.diagram-scroll-tip { margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+.diagram-scroll-tip::before { content: '↔'; margin-inline-end: 6px; }
 .diagram-canvas { max-width: 100%; overflow: auto; padding: 12px 0; background: var(--surface); font-size: 16px; }
 .diagram-canvas svg { display: block; max-width: 100%; height: auto; margin: auto; }
 .diagram-canvas .node rect, .diagram-zoom-content .node rect { rx: 8px; ry: 8px; }

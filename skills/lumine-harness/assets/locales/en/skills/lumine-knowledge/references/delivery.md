@@ -22,6 +22,6 @@ After installation, review the project’s documentation, navigation and actual 
 ## Report evidence by layer
 
 1. Run `./.lumine/cli verify` and review distributed files, root resolution, configuration, recovery records, `.gitignore` and selected host settings.
-2. Check navigation, naming, page scope and diagrams in **Lumine Reader** (`RepoWiki | Project Plans | Change Lens`). Review affected pages for `DOC_NAME_AWKWARD`, `DOC_TOO_BROAD` and `DIAGRAM_DENSE_UNLAYERED` warnings.
+2. In **Lumine Reader** (`RepoWiki | Project Plans | Change Lens`), follow the navigation to an article. Check for confusingly similar entries and trace branches, exceptions and failures against source. Use `DOC_NAME_AWKWARD`, `DOC_TOO_BROAD` and `DIAGRAM_DENSE_UNLAYERED` as prompts for review.
 3. Confirm a new session can find the right standards and Skills from `AGENTS.md`. Exercise reader search, offline Mermaid diagrams and source drawers. For generated `dev-servers`, test starting and stopping individual services and all services, and check port conflicts. Report only observed host Hook behavior and mark missing live evidence as unverified.
 4. Leave human acceptance to the user. Users may sign off in Markdown or chat, together or item by item. Follow `lumine-run` to record only their explicit decisions.

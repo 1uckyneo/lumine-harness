@@ -57,6 +57,17 @@ function projectKey(projectId: string | null, suffix: string): string | null {
   return projectId ? `lumine:${projectId}:${suffix}` : null;
 }
 
+// File snapshots in different folders can share sessionStorage in a tab.
+// Scope the switch guard to the entry point, without storing local paths.
+function activeProjectKey(staticMode: boolean): string {
+  if (!staticMode) return 'lumine:active-project';
+  // This only selects a session key. Check the actual project ID for changes.
+  const path = location.pathname;
+  let hash = 2166136261;
+  for (let i = 0; i < path.length; i++) hash = Math.imul(hash ^ path.charCodeAt(i), 16777619);
+  return 'lumine:static-project:' + path.length + '-' + (hash >>> 0).toString(36);
+}
+
 function projectTitle(data: Bootstrap): string | undefined {
   const configured = data.config.displayName?.trim();
   if (configured) return configured;
@@ -545,13 +556,14 @@ function ReaderApp() {
         plansData = plansRes;
       }
       const { navigation } = map;
-      const previousProject = dataRef.current ? dataRef.current.config.projectId : safeRead('lumine:active-project') || null;
+      const activeKey = activeProjectKey(staticMode);
+      const previousProject = dataRef.current ? dataRef.current.config.projectId : safeRead(activeKey) || null;
       const changed = shouldResetProject(dataRef.current !== null, previousProject, config.projectId);
       const languageKey = projectKey(config.projectId, 'ui-locale');
       const savedLocale = languageKey ? safeRead(languageKey) : '';
       const nextLocale = savedLocale === 'zh-CN' || savedLocale === 'en' ? savedLocale : config.locale;
       if (changed) { setProjectNotice(translate(nextLocale, 'serviceChanged')); history.replaceState({}, '', homeHref()); setRoute({ kind: 'home' }); setDocState({ value: null, pending: false, error: '' }); setPanel(null); setDiagram(null); }
-      safeWrite('lumine:active-project', config.projectId ?? '');
+      safeWrite(activeKey, config.projectId ?? '');
       setLocale(nextLocale);
       const preserved = !changed && dataRef.current ? dataRef.current : null;
       const next: Bootstrap = {

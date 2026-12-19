@@ -32,11 +32,14 @@ export default function DiagramDialog({ diagram, document: wikiDocument, locale,
     else if (next === steps.length - 1) previousButton.current?.focus();
   };
   const t = (key: string) => translate(locale, key);
-  const fit = () => {
+  const fit = (actualSize = false) => {
     const bounds = viewport.current?.getBoundingClientRect();
     if (!bounds) return;
-    const next = Math.max(.05, Math.min((bounds.width - 48) / box.width, (bounds.height - 48) / box.height, 1.5));
-    transform.current?.setTransform((bounds.width - box.width * next) / 2, (bounds.height - box.height * next) / 2, next, 0);
+    const next = actualSize ? 1 : Math.max(.05, Math.min((bounds.width - 48) / box.width, (bounds.height - 48) / box.height, 1.5));
+    const x = (bounds.width - box.width * next) / 2, y = (bounds.height - box.height * next) / 2;
+    // Open with the whole graph visible. At 100% begin at the top of a
+    // tall chart, keeping the centre for wide diagrams and walkthroughs.
+    transform.current?.setTransform(x, actualSize && !step && y < 0 ? 16 : y, next, 0);
     setFitted(true);
   };
   useEffect(() => {
@@ -69,7 +72,7 @@ export default function DiagramDialog({ diagram, document: wikiDocument, locale,
     <div className="dialog-tools diagram-controls">
       <Button aria-label={t('zoomIn')} onPress={() => transform.current?.zoomIn(.15, 120)}><ZoomIn size={18} /></Button><Button aria-label={t('zoomOut')} onPress={() => transform.current?.zoomOut(.15, 120)}><ZoomOut size={18} /></Button>
       <span className="zoom-level" aria-live="polite">{Math.round(scale * 100)}%</span>
-      <Button onPress={() => fit()}><Expand size={16} />{t('fit')}</Button><Button onPress={() => transform.current?.centerView(1, 0)}><RotateCcw size={16} />{t('reset')}</Button>
+      <Button onPress={() => fit()}><Expand size={16} />{t('fit')}</Button><Button onPress={() => fit(true)}><RotateCcw size={16} />{t('reset')}</Button>
       <details className="diagram-export"><summary>{locale === 'zh-CN' ? '图示与来源' : 'Diagram and source'}</summary><div>
         <button onClick={() => onCopy(`${wikiDocument.id}#${diagram.id}`)}>{t('copiedReference')}</button>
         <button onClick={() => onText(diagram.title, diagram.code)}>{t('viewMermaid')}</button>

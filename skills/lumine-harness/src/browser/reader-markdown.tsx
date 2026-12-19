@@ -8,7 +8,7 @@ import type { Diagram, InlineHtmlBlock, KnowledgeDocument, Locale, Section } fro
 import { documentRepoId, findSourceRef, parseSourceSpecifier } from '../harness/wiki/references.ts';
 import { lumineFenceKind } from '../harness/wiki/view-blocks.ts';
 import { decode, documentHref, evidenceHref, isOffline, sourceTitle, translate, type CatalogDocument } from './reader-common.ts';
-import { DIAGRAM_OPEN_EVENT, drawMermaid, type DiagramWalkthrough } from './reader-diagrams.tsx';
+import { DIAGRAM_OPEN_EVENT, InlineDiagram, type DiagramWalkthrough } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet, InlineHtmlCanvas } from './reader-article.tsx';
 import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode, StatusRow } from './reader-alerts.tsx';
 
@@ -105,7 +105,6 @@ function SourceLinks({ ids, label, doc, catalog, locale, onSource }: { ids: stri
 function DiagramFigure({ diagram, doc, catalog, locale, onOpen, onSource }: {
   diagram: Diagram; doc: KnowledgeDocument; catalog: CatalogDocument[]; locale: Locale; onOpen: (walkthrough?: DiagramWalkthrough) => void; onSource: (id: string) => void;
 }) {
-  const canvas = useRef<HTMLDivElement>(null);
   const t = (key: string) => translate(locale, key);
   useEffect(() => {
     const open = (event: Event) => {
@@ -115,20 +114,9 @@ function DiagramFigure({ diagram, doc, catalog, locale, onOpen, onSource }: {
     window.addEventListener(DIAGRAM_OPEN_EVENT, open);
     return () => window.removeEventListener(DIAGRAM_OPEN_EVENT, open);
   }, [diagram.id, onOpen]);
-  useEffect(() => {
-    const target = canvas.current;
-    if (!target) return;
-    const render = () => { void drawMermaid(target, diagram, locale); };
-    if (!('IntersectionObserver' in window)) { render(); return; }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) { observer.disconnect(); render(); }
-    }, { rootMargin: '220px' });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [diagram, locale]);
   return <figure className="diagram" id={diagram.id} tabIndex={-1}>
     <header className="diagram-header"><strong>{diagram.title}</strong><button type="button" onClick={() => onOpen()}>{t('openDiagram')}</button></header>
-    <div className="diagram-canvas" role="group" tabIndex={0} aria-label={diagram.title} ref={canvas}>{t('loading')}</div>
+    <InlineDiagram diagram={diagram} locale={locale} defer />
     {diagram.caption && <figcaption>{diagram.caption}</figcaption>}
     <SourceLinks ids={diagram.sources} label={t('sources')} doc={doc} catalog={catalog} locale={locale} onSource={onSource} />
     <details><summary>{t('viewMermaid')}</summary><pre><code>{diagram.code}</code></pre></details>

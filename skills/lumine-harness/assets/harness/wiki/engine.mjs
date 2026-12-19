@@ -2,12 +2,12 @@
 // Source: skills/lumine-harness/src/harness/wiki/engine.ts
 import { atomicWrite, containedPath, hash, repositoryRoot, walkFiles, warmSourcePaths, wikiConfig, withWikiLock } from "./files.mjs";
 import { parseViewBlock, viewFences } from "./view-blocks.mjs";
+import { readerOnlyLinks } from "./prose-links.mjs";
 import { documentRepoId, parseSourceSpecifier, resolveAliasReference } from "./references.mjs";
 import { compactWikiDocument, findDocument, findDocumentInList, listDocuments, migrateWikiFilesToCleanMarkdown, parseDocument, readDocumentAliases } from "./documents.mjs";
 import { computeDocLockEntry, evaluateDocFreshness, readWikiLock, writeWikiLock } from "./lockfile.mjs";
 import { readExplainer } from "./explainers.mjs";
 import { searchKnowledge } from "./search.mjs";
-import { readerOnlyLinks } from "./prose-links.mjs";
 import { editorialPlacement, readNavigation } from "./navigation.mjs";
 import { analyzeWikiBlueprint } from "./blueprint.mjs";
 import { buildWikiAuditReport, checkDocumentSymbolsAndViews } from "./audit.mjs";

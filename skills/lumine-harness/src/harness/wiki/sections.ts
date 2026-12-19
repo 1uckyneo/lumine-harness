@@ -8,20 +8,45 @@ export function diagramSource(raw: string) {
   return { code, tooLarge, unsafe };
 }
 
+// Use identical block boundaries for headings, Mermaid, views and HTML.
+// Keep source indices even when an entire commented example is hidden.
+export function* markdownStructure(lines: string[]) {
+  let fence: { marker: string; start: number; info: string; indent: number } | undefined;
+  let comment = false;
+  for (const [index, line] of lines.entries()) {
+    if (!fence) {
+      // A list marker can share the first line of a fence or comment.
+      // Its closing delimiter must not start a new block.
+      const content = line.replace(/^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]{1,4}/, '');
+      if (comment || /^ {0,3}<!--/.test(content)) {
+        comment = !line.includes('-->');
+        continue;
+      }
+      const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(content.trimEnd());
+      if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
+        fence = { marker: open[1], start: index, info: open[2].trim(), indent: line.length - content.length };
+      } else yield { kind: 'line' as const, index, line };
+      continue;
+    }
+    const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(
+      fence.indent && line.startsWith(' '.repeat(fence.indent)) ? line.slice(fence.indent) : line
+    );
+    if (!close || !close[1].startsWith(fence.marker)) continue;
+    const { start, info } = fence;
+    yield { kind: 'fence' as const, start, end: index, info };
+    fence = undefined;
+  }
+}
+
 /** The Markdown source owns section identity. Generated heading slugs remain readable but are not stable references. */
 export function parseSections(body: string): Section[] {
   const lines = body.replaceAll('\r\n', '\n').split('\n');
   const headings: { id: string; title: string; level: number; line: number; stable: boolean }[] = [];
-  let fence: { char: string; size: number } | null = null, pendingAnchor: string | null = null;
+  let pendingAnchor: string | null = null;
   const used = new Set<string>();
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index], delimiter = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (delimiter) {
-      if (!fence) fence = { char: delimiter[1][0], size: delimiter[1].length };
-      else if (delimiter[1][0] === fence.char && delimiter[1].length >= fence.size) fence = null;
-      continue;
-    }
-    if (fence) continue;
+  for (const block of markdownStructure(lines)) {
+    if (block.kind !== 'line') continue;
+    const { index, line } = block;
     const anchor = /^\s*<a\s+id=["']([\p{L}\p{N}_.:-]+)["']\s*>\s*<\/a>\s*$/u.exec(line);
     if (anchor) { pendingAnchor = anchor[1]; continue; }
     const heading = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);

@@ -2,10 +2,11 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import path from 'node:path';
 import { isMap, isPair, isSeq, parse as parseYaml, parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml';
 import { atomicWrite, containedPath, hash, isExcluded, readJson, slash, wikiConfig } from './files.ts';
+import { readingLines, sourceLinks } from './prose-links.ts';
 import { diagramSource, parseSections } from './sections.ts';
 import { documentRepoId, findSourceRef, parseSourceSpecifier, resolveAliasReference, type ParsedSourceSpec } from './references.ts';
 export { parseSourceSpecifier, type ParsedSourceSpec } from './references.ts';
-import { htmlFences, parseViewBlock, viewFences } from './view-blocks.ts';
+import { htmlFences, markdownFences, parseViewBlock, viewFences } from './view-blocks.ts';
 import type { CheckIssue, Collection, Diagram, InlineHtmlBlock, KnowledgeDocument, KnowledgeMeta, Relation, SourceRef, WikiPillar } from './types.ts';
 
 export const WIKI_PILLARS: readonly WikiPillar[] = ['overview', 'structure', 'tech-stack', 'architecture', 'features', 'data-model', 'interfaces', 'decisions', 'operations'] as const;
@@ -389,15 +390,9 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   };
 
   // Auto-extract inline [Label](source://...) and [Label](source:id) links from body
-  const bodyLines = body.split('\n');
-  let inFence = false;
-  for (let i = 0; i < bodyLines.length; i++) {
-    const lineText = bodyLines[i];
-    if (/^ {0,3}(?:`{3,}|~{3,})/.test(lineText)) { inFence = !inFence; continue; }
-    if (inFence) continue;
-    for (const match of lineText.matchAll(/\[([^\]\n]+)\]\((source:\/\/[^)\s]+|source:[\p{L}\p{N}_.:-]+)\)/gu)) {
-      const label = match[1].trim();
-      const href = match[2];
+  const prose = body.includes('source:') ? readingLines(body) : [];
+  for (const [i, line] of prose.entries()) {
+    for (const { href, label } of sourceLinks(line)) {
       const resolvedId = href.startsWith('source://')
         ? ensureSource(href, label)
         : (meta.sources.some((s) => s.id === href.slice(7)) ? href.slice(7) : null);
@@ -428,22 +423,9 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   // Parse Mermaid diagrams (clean auto-extraction when no legacy diagrams array is declared)
   const rawDiagrams = Array.isArray(value.diagrams) ? value.diagrams : [];
   const hasExplicitDiagrams = structured && rawDiagrams.length > 0;
-  const mermaidMatches: Array<{ code: string; line: number }> = [];
-  {
-    let fence: { char: string; size: number; start: number; mermaid: boolean } | null = null;
-    for (let i = 0; i < bodyLines.length; i++) {
-      if (!fence) {
-        const open = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(bodyLines[i]);
-        if (open) fence = { char: open[1][0], size: open[1].length, start: i, mermaid: /^mermaid(?:\s|$)/i.test(open[2].trim()) };
-      } else {
-        const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(bodyLines[i]);
-        if (!close || close[1][0] !== fence.char || close[1].length < fence.size) continue;
-        if (fence.mermaid) mermaidMatches.push({ code: bodyLines.slice(fence.start + 1, i).join('\n').trim(), line: fence.start + 1 });
-        fence = null;
-      }
-    }
-  }
-  const diagrams: Diagram[] = mermaidMatches.map((entryMatch, index) => {
+  const mermaidMatches = [...markdownFences(body)].filter(fence => /^mermaid(?:\s|$)/i.test(fence.info));
+  const diagrams: Diagram[] = mermaidMatches.map((fence, index) => {
+    const entryMatch = { code: fence.value.trim(), line: fence.line };
     const entry = rawDiagrams[index] as Record<string, unknown> | undefined;
     const idComment = /^%%\s*id\s*:\s*([a-zA-Z0-9_.:-]+)\s*$/m.exec(entryMatch.code)?.[1];
     const titleComment = /^%%\s*title\s*:\s*(.+?)\s*$/m.exec(entryMatch.code)?.[1];
@@ -453,9 +435,9 @@ export function parseDocument(markdown: string, relative: string, collection: Co
     if (hasExplicitDiagrams && !entry?.id) issues.push(`DIAGRAM_ID_MISSING:${index + 1}`);
     assertId(diagramId);
     const explicitSources = strings(entry?.sources);
-    const derivedSources = explicitSources.length
-      ? explicitSources
-      : (enclosing?.sources.length ? [...enclosing.sources] : meta.sources.slice(0, 4).map((s) => s.id));
+    // Link only explicit or local evidence. The first files in an article
+    // can describe a completely different subject.
+    const derivedSources = explicitSources.length ? explicitSources : [...(enclosing?.sources ?? [])];
     return {
       id: diagramId,
       title: text(entry?.title, titleComment ?? enclosing?.title ?? `${title} (${index + 1})`),
@@ -468,7 +450,7 @@ export function parseDocument(markdown: string, relative: string, collection: Co
   if (new Set(diagrams.map((diagram) => diagram.id)).size !== diagrams.length) throw new Error('DIAGRAM_ID_DUPLICATE');
   if (hasExplicitDiagrams && rawDiagrams.length !== diagrams.length) issues.push('DIAGRAM_METADATA_COUNT_MISMATCH');
   for (const diagram of diagrams) {
-    if (hasExplicitDiagrams && !diagram.sources.length) issues.push(`DIAGRAM_SOURCES_MISSING:${diagram.id}`);
+    // Legacy metadata can name a diagram without assigning specific evidence.
     for (const source of diagram.sources) if (!meta.sources.some((entry) => entry.id === source)) issues.push(`DIAGRAM_SOURCE_UNKNOWN:${diagram.id}:${source}`);
     const { tooLarge, unsafe } = diagramSource(diagram.code);
     if (tooLarge) issues.push(`DIAGRAM_TOO_LARGE:${diagram.id}`);

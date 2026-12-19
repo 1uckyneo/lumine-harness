@@ -17,7 +17,7 @@ import type {
 } from '../harness/core/plans-manager.ts';
 import { decode, evidenceHref, formatDate, isOffline, isStaticMode, offlineText, parseSourceUri, planAssetUrl, planPreviewUrl, plansRoute, readerHref, translate, type PlanGroup, type PlansPayload } from './reader-common.ts';
 import { markdownFrontmatter, safeUrl } from './reader-markdown.tsx';
-import { drawMermaid } from './reader-diagrams.tsx';
+import { InlineDiagram } from './reader-diagrams.tsx';
 import { ArticleView, CodeSnippet } from './reader-article.tsx';
 import { decorateChangeKindBadges, renderGfmBlockquote, statusAwareCode, statusTerm, StatusRow } from './reader-alerts.tsx';
 
@@ -117,7 +117,6 @@ function resolveRelativePath(fromFile: string, href: string): string {
 }
 
 function PlanMermaidBlock({ code, index, locale }: { code: string; index: number; locale: Locale }) {
-  const canvas = useRef<HTMLDivElement>(null);
   const diagram = useMemo<Diagram>(() => ({
     id: `plan-mermaid-${index}`,
     title: translate(locale, 'diagram'),
@@ -126,17 +125,10 @@ function PlanMermaidBlock({ code, index, locale }: { code: string; index: number
     sources: []
   }), [code, index, locale]);
 
-  useEffect(() => {
-    const target = canvas.current;
-    if (!target) return;
-    let active = true;
-    void drawMermaid(target, diagram, locale).then(() => { if (!active) return; });
-    return () => { active = false; };
-  }, [diagram, locale]);
 
   return (
     <figure className="diagram plan-mermaid">
-      <div className="diagram-canvas" ref={canvas}>{translate(locale, 'loading')}</div>
+      <InlineDiagram diagram={diagram} locale={locale} />
       <details><summary>{translate(locale, 'viewMermaid')}</summary><pre><code>{code}</code></pre></details>
     </figure>
   );

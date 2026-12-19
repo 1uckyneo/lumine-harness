@@ -33,6 +33,8 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 3. **结构化视图和交互画布**。用 `yaml lumine` 选择内置组件，如图步联动、`codemap`、`decision` 或 `tabs`。需要自定义交互时用 `html lumine`，画布默认展开，HTML 片段自动获得离线样式。普通 `yaml` 和 `html` 代码块只展示源码。示例见[阅读表达](references/阅读表达.md)。
 4. **纯 Markdown 5 色语义提示块**：使用 `> [!NOTE]` / `> [!TIP]` / `> [!IMPORTANT]` / `> [!WARNING]` / `> [!CAUTION]`，严禁手写内联 `<div style="...">`。
 
+复核时从目录找一个具体问题，沿正文、图解和源码走一遍。业务页解释谁能做什么、有哪些例外，实现页说明如何判断、失败后怎样恢复，互相链接。遇到模块特例，先告诉用户操作上有什么不同，再核实适用条件。`wiki audit` 提供检查线索，仍需在实际阅读器里核对改动的图。
+
 ## 常用维护与阅读器命令
 
 ```bash
@@ -43,7 +45,7 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 ./.lumine/cli wiki serve [--port 4318]          # 前台模式启动 Lumine 阅读器
 ./.lumine/cli wiki blueprint                    # 扫描拓扑、技术栈与 9 类文档主题覆盖缺口
 ./.lumine/cli wiki sync <doc-id> ...            # 仅刷新已核实页面的 .lumine/wiki.lock.json 指纹
-./.lumine/cli wiki audit                        # 深度审计 9 类文档主题、符号锚点、过宽文档、构图清晰度与文字墙
+./.lumine/cli wiki audit                        # 检查主题、引用与锚点，提示长文和复杂图解
 ./.lumine/cli wiki lens --range working         # 变更透视：追踪代码变动到符号、受影响 RepoWiki 与未覆盖模块信号
 ./.lumine/cli wiki export --out dist            # 导出供 HTTP 托管的静态站点
 ```

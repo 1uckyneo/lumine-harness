@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import DOMPurify from 'dompurify';
 import { diagramSource } from '../harness/wiki/sections.ts';
@@ -34,6 +34,9 @@ function failedModuleLoad(error: unknown): boolean {
 // without the Reader stylesheet. Custom classes and inline author styles win.
 const diagramTheme = `
   .edgeLabel rect.background { opacity: 1; }
+  [data-lumine-flow] .cluster-label text {
+    font-size: 13.5px; font-weight: 600; fill: #4F4943; letter-spacing: .02em;
+  }
   [data-lumine-flow] .node.default > rect.label-container {
     fill: #E6F2EF; stroke: #A6C9C1; rx: 11px; ry: 11px;
   }
@@ -68,6 +71,42 @@ function styleFlowchart(svg: SVGSVGElement) {
     rect.width.baseVal.value += 14;
     if (rect.style.stroke === 'none') rect.style.removeProperty('stroke');
   }
+}
+
+/** Keep diagrams legible in narrow articles. Announce scrolling only when there is more to see. */
+export function InlineDiagram({ diagram, locale, defer = false }: { diagram: Diagram; locale: Locale; defer?: boolean }) {
+  const canvas = useRef<HTMLDivElement>(null);
+  const hint = useId();
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const target = canvas.current;
+    if (!target) return;
+    let active = true;
+    let size: ResizeObserver | undefined;
+    let visibility: IntersectionObserver | undefined;
+    const render = async () => {
+      const svg = await drawMermaid(target, diagram, locale);
+      if (!active) return;
+      const measure = () => setWide(!!svg && target.clientWidth > 0 && target.scrollWidth > target.clientWidth + 1);
+      measure();
+      if (svg && typeof ResizeObserver !== 'undefined') {
+        size = new ResizeObserver(measure);
+        size.observe(target);
+      }
+    };
+    if (defer && typeof IntersectionObserver !== 'undefined') {
+      visibility = new IntersectionObserver(entries => {
+        if (active && entries.some(entry => entry.isIntersecting)) { visibility?.disconnect(); void render(); }
+      }, { rootMargin: '220px' });
+      visibility.observe(target);
+    } else void render();
+    return () => { active = false; visibility?.disconnect(); size?.disconnect(); };
+  }, [diagram, locale, defer]);
+  return <>
+    <div id={hint} className="diagram-scroll-tip" hidden={!wide}>{translate(locale, 'scrollDiagram')}</div>
+    <div className="diagram-canvas" role="group" tabIndex={wide ? 0 : undefined} aria-label={diagram.title}
+      aria-describedby={wide ? hint : undefined} ref={canvas}>{translate(locale, 'loading')}</div>
+  </>;
 }
 
 export async function drawMermaid(
@@ -143,6 +182,9 @@ export async function drawMermaid(
         element.style.width = '100%';
         element.style.maxWidth = Math.ceil(box.width) + 'px';
         element.style.height = 'auto';
+        // Let the inline canvas scroll instead of shrinking 15px labels to
+        // a few pixels. The zoom dialog and downloads keep native sizing.
+        if (target.classList.contains('diagram-canvas')) element.style.minWidth = Math.ceil(box.width * 0.8) + 'px';
       }
       for (const node of element.querySelectorAll('g.node')) {
         const id = node.getAttribute('data-id') || node.id.match(/(?:^|-)flowchart-(.+)-\d+$/)?.[1];
@@ -163,6 +205,19 @@ export async function drawMermaid(
 
 export function exportedSvg(svg: SVGSVGElement, diagram: Diagram, wikiDocument: KnowledgeDocument): string {
   const clean = svg.cloneNode(true) as SVGSVGElement;
+  // Standalone SVGs may use a different local font. Keep the measured
+  // line lengths so group titles do not grow back into a reserved lane.
+  if (svg.classList.contains('flowchart')) {
+    const lines = 'text > tspan.text-outer-tspan';
+    const copies = clean.querySelectorAll<SVGTSpanElement>(lines);
+    svg.querySelectorAll<SVGTSpanElement>(lines).forEach((line, i) => {
+      const width = line.getComputedTextLength();
+      if (width > 0 && !line.hasAttribute('textLength')) {
+        copies[i].setAttribute('textLength', String(width));
+        copies[i].setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+    });
+  }
   for (const element of clean.querySelectorAll('script,foreignObject,image,a')) element.remove();
   for (const element of [clean, ...clean.querySelectorAll('*')]) {
     for (const attribute of [...element.attributes]) {

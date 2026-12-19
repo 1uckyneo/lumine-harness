@@ -9,6 +9,13 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.4.0 - 2026-12-20
+
+- Route flowchart branches, joins and return paths around measured labels, shapes and group titles. Keep explicit curves, give arrows distinct landing points where space permits and let wide diagrams scroll within the article. Use the same rendering in the live reader and offline exports.
+- Keep direct article links when opening different offline folders in one tab. Retain the project reset when a running reader changes projects.
+- Audit the prose readers see, count a paragraph under its own heading and separate file indexes from implementation references. Recognize source-linked tables on implementation pages, list all large-file findings and stop attributing unrelated article sources to diagrams.
+- Teach both language variants to distinguish user-facing exceptions from implementation detail, check source destinations, and review diagrams at reading size. Existing CLI commands, configuration and approval steps are unchanged.
+
 ## 4.3.0 - 2026-12-20
 
 - Follow each source link to its own symbol or line range, even when a page cites the same file several times. Keep keyboard focus inside the open mobile menu. Omit raw dependency samples and discovery hints from the Reader's blueprint payload.

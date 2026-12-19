@@ -13,7 +13,7 @@ const diagnostics: Record<string, [string, string]> = {
   SOURCE_SYMBOL_INVALID: ['来源 symbol 须为不超过 200 字符的单行符号名。', 'Source symbol must be a single-line identifier up to 200 characters.'],
   SOURCE_SYMBOL_MISSING: ['来源声明的符号在源码文件中未找到，请核实是否改名或删除。', 'Declared symbol was not found in the source file; verify renames or deletions.'],
   DOC_NAME_AWKWARD: ['中文文档文件名偏长、含数量词或与标题主干偏离，建议改为简短自然的中文名词短语。', 'Document filename is overly long, includes volatile counts, or diverges from its title; prefer a concise natural noun phrase.'],
-  DOC_TOO_BROAD: ['单篇知识文档超过 400 非空行或超过 8 个二级标题，建议在结构复核时按主题拆分并保持稳定 id 不变。', 'Document exceeds 400 non-empty lines or 8 H2 sections; consider splitting by topic while keeping stable ids.'],
+  DOC_TOO_BROAD: ['正文较长，建议核对按任务查找的入口和主题范围。', 'Review task links and topic scope in this long article.'],
   EXPORT_OUT_EXISTS: ['目标已存在。请用 --out 指定一个新的离线版目录。', 'Destination already exists. Use --out with a new offline directory.'],
   EXPORT_OUT_REQUIRED: ['请使用 --out <dir> 指定静态 HTML 导出目录。', 'Specify the static HTML export directory with --out <dir>.'],
   NAVIGATION_INVALID: ['知识导航格式无效，请核对 .lumine/wiki-navigation.json 的首页、阅读分组与规范清单。', 'Invalid navigation. Check overview, reading groups, and standards in .lumine/wiki-navigation.json.'],

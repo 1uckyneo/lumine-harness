@@ -2,15 +2,15 @@ import { documentRepoId, findSourceRef } from './references.ts';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { analyzeWikiBlueprint } from './blueprint.ts';
-import { mermaidStatements, parseSourceSpecifier } from './documents.ts';
+import { mermaidStatements, parseSourceSpecifier, visitViewSources } from './documents.ts';
 import { locateSourceSymbol, sourcePath, wikiConfig, type SourceIgnoreCache } from './files.ts';
-import { htmlFences, lumineFenceKind, markdownFences, parseViewBlock, viewFences, type ViewBlock } from './view-blocks.ts';
+import { linkCounts, readingLines, sourceLinks } from './prose-links.ts';
+import { htmlFences, parseViewBlock, viewFences, type ViewBlock } from './view-blocks.ts';
 import type { CheckIssue, KnowledgeDocument, SourceRef, WikiAuditResult, WikiBlueprint, WikiConfig } from './types.ts';
 
-const CODE_DOC_TYPES = new Set(['architecture', 'mechanism', 'structure', 'features', 'business']);
+const CODE_DOC_TYPES = new Set(['architecture', 'mechanism', 'structure']);
 const DECISION_DOC_TYPES = new Set(['architecture', 'mechanism', 'tech-stack', 'stack', 'decision', 'decisions']);
-const DECISION_PROSE_PATTERN = /取舍|选型|为什么|备选|代价|权衡|方案对比|trade-?off|decision|rationale|alternative|why\s+(?:we|this|it)\b/i;
-const STRUCTURED_CODE_TABLE_PATTERN = /^\|.*`[^`\n]+\.[a-z0-9]{1,8}`.*\|/m;
+const DECISION_PROSE_PATTERN = /取舍|备选|代价|权衡|方案对比|选择.{1,16}原因|trade-?off|rationale|alternatives?\b/i;
 const ZH_NUMERAL_CLASSIFIER_PATTERN = /[一二三四五六七八九十两]+[包层个类项条步大]/;
 
 function normalizeNameStem(value: string): string {
@@ -77,40 +77,56 @@ export function extractMermaidNodeIds(code: string): Set<string> {
   return ids;
 }
 
-function isWallOfTextSection(sectionBody: string): boolean {
-  const withoutHeading = sectionBody.replace(/^#{1,6}\s+.*\n?/, '').replace(/^<a\s+id="[^"]+"><\/a>\s*\n?/gm, '').trim();
-  // Ignore ordinary code. Only a real diagram or Lumine block breaks a run of prose.
-  const lines = withoutHeading.split('\n');
-  const segments: string[] = [];
-  let start = 0;
-  for (const { info, line, endLine } of markdownFences(withoutHeading)) {
-    lines.fill('', line - 1, endLine);
-    if (lumineFenceKind(info) || /^mermaid(?:\s|$)/.test(info)) {
-      segments.push(lines.slice(start, line - 1).join('\n'));
-      start = endLine;
-    }
-  }
-  segments.push(lines.slice(start).join('\n'));
-  if (segments.length === 1 && segments[0].trim().length > 1200 && !/^#{3,6}\s|^\|.+\|\s*$/m.test(segments[0])) return true;
-  for (const seg of segments) {
-    const segPlain = seg.trim();
-    if (!segPlain) continue;
-    const blocks = segPlain.split(/\n{2,}/).map((item) => item.trim()).filter(Boolean);
-    let consecutiveLongProse = 0;
-    let consecutiveChars = 0;
-    for (const block of blocks) {
-      const isPlainParagraph = !/^(?:#|>|\||[-*+]\s|\d+\.\s|<!--|<a\s)/.test(block) && block.length >= 120;
-      if (isPlainParagraph) {
-        consecutiveLongProse++;
-        consecutiveChars += block.length;
-        if (consecutiveLongProse >= 5 || consecutiveChars > 1200) return true;
-      } else {
-        consecutiveLongProse = 0;
-        consecutiveChars = 0;
-      }
+const sourceEntry = /^[-*+]\s+(?:`[^`]+`\s*[:：]\s*)?\[[^\]]+\]\(source:[^\s)]+\)(?:\s*[:：].*)?$/u;
+
+function visibleText(line: string) {
+  return line.replace(/!?\[([^\]]*)\]\([^\n)]*\)/g, '$1').replace(/<[^>]+>|`|\*\*/g, '').trim();
+}
+
+function isWallOfTextSection(lines: string[]): boolean {
+  let count = 0, chars = 0;
+  for (const block of lines.join('\n').split(/\n{2,}|<!-- block -->/)) {
+    const text = visibleText(block);
+    if (/^(?:#|>|\||[-*+]\s|\d+[.)]\s|<!--|<a\s)/.test(block.trim()) || text.length < 120) {
+      count = chars = 0;
+    } else {
+      count++;
+      chars += text.length;
+      if (count >= 5 || chars > 1200) return true;
     }
   }
   return false;
+}
+
+// Recognize a navigable source in a Markdown table with a second cell
+// explaining the entry. A version number or a sample in a fence is not a map.
+function hasSourceTable(lines: string[], resolve: (href: string) => string | undefined) {
+  let table = false;
+  for (const [index, line] of lines.entries()) {
+    if (!line.includes('|')) { table = false; continue; }
+    const cells = line.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim());
+    if (cells.length >= 2 && cells.every(c => /^:?-+:?$/.test(c))) {
+      table = !!lines[index - 1]?.includes('|');
+      continue;
+    }
+    if (!table || cells.filter(Boolean).length < 2) continue;
+    for (const link of sourceLinks(line)) if (resolve(link.href)) return true;
+  }
+  return false;
+}
+
+// A file index deliberately opens the whole file. A second use in prose,
+// a diagram, or a view still needs its own precise implementation anchor.
+function navigationSources(lines: string[], resolve: (href: string) => string | undefined) {
+  const entries = new Set<string>(), cited = new Set<string>();
+  for (const line of lines) {
+    for (const link of sourceLinks(line)) {
+      const id = resolve(link.href);
+      if (id) (sourceEntry.test(line) ? entries : cited).add(id);
+    }
+  }
+  for (const id of cited) entries.delete(id);
+  return { navigation: entries, cited };
 }
 
 function fileStats(
@@ -246,6 +262,7 @@ export function buildWikiAuditReport(
 
   // Precompute decision-bearing docs and bidirectional relation graph so architecture docs linked to decisions/ are not false-flagged
   const decisionBearingIds = new Set<string>();
+  const decisionPaths = new Set<string>();
   const relatedDocGraph = new Map<string, Set<string>>();
   const linkDocs = (a: string, b: string) => {
     if (!a || !b || a === b) return;
@@ -261,8 +278,9 @@ export function buildWikiAuditReport(
     for (const fence of viewFences(doc.body)) {
       try { if (parseViewBlock(fence.value).type === 'decision') { docHasDecisionBlock = true; break; } } catch { /* ignore */ }
     }
-    if (docHasDecisionBlock || doc.type.toLowerCase() === 'decision' || doc.type.toLowerCase() === 'decisions' || doc.pillars?.includes('decisions')) {
+    if (docHasDecisionBlock || doc.type.toLowerCase() === 'decision' || doc.type.toLowerCase() === 'decisions') {
       decisionBearingIds.add(doc.id);
+      decisionPaths.add(doc.path);
     }
     for (const rel of doc.relations) {
       if (rel.target) linkDocs(doc.id, rel.target.split('#')[0]);
@@ -311,50 +329,31 @@ export function buildWikiAuditReport(
       return findSourceRef(doc.sources, parsed)?.id;
     };
 
+    const lines = readingLines(doc.body).map(line => line.trim());
+    const resolveLink = (href: string) => resolveBlockSourceId(href.replace(/^source:(?!\/\/)/, ''));
+    const { navigation, cited } = navigationSources(lines, resolveLink);
     const usedSourceIds = new Set<string>();
-    const codemapAnchoredSourceIds = new Set<string>();
-    for (const section of doc.sections) for (const id of section.sources) usedSourceIds.add(id);
-    for (const diagram of doc.diagrams) for (const id of diagram.sources) usedSourceIds.add(id);
-    for (const block of blocks) {
-      if (block.type === 'steps') {
-        for (const item of block.items) {
-          const sid = item.source ? resolveBlockSourceId(item.source) : undefined;
-          if (sid) usedSourceIds.add(sid);
-          const cid = item.code?.source ? resolveBlockSourceId(item.code.source) : undefined;
-          if (cid) usedSourceIds.add(cid);
-        }
-      } else if (block.type === 'code' && block.source) {
-        const sid = resolveBlockSourceId(block.source);
-        if (sid) usedSourceIds.add(sid);
-      } else if (block.type === 'codemap') {
-        for (const item of block.items) {
-          const sid = resolveBlockSourceId(item.source, item.symbol);
-          if (sid) {
-            usedSourceIds.add(sid);
-            if (item.symbol) codemapAnchoredSourceIds.add(sid);
-          }
-        }
-      } else if ((block.type === 'decision' || block.type === 'callout') && block.source) {
-        const sid = resolveBlockSourceId(block.source);
-        if (sid) usedSourceIds.add(sid);
-      } else if (block.type === 'tabs') {
-        for (const tab of block.tabs) {
-          const sid = tab.source ? resolveBlockSourceId(tab.source, tab.symbol) : undefined;
-          if (sid) { usedSourceIds.add(sid); if (tab.symbol) codemapAnchoredSourceIds.add(sid); }
-          const cid = tab.code?.source ? resolveBlockSourceId(tab.code.source) : undefined;
-          if (cid) usedSourceIds.add(cid);
-        }
-      } else if (block.type === 'metrics') {
-        for (const item of block.items) {
-          const sid = item.source ? resolveBlockSourceId(item.source) : undefined;
-          if (sid) usedSourceIds.add(sid);
-        }
+    const anchoredViews = new Set<string>();
+    const cite = (id: string, symbol?: string) => {
+      usedSourceIds.add(id);
+      if (symbol) anchoredViews.add(id);
+      else {
+        navigation.delete(id);
+        cited.add(id);
       }
+    };
+    for (const section of doc.sections) for (const id of section.sources) usedSourceIds.add(id);
+    for (const diagram of doc.diagrams) for (const id of diagram.sources) cite(id);
+    for (const block of blocks) {
+      visitViewSources(block, (source, _label, symbol) => {
+        const id = resolveBlockSourceId(source, symbol);
+        if (id) cite(id, symbol);
+      });
     }
 
     let untitledCount = 0;
     let orphanCount = 0;
-    let unanchoredLargeFiles: string[] = [];
+    const unanchoredLargeFiles: string[] = [];
 
     for (const src of doc.sources) {
       sourcesTotal++;
@@ -366,9 +365,9 @@ export function buildWikiAuditReport(
         orphanCount++;
       }
 
-      const anchored = Boolean(src.symbol || src.startLine !== undefined || codemapAnchoredSourceIds.has(src.id));
+      const anchored = Boolean(src.symbol || src.startLine !== undefined || (anchoredViews.has(src.id) && !cited.has(src.id)));
       if (anchored) sourcesAnchored++;
-      else if (path.extname(src.path).toLowerCase() !== '.md') {
+      else if (!navigation.has(src.id) && path.extname(src.path).toLowerCase() !== '.md') {
         const stats = fileStats(root, config, src.repoId, src.path, fileCache, ignoreCache);
         if (stats && stats.lines > 300) {
           unanchoredLargeFiles.push(`${src.id}(${src.path}, ${stats.lines}L)`);
@@ -381,7 +380,9 @@ export function buildWikiAuditReport(
         code: 'SOURCE_UNANCHORED_LARGE_FILE',
         severity: 'warning',
         document: doc.id,
-        message: `${unanchoredLargeFiles.length} large source(s) (>300L) lack symbol or startLine anchor: ${unanchoredLargeFiles.slice(0, 4).join(', ')}`
+        message: config.locale === 'zh-CN'
+          ? '以下实现引用超过 300 行，建议定位到符号或行段。' + unanchoredLargeFiles.join('、')
+          : 'For implementation references longer than 300 lines, link to a symbol or range. ' + unanchoredLargeFiles.join(', ')
       });
     }
     if (untitledCount > 0) {
@@ -417,60 +418,84 @@ export function buildWikiAuditReport(
         const maxLabelLength = labelLengths.length ? Math.max(...labelLengths) : 0;
         if ((edgeCount > 10 && !hasSubgraph) || maxLabelLength > 42) {
           const reasons: string[] = [];
-          if (edgeCount > 10 && !hasSubgraph) reasons.push(`${edgeCount} edges without subgraph layering`);
-          if (maxLabelLength > 42) reasons.push(`node label length ${maxLabelLength} > 42 chars`);
+          const zh = config.locale === 'zh-CN';
+          if (edgeCount > 10 && !hasSubgraph) reasons.push(zh ? edgeCount + ' 条连线，未分组' : edgeCount + ' edges without groups');
+          if (maxLabelLength > 42) reasons.push(zh ? '最长标签 ' + maxLabelLength + ' 个字符' : 'longest label ' + maxLabelLength + ' characters');
           issues.push({
             code: 'DIAGRAM_DENSE_UNLAYERED',
             severity: 'warning',
             document: doc.id,
-            message: `Diagram "${diagram.title}" (${diagram.id}) may read cluttered (${reasons.join('; ')}). Group nodes with subgraph and keep labels concise. Omit redundant transitive edges only in simplified overviews.`
+            message: zh
+              ? '「' + diagram.title + '」(' + diagram.id + ') ' + reasons.join('，') + '。请在阅读器中检查文字和分支是否清楚。'
+              : 'Diagram "' + diagram.title + '" (' + diagram.id + ') has ' + reasons.join(', ') + '. Check labels and branches in the reader.'
           });
         }
       }
     }
 
-    for (const section of doc.sections) {
-      if (section.level >= 2 && isWallOfTextSection(section.body)) {
+    for (const [i, section] of doc.sections.entries()) {
+      // A parent's body contains every child. Attribute each paragraph only
+      // to the closest preceding heading.
+      const next = doc.sections[i + 1]?.startLine ?? lines.length + 1;
+      if (section.level >= 2 && isWallOfTextSection(lines.slice(section.startLine, next - 1))) {
         wallOfTextSections++;
         issues.push({
           code: 'WALL_OF_TEXT',
           severity: 'warning',
           document: doc.id,
-          message: `Section "${section.title}" (#${section.id}) is a dense text wall; break it with subheadings, diagrams, tables, or \`yaml lumine\` blocks.`
+          message: config.locale === 'zh-CN'
+            ? '「' + section.title + '」(#' + section.id + ') 有连续长段落。可按读者问题分段，或用表格对照条件。'
+            : 'Section ' + section.title + ' (#' + section.id + ') has consecutive long paragraphs. Consider subheadings or a comparison table.'
         });
       }
     }
 
-    const nonEmptyLines = doc.body.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
+    const readingLength = lines.filter(line => line && !/^(?:<a\s|<!--)/.test(line) && !sourceEntry.test(line)).length;
     const h2Count = doc.sections.filter((section) => section.level === 2).length;
-    if (doc.collection === 'wiki' && (nonEmptyLines > 400 || h2Count > 8)) {
+    if (doc.collection === 'wiki' && (readingLength > 400 || (h2Count > 8 && readingLength > 200))) {
       issues.push({
         code: 'DOC_TOO_BROAD',
         severity: 'warning',
         document: doc.id,
-        message: `Document has ${nonEmptyLines} non-empty lines and ${h2Count} H2 sections (>400 lines or >8 H2s); consider splitting by topic while preserving stable ids.`
+        message: config.locale === 'zh-CN'
+          ? '正文约 ' + readingLength + ' 行，含 ' + h2Count + ' 个二级标题。按任务提供直达入口，主题可独立维护时再拆页。'
+          : 'About ' + readingLength + ' lines of content and ' + h2Count + ' H2 sections. Add task links or split independent topics.'
       });
     }
 
-    const needsCodemap = CODE_DOC_TYPES.has(doc.type.toLowerCase()) || Boolean(doc.pillars?.some((p) => p === 'architecture' || p === 'structure' || p === 'features'));
-    if (needsCodemap && !hasCodemap && !STRUCTURED_CODE_TABLE_PATTERN.test(doc.body)) {
+    // Topic tags do not change an article's editorial role.
+    const role = doc.type.toLowerCase();
+    if (CODE_DOC_TYPES.has(role) && !hasCodemap && !hasSourceTable(lines, resolveLink)) {
       issues.push({
         code: 'ARCHITECTURE_MISSING_CODEMAP',
         severity: 'warning',
         document: doc.id,
-        message: 'Add a `yaml lumine` codemap (with symbol anchors) or structured code-entry table so readers can jump from architecture to code.'
+        message: config.locale === 'zh-CN'
+          ? '建议用职责与源码入口对照表或 codemap 标明实现位置。'
+          : 'Consider a table of responsibilities and source links, or a codemap.'
       });
     }
 
-    const needsDecision = DECISION_DOC_TYPES.has(doc.type.toLowerCase()) || Boolean(doc.pillars?.some((p) => p === 'architecture' || p === 'tech-stack' || p === 'decisions'));
-    const isDecisionDoc = doc.type.toLowerCase() === 'decision' || doc.type.toLowerCase() === 'decisions' || Boolean(doc.pillars?.includes('decisions'));
-    const linkedToDecisionDoc = !isDecisionDoc && [...(relatedDocGraph.get(doc.id) ?? [])].some((targetId) => decisionBearingIds.has(targetId));
-    if (needsDecision && !hasDecision && !DECISION_PROSE_PATTERN.test(doc.body) && !linkedToDecisionDoc) {
+    const needsDecision = DECISION_DOC_TYPES.has(role);
+    const isDecisionDoc = role === 'decision' || role === 'decisions';
+    const linkedToDecisionDoc = needsDecision && !isDecisionDoc && (
+      [...(relatedDocGraph.get(doc.id) ?? [])].some(targetId => decisionBearingIds.has(targetId)) ||
+      [...linkCounts(doc.body).keys()].some(href => {
+        const relative = href.split(/[?#]/, 1)[0];
+        if (!relative || relative.includes(':') || relative.startsWith('/')) return false;
+        try { return decisionPaths.has(path.posix.join(path.posix.dirname(doc.path), decodeURIComponent(relative))); }
+        catch { return false; }
+      })
+    );
+    if (needsDecision && !hasDecision && !lines.some(line =>
+      !/^(?:#|<!--)/.test(line) && !sourceEntry.test(line) && DECISION_PROSE_PATTERN.test(visibleText(line))) && !linkedToDecisionDoc) {
       issues.push({
         code: 'ARCHITECTURE_MISSING_DECISION',
         severity: 'warning',
         document: doc.id,
-        message: 'Document key trade-offs and design rationale using a `yaml lumine` decision block.'
+        message: config.locale === 'zh-CN'
+          ? '如有已确认的技术取舍，说明依据或关联现有决策。没有依据时保留未知。'
+          : 'If a trade-off is documented, explain it or link the decision. Leave unconfirmed rationale open.'
       });
     }
   }
