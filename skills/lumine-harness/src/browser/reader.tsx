@@ -89,6 +89,25 @@ function documentsFor(section: EditorialSection, catalog: CatalogDocument[]) {
   });
 }
 
+// Preserve authored introductions and keep old section URLs addressable.
+function directDocument(section: EditorialSection, catalog: CatalogDocument[]) {
+  if (section.description?.trim() || section.documents.length !== 1) return;
+  return catalog.find((doc) => doc.id === section.documents[0] && doc.status === 'current');
+}
+
+function stackArticle(data: Bootstrap) {
+  const byId = new Map(data.catalog.map((doc) => [doc.id, doc]));
+  for (const group of data.navigation.groups) {
+    for (const section of group.sections) {
+      for (const id of section.documents) {
+        const doc = byId.get(id);
+        if (doc && doc.id !== data.navigation.overview && doc.collection === 'wiki' &&
+          doc.status === 'current' && doc.pillars?.includes('tech-stack')) return doc;
+      }
+    }
+  }
+}
+
 function EditorialSidebar({ data, route, locale, onSection, onDocument }: {
   data: Bootstrap; route: Route; locale: Locale;
   onSection: (id: string) => void; onDocument: (id: string) => void;
@@ -115,6 +134,12 @@ function EditorialSidebar({ data, route, locale, onSection, onDocument }: {
       {group.sections.map((section) => {
         const docs = documentsFor(section, data.catalog);
         const active = route.kind === 'section' && route.id === section.id;
+        const direct = directDocument(section, data.catalog);
+        if (direct) return <div className="nav-section" key={section.id}>
+          <a className="nav-section-link" href={documentHref(direct.id)}
+            aria-current={active || (route.kind === 'doc' && route.id === direct.id) ? 'page' : undefined}
+            onClick={(event) => { event.preventDefault(); onDocument(direct.id); }}>{section.title}</a>
+        </div>;
         const expand = expanded[section.id] ?? (active || route.kind === 'doc' && section.documents.includes(route.id) || section.id === firstSection && route.kind === 'home');
         const preview = route.kind === 'home' && section.id === firstSection && expanded[section.id] === undefined;
         return <div className="nav-section" key={section.id}>
@@ -145,6 +170,19 @@ function HomeView({ data, projectId, locale, onSection, onDocument, onCopy }: {
   const t = (key: string) => translate(locale, key);
   const projectName = projectTitle(data) || t('unknownProject');
   const overview = data.catalog.find((doc) => doc.id === data.navigation.overview);
+  const stack = stackArticle(data);
+  const blueprint = data.blueprint;
+  function sectionLink(section: EditorialSection) {
+    const direct = directDocument(section, data.catalog);
+    return {
+      href: direct ? documentHref(direct.id) : sectionHref(section.id),
+      onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+        event.preventDefault();
+        if (direct) onDocument(direct.id);
+        else onSection(section.id);
+      }
+    };
+  }
   const lastKey = projectKey(projectId, 'last-document');
   const lastId = lastKey ? safeRead(lastKey) : '';
   const last = data.catalog.find((item) => item.id === lastId && item.collection === 'wiki' && item.status === 'current');
@@ -157,22 +195,12 @@ function HomeView({ data, projectId, locale, onSection, onDocument, onCopy }: {
     <section className="home-hero">
       <h1>{projectName}</h1>
       {overview?.summary && <p>{overview.summary}</p>}
-      {overview && <div className="hero-actions">
-        <a className="primary" href={documentHref(overview.id)} onClick={(event) => { event.preventDefault(); onDocument(overview.id); }}>{t('overview')}</a>
+      {(overview || stack) && <div className="hero-actions">
+        {overview && <a className="primary" href={documentHref(overview.id)} onClick={(event) => { event.preventDefault(); onDocument(overview.id); }}>{t('overview')}</a>}
+        {stack && <a className="stack-link" href={documentHref(stack.id)} title={stack.title}
+          onClick={(event) => { event.preventDefault(); onDocument(stack.id); }}>{t('stackLink')} <span aria-hidden="true">↗</span></a>}
       </div>}
     </section>
-    {data.blueprint && <details className="pillar-overview"><summary><strong>{t('pillarOverview')}</strong><span className="meta-tags"><span title={t('requiredPillarsHint')}>{t('requiredPillarsLabel')} {data.blueprint.summary.coveredRequiredPillars}/{data.blueprint.summary.requiredPillars} {t('pillarCovered')}</span>{data.auditSummary ? <><span>{data.auditSummary.codemapDocs} {locale === 'zh-CN' ? '份架构映射' : 'codemaps'}</span><span>{data.auditSummary.decisionDocs} {locale === 'zh-CN' ? '份决策记录' : 'ADRs'}</span></> : null}</span></summary>
-      <div className="pillar-grid">{data.blueprint.pillars.map((pillar) => {
-        const statusKey = pillar.status === 'covered' ? 'pillarCovered' : pillar.status === 'partial' ? 'pillarPartial' : pillar.status === 'not_applicable' ? 'pillarNA' : 'pillarMissing';
-        return <div key={pillar.id} className="pillar-card" data-status={pillar.status}>
-          <div className="pillar-card-head"><strong>{pillar.title}</strong><span className="pillar-badge" data-status={pillar.status}>{t(statusKey)}</span></div>
-          {pillar.documents.length ? <div className="pillar-links">{pillar.documents.slice(0, 3).map((docId) => {
-            const doc = data.catalog.find((item) => item.id === docId);
-            return doc ? <a key={docId} href={documentHref(docId)} onClick={(event) => { event.preventDefault(); onDocument(docId); }}>{doc.title}</a> : null;
-          })}</div> : <p className="pillar-hint">{pillar.suggestion ?? pillar.question}</p>}
-        </div>;
-      })}</div>
-    </details>}
     {featured.map((section) => {
       const docs = documentsFor(section, data.catalog).filter((doc) => doc.id !== overview?.id);
       return <section className="home-reading-section" key={section.id}>
@@ -185,10 +213,37 @@ function HomeView({ data, projectId, locale, onSection, onDocument, onCopy }: {
     {!overview && !visibleSections.length && <section className="status-panel"><p>{data.catalog.length ? t('noMap') : t('empty')}</p><button onClick={() => onCopy(locale === 'zh-CN' ? '请根据当前项目的真实源码和已有文档整理 Repo Wiki，建立项目总览和业务入口。保留人工修改和已确认决定。' : 'Organize the Repo Wiki from the current project and its docs. Add an overview and capability entrances. Preserve human edits and decisions.')}>{t('copyResume')}</button></section>}
     <div className="home-secondary">{data.navigation.groups.filter((group) => group.id !== 'understand' && group.sections.length).map((group) => <section key={group.id}>
       <h2>{t(group.id)}</h2>
-      <ul>{group.sections.map((section) => <li key={section.id}><a href={sectionHref(section.id)} onClick={(event) => { event.preventDefault(); onSection(section.id); }}>{section.title}</a></li>)}</ul>
+      <ul>{group.sections.map((section) => <li key={section.id}><a {...sectionLink(section)}>{section.title}</a></li>)}</ul>
     </section>)}</div>
-    {!!further.length && <section className="home-further"><h2>{t('explore')}</h2><ul>{further.map((section) => <li key={section.id}><a href={sectionHref(section.id)} onClick={(event) => { event.preventDefault(); onSection(section.id); }}><strong>{section.title}</strong>{section.description && <p>{section.description}</p>}</a></li>)}</ul></section>}
+    {!!further.length && <section className="home-further"><h2>{t('explore')}</h2><ul>{further.map((section) => <li key={section.id}><a {...sectionLink(section)}><strong>{section.title}</strong>{section.description && <p>{section.description}</p>}</a></li>)}</ul></section>}
     {last && <p className="continue-reading">{t('continue')} <a href={documentHref(last.id)} onClick={(event) => { event.preventDefault(); onDocument(last.id); }}>{last.title}</a></p>}
+    {blueprint && <details className="pillar-overview">
+      <summary>{t('pillarOverview')}</summary>
+      <p className="pillar-note">{t('requiredPillarsHint')}</p>
+      {data.auditSummary && <div className="meta-tags">
+        <span>{locale === 'zh-CN' ? `含架构映射的文章 ${data.auditSummary.codemapDocs} 篇` : `Articles with code maps (${data.auditSummary.codemapDocs})`}</span>
+        <span>{locale === 'zh-CN' ? `含决策卡的文章 ${data.auditSummary.decisionDocs} 篇` : `Articles with decision cards (${data.auditSummary.decisionDocs})`}</span>
+      </div>}
+      {(['required', 'recommended', 'not_applicable'] as const).map((group) => {
+        const topics = blueprint.pillars.filter((item) => item.applicability === group);
+        if (!topics.length) return null;
+        const label = group === 'required' ? 'requiredPillarsLabel' : group === 'recommended' ? 'recommendedPillars' : 'pillarNA';
+        return <section className="pillar-group" key={group}>
+          <h2>{t(label)} {group !== 'not_applicable' && `${topics.filter((item) => item.status === 'covered').length}/`}{topics.length}</h2>
+          <div className="pillar-grid">{topics.map((pillar) => {
+            const statusKey = pillar.status === 'covered' ? 'pillarCovered' : pillar.status === 'partial' ? 'pillarPartial' : pillar.status === 'not_applicable' ? 'pillarNA' : 'pillarMissing';
+            return <div key={pillar.id} className="pillar-card" data-status={pillar.status}>
+              <div className="pillar-card-head"><strong>{pillar.title}</strong><span className="pillar-badge" data-status={pillar.status}>{t(statusKey)}</span></div>
+              {pillar.documents.length ? <div className="pillar-links">{pillar.documents.map((docId) => {
+                const doc = data.catalog.find((item) => item.id === docId);
+                if (pillar.status === 'covered' && !doc?.pillars?.includes(pillar.id)) return null;
+                return doc ? <a key={docId} href={documentHref(docId)} onClick={(event) => { event.preventDefault(); onDocument(docId); }}>{doc.title}</a> : null;
+              })}</div> : <p className="pillar-hint">{pillar.suggestion ?? pillar.question}</p>}
+            </div>;
+          })}</div>
+        </section>;
+      })}
+    </details>}
   </div>;
 }
 
@@ -332,7 +387,7 @@ function DocumentView({ doc, data, locale, projectId, fragment, onDocument, onTo
         <div className="compact-contents"><DialogTrigger><AriaButton className="quiet-action"><List size={16} aria-hidden="true" />{t('contents')}</AriaButton><Popover className="contents-popover" placement="bottom end"><Dialog aria-label={t('contents')}>{contents}</Dialog></Popover></DialogTrigger></div>
       </div>
     </header>
-    <MarkdownBody doc={doc} catalog={data.catalog} locale={locale} fragment={fragment} titleId={titleId} onDocument={onDocument} onFragment={onFragment} onSource={onSource} onReference={onReference} onDiagram={onDiagram} onMissing={onMissing} onCurrentSection={currentSectionChanged} />
+    <MarkdownBody doc={doc} catalog={data.catalog} defaultRepoId={data.config.repositories?.[0]?.id} locale={locale} fragment={fragment} titleId={titleId} onDocument={onDocument} onFragment={onFragment} onSource={onSource} onReference={onReference} onDiagram={onDiagram} onMissing={onMissing} onCurrentSection={currentSectionChanged} />
     <section id="document-evidence" className="document-evidence" tabIndex={-1}><h2>{t('sources')}</h2>
       <p>{t('sourceLimit')}</p>
       <div className="doc-actions"><button onClick={() => onCopy(`${doc.id}${fragment ? `#${fragment}` : ''}`)}>{t('copiedReference')}</button><button onClick={() => download(`${doc.title}.md`, doc.markdown, 'text/markdown;charset=utf-8')}>{t('exportMarkdown')}</button></div>
@@ -621,7 +676,10 @@ function ReaderApp() {
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && menuOpen) { event.preventDefault(); setMenuOpen(false); menuButton.current?.focus(); }
       if (event.key === 'Tab' && menuOpen) {
-        const items = [...document.querySelectorAll<HTMLElement>('.sidebar button,.sidebar a,.sidebar summary')].filter((item) => item.getClientRects().length);
+        // Chromium may still report a layout box for content inside a collapsed details.
+        const items = [...document.querySelectorAll<HTMLElement>('.sidebar button,.sidebar a[href],.sidebar summary')]
+          .filter((item) => item.tabIndex >= 0 && !item.matches(':disabled')
+            && !item.closest('details:not([open]) > :not(summary)') && item.getClientRects().length);
         const first = items[0], last = items[items.length - 1];
         if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -697,14 +755,14 @@ function ReaderApp() {
             <a href={readerHref('?search=1')} aria-current={route.kind === 'search' ? 'page' : undefined} onClick={(event) => { event.preventDefault(); onSearch(); }}><Search size={16} aria-hidden="true" />{t('search')}</a>
           </nav>
           <EditorialSidebar data={data} route={route} locale={locale} onSection={onSection} onDocument={onDocument} />
-          <details className="secondary-nav"><summary>{t('maintenance')}</summary><p>{t('coverageNote')}</p><p>{t('coverage')} {coverageSummary(data.map, new Set(data.catalog.map((item) => item.id))).covered} / {data.map.topics.length}</p>{!!data.issues.length && <p className="warning">{t('missing')} ({data.issues.length})</p>}<button onClick={() => onCopy(locale === 'zh-CN' ? '请核对当前项目知识目录、已有正文、来源及待处理缺口，保留人工修改和冲突，继续受影响主题。' : 'Check the current knowledge tree, text, sources and open gaps; preserve human edits and conflicts, then continue affected topics.')}>{t('copyResume')}</button></details>
+          <details className="secondary-nav"><summary>{t('maintenance')}</summary><p>{t('coverageNote')}</p>{data.map.topics.length > 0 && <p>{t('coverage')} {coverageSummary(data.map, new Set(data.catalog.map((item) => item.id))).covered} / {data.map.topics.length}</p>}{!!data.issues.length && <p className="warning">{t('missing')} ({data.issues.length})</p>}<button onClick={() => onCopy(locale === 'zh-CN' ? '请核对当前项目知识目录、已有正文、来源及待处理缺口，保留人工修改和冲突，继续受影响主题。' : 'Check the current knowledge tree, text, sources and open gaps; preserve human edits and conflicts, then continue affected topics.')}>{t('copyResume')}</button></details>
         </aside>
         <div className="main" inert={menuOpen}>
           <main className="workspace" id="workspace" tabIndex={-1}>
             {inWikiArea && (activeSection || selectedDoc) && (
               <nav className="breadcrumb wiki-breadcrumb" aria-label={t('path')}>
                 <a href={homeHref()} onClick={(event) => { event.preventDefault(); onHome(); }}>{projectName}</a>
-                {activeSection && <span><span aria-hidden="true">/</span><a aria-current={route.kind === 'section' ? 'page' : undefined} href={sectionHref(activeSection.id)} onClick={(event) => { event.preventDefault(); onSection(activeSection.id); }}>{activeSection.title}</a></span>}
+                {activeSection && !(selectedDoc && activeSection.title === selectedDoc.title && directDocument(activeSection, data.catalog)) && <span><span aria-hidden="true">/</span><a aria-current={route.kind === 'section' ? 'page' : undefined} href={sectionHref(activeSection.id)} onClick={(event) => { event.preventDefault(); onSection(activeSection.id); }}>{activeSection.title}</a></span>}
                 {selectedDoc && <span><span aria-hidden="true">/</span><span aria-current="page">{selectedDoc.title}</span></span>}
               </nav>
             )}

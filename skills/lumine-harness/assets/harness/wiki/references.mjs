@@ -23,6 +23,62 @@ function resolveAliasReference(reference, aliases) {
 		next = target.includes("#") || !fragment ? target : `${target}#${fragment}`;
 	}
 }
+function documentRepoId(repositories, fallback = "project") {
+	return repositories.length === 1 ? repositories[0] : fallback;
+}
+/** Parses inline source specifiers such as "source://path/to/file.ts#myFunc", "repo:path/file.go#L10-L40", or "src/app.ts#App". */
+function parseSourceSpecifier(rawSpec, fallbackRepoId = "project", explicitSymbol) {
+	let spec = rawSpec.trim();
+	if (!spec) return null;
+	const explicitPath = spec.startsWith("source://");
+	if (explicitPath) spec = spec.slice("source://".length);
+	else if (spec.startsWith("source:")) return null;
+	if (!spec || spec.startsWith("/") || spec.includes("\\") || spec.split("/").includes("..")) return null;
+	let fragment = "";
+	const hashIndex = spec.indexOf("#");
+	if (hashIndex >= 0) {
+		fragment = spec.slice(hashIndex + 1).trim();
+		spec = spec.slice(0, hashIndex).trim();
+	}
+	let repoId = fallbackRepoId;
+	let filePath = spec;
+	const colonIndex = spec.indexOf(":");
+	if (colonIndex > 0) {
+		const candidateRepo = spec.slice(0, colonIndex);
+		if (/^[a-zA-Z0-9._-]+$/.test(candidateRepo)) {
+			repoId = candidateRepo;
+			filePath = spec.slice(colonIndex + 1);
+		}
+	}
+	if (!filePath || filePath.startsWith("/") || filePath.split("/").includes("..")) return null;
+	if (!filePath.includes("/") && !filePath.includes(".") && !(explicitPath && /^[\p{L}\p{N}_-]+$/u.test(filePath))) return null;
+	let symbol = explicitSymbol?.trim() || undefined;
+	let startLine;
+	let endLine;
+	if (fragment) {
+		const range = /^L([1-9]\d*)(?:-L?([1-9]\d*))?$/.exec(fragment);
+		if (range) {
+			startLine = Number(range[1]);
+			endLine = range[2] ? Number(range[2]) : undefined;
+		} else if (!symbol) {
+			try {
+				symbol = decodeURIComponent(fragment);
+			} catch {
+				return null;
+			}
+		}
+	}
+	return {
+		repoId,
+		path: filePath,
+		...symbol ? { symbol } : {},
+		...startLine !== undefined ? { startLine } : {},
+		...endLine !== undefined ? { endLine } : {}
+	};
+}
+function findSourceRef(sources, spec) {
+	return sources.find((item) => item.repoId === spec.repoId && item.path === spec.path && (item.symbol ?? "") === (spec.symbol ?? "") && item.startLine === spec.startLine && item.endLine === spec.endLine);
+}
 
 //#endregion
-export { resolveAliasReference };
+export { documentRepoId, findSourceRef, parseSourceSpecifier, resolveAliasReference };

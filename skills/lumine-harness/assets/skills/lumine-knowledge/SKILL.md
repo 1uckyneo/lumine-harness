@@ -5,7 +5,7 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 
 # lumine-knowledge：RepoWiki 与 Lumine 阅读器
 
-编写或审阅 RepoWiki 文章、指南和技术报告时，读 `writing-guides/writing.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。
+编写或审阅 RepoWiki 文章、指南和技术报告时，读 `writing-guides/writing.md`。撰写导航和状态标签时另读 `writing-guides/ui-copy.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。
 
 ## 何时操作阅读器
 
@@ -19,7 +19,7 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 - 从 `docs/README.md` 链接到 RepoWiki 总览和方案总览。仅在已有 `docs/references/` 时维护并链接其 `README.md`，说明资料来源、用途和访问限制。资料按需读取，保留原有隔离规则。
 - **`docs/repowiki/` 保持 100% 纯净 Markdown**（仅放 `.md`）：
   - `README.md`：项目总览、系统上下文图与阅读地图。
-  - `features/`：已交付并升格的长期产品功能说明与业务规则。
+  - `features/`：当前产品功能、适用条件与业务规则。既有功能可直接对照实现记录。
   - `architecture/`：说明当前系统如何运行，包括模块边界、数据流、处理流程、状态变化和模块内的取舍。实现有变化时同步更新。
   - `decisions/`：跨模块、长期约束、选型类或反直觉的全局决策依据（ADR）与已知限制，双向链接到对应 `architecture/` 文档，不在这里写架构机制（小型仓库允许将少量 ADR 就近放进对应 `architecture/` 页）。
   - `guides/`：开发上手、构建测试、排障手册与 AGENTS 授权工程规范（4 个分类子目录名固定使用小写英文）。
@@ -29,7 +29,7 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 ## 写作与离线图解
 
 1. **极简 Frontmatter + 行内符号锚点**：每篇 `.md` 只保留 `id`、`title`、`summary`、`question`、`pillars` 等极简头信息，**严禁文末机器元数据块**；行内用 `[handleLogin](source://src/auth/login.ts#handleLogin)` 直达真实代码符号。
-2. **架构图与依赖表**按[建库与构图规范](references/建库与构图规范.md)编写。围绕读者的问题选择图或表。保留真实对象，区分声明、导入与实际调用。依赖密集时可只画一个模块的关系，链接到完整矩阵或表格。Mermaid 流程图优先直连或直角转弯，曲线更易追踪时可局部使用。
+2. **技术栈、数据去向、运行限制与图表**按[建库与构图规范](references/建库与构图规范.md)编写。围绕读者的问题选择图或表。保留真实对象，区分声明、导入与实际调用。依赖密集时可只画一个模块的关系，链接到完整矩阵或表格。Mermaid 流程图优先直连或直角转弯，曲线更易追踪时可局部使用。
 3. **结构化视图和交互画布**。用 `yaml lumine` 选择内置组件，如图步联动、`codemap`、`decision` 或 `tabs`。需要自定义交互时用 `html lumine`，画布默认展开，HTML 片段自动获得离线样式。普通 `yaml` 和 `html` 代码块只展示源码。示例见[阅读表达](references/阅读表达.md)。
 4. **纯 Markdown 5 色语义提示块**：使用 `> [!NOTE]` / `> [!TIP]` / `> [!IMPORTANT]` / `> [!WARNING]` / `> [!CAUTION]`，严禁手写内联 `<div style="...">`。
 

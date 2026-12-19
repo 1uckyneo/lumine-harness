@@ -35,7 +35,7 @@ description: 根据对话、简短需求或已有初稿规划产品和技术方�
 1. 在 `specs/README.md` 概述目标、范围和这次不做的事。把场景、规则、关键技术选型和可观察的验收标准（`### AC-001：...`）写进 `specs/<模块规格名>.md`。取舍可用 `yaml lumine` 的 `decision`、`comparison`、`callout` 或 GFM Alert 表达。
 2. 规格可以反复修改。遇到重要歧义、分歧或用户要求检验方案时，按 [Grill 澄清](references/grill.md) 和 `vendor/grilling/` 调查、讨论。复杂的实体关系、状态变化或跨模块约束可参考 `vendor/domain-modeling/`。续谈和写入前重读最新文件，保留用户手改。在授权内更新原规格，区分已确认、仍在考虑、已否决和待答的内容。局部确认只覆盖所指规则。
 3. 用户想看整站设计系统、一个或多个页面，或想试交互时，在同一对话中用 `lumine-design` 继续。按用户选择使用 [Open Artifacts](https://open-artifacts.ai/zh/) 等工具、离线 HTML 或原位页面，给出实际查看或试用的入口。把确认的交互、状态和相对链接写回模块规格。仅调整视觉细节且不影响约定时，无需改规格。规则有变时，核对受影响模块的权限、流程、验收标准、设计和已有任务。原验证结果只代表原版本。
-4. 依据已确认的规格拆分 `tasks/`。按依赖顺序写出每阶段的目标、约束、`[NEW]` / `[MODIFY]` / `[DELETE]` 文件改动、`- [ ]` 复选框和分层验证计划。标明交付后哪些长期内容要更新到 RepoWiki。示例见[规格与任务写法](references/spec-and-tasks.md)。
+4. 依据已确认的规格拆分 `tasks/`。按依赖顺序写出每阶段的目标、约束、`[NEW]` / `[MODIFY]` / `[DELETE]` 文件改动、`- [ ]` 复选框和分层验证计划。跨模块改动先核对现有架构、调用依赖、数据存储和运行限制。标明可能受影响的知识页。示例见[规格与任务写法](references/spec-and-tasks.md)。
 5. 按[阶段交接原则](references/stage-handoff.md)核对用户确认的范围、规则与验收标准。确认规格、要求拆任务都不代表授权开工。可用 `./.lumine/cli wiki reader start` 打开 **Lumine 阅读器**，在“项目方案”里审阅。复杂、跨模块或高风险工作通常分阶段确认。若用户审阅后已明确授权直接开工，拆完任务也没有发现额外风险，即可进入 `lumine-run`。
 
 ## 常用命令
@@ -45,5 +45,5 @@ description: 根据对话、简短需求或已有初稿规划产品和技术方�
 ./.lumine/cli plan new <方案名称> --title "..."     # 创建统一四目录方案包
 ./.lumine/cli plan show <方案名称>                  # 查看单个方案包结构、多任务文件进度与验收摘要
 ./.lumine/cli plan check                           # 检查设计引用、目录链接与人工验收状态
-./.lumine/cli plan archive <方案名称>               # 交付并升格至 RepoWiki 后整包归档至 docs/plans/archive/
+./.lumine/cli plan archive <方案名称>               # 全部签收、复核知识后将方案移入 docs/plans/archive/
 ```

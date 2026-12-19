@@ -43,7 +43,7 @@ relations:
 - **`lumine-plan`** 根据对话和指定的初稿整理需求，必要时用内置的 `grilling` 和 `domain-modeling` 澄清问题。规格放在 `specs/`，分阶段的实施任务放在 `tasks/`。
 - **`lumine-design`** 帮助同一个 Agent 在讨论需求时设计整站、页面或局部交互。先看已有的设计系统和组件，按需在 [Open Artifacts](https://open-artifacts.ai/zh/) 中迭代设计系统或页面，也可以用独立 HTML 或应用路由供用户试用。把设计入口链接到规格，用户确认行为变化后再更新对应规则、验收条件和已有任务。
 - **`lumine-run`** 按授权范围实施，运行 `./.lumine/cli verify` 和 `./.lumine/cli wiki lens`，把结果记入方案的 `validation/` 或小修的交付说明。没有安装设计工具时，可以对照规格和共享设计文件继续开发。只要求排查时不改代码。
-- **`lumine-knowledge`** 维护 `docs/repowiki/` 下的 Markdown 文档，记录已交付的功能，核对文档与源码。也负责按要求启动、停止或离线导出 **Lumine 阅读器**。
+- **`lumine-knowledge`** 维护 `docs/repowiki/` 下的 Markdown 文档，说明产品功能、使用条件与业务规则，核对文档与源码。也负责按要求启动、停止或离线导出 **Lumine 阅读器**。
 
 四个 Skill 按任务读取写作指引。编写说明、规格、任务或验收记录时参考 `writing-guides/writing.md`，修改界面文字时参考 `writing-guides/ui-copy.md`。这两个路径都相对于[项目的 Runtime 目录](构建分发与多仓架构.md)，默认是 `.lumine/`。视觉风格、布局与交互由项目规范和用户选用的设计工具决定。
 
@@ -90,7 +90,7 @@ flowchart TD
 | 界面与交互最终长什么样 | `docs/plans/<方案名称>/design/`（首份设计附总览，支持 HTML 原型、Open Artifacts 工程和原位页面） | 把大段 HTML 交互稿粘贴进规格正文 |
 | 分几步改哪些文件、做到哪一步 | `docs/plans/<方案名称>/tasks/`（`README.md` 目录链接 + `<任务名>.md` 蓝图与 `- [ ]`） | 在 `tasks/README.md` 重复复制复选框 |
 | 实际测了什么、能否验收 | `docs/plans/<方案名称>/validation/`（`README.md` + 实机截图/日志） | 仅有“通过”字样而无命令或实机依据 |
-| 当前系统实际上怎样运行 | `docs/repowiki/`（含升格后的 `features/`、架构、ADR 与指南） | 把未落地的新方案冒充系统现状 |
+| 当前系统实际上怎样运行 | `docs/repowiki/`（含 `features/`、架构、ADR 与指南） | 把未落地的新方案冒充系统现状 |
 
 明确的小修、规则维护、问答与只读诊断可直接完成。需要落盘审阅的方案放在 `docs/plans/<方案名称>/`。建包时由 `lumine-plan` 登记在进行中总览，归档成功后由 `lumine-run` 更新两组目录。详见[方案总览与阅读顺序](../features/阅读器与规划闭环.md#plan-overviews)。
 
@@ -99,7 +99,7 @@ flowchart TD
 1. 需求可以来自对话，也可以来自指定的附件或文件。保留原稿，共享文档不记录项目外的本机绝对路径。开工前确认目标、范围、关键选择和验收条件。影响长期、难以撤销、有真实备选且需要背景才能理解的决定，记在 `docs/repowiki/decisions/`。
 2. 复杂、跨模块或高风险需求通常分别审阅规格、必要的设计和任务。用户只要求拆任务时，列出任务后等待审阅。用户看完规格或原型并明确授权开工后，Agent 先补齐任务。没有发现新风险或范围变更时可以直接实施。
 3. **审查交付结果**。连续小修可以合并送审。优先委派独立 Agent 只读复核，实施者修复并重测。涉及界面时通常先审 UI，再审代码，两项审查之间无需人工审批。不建方案的小修在交付说明中记录审查和验证结果。具体顺序、补验和受限时的处理见 [lumine-run](source://skills/lumine-harness/assets/skills/lumine-run/SKILL.md)。
-4. **最终验收由用户决定**。`validation/README.md` 按项记录自动化、运行、知识同步和人工验收。不适用标 `na`，条件不足标 `unverified`。用户可手改或在对话中整批、分次逐项签收。Agent 只代录用户明确的结论，保留对应依据。签收覆盖本版交付范围后，按内容维护长期知识并归档已有方案，无需重复验收。
+4. **最终验收由用户决定**。`validation/README.md` 按项记录自动化、运行、知识同步和人工验收。不适用标 `na`，条件不足标 `unverified`。用户可手改或在对话中整批、分次逐项签收。Agent 只代录用户明确的结论，保留对应依据。开发期间按实际行为同步知识。签收覆盖本版交付范围后，按需补充长期知识并归档已有方案，无需重复验收。
 
 ```yaml lumine
 version: 1

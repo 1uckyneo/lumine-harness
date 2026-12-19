@@ -18,7 +18,7 @@
 - `tasks/` (`tasks/README.md` + `tasks/<task-name>.md`) owns phased `[NEW]/[MODIFY]/[DELETE]` file-level blueprints, `- [ ]` checklists, and verification plans.
 - `design/` holds optional offline multi-board HTML prototypes or [Open Artifacts](https://open-artifacts.ai/) folders (`design/open-artifacts/<name>/`).
 - `validation/` holds layered acceptance records (`README.md`, optional `*.md`) and screenshots/logs.
-- `docs/repowiki/` owns verified current implementation, delivered features (`features/`), architecture, ADRs, and operations guides. Standards authorized in `AGENTS.md` retain full authority; ordinary knowledge sync never weakens standards or turns confirmed terms into proof of implementation.
+- `docs/repowiki/` owns verified current implementation, current features and business rules (`features/`), architecture, ADRs, and operations guides. Standards authorized in `AGENTS.md` retain full authority; ordinary knowledge sync never weakens standards or turns confirmed terms into proof of implementation.
 
 ## Identity and language
 

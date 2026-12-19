@@ -109,6 +109,7 @@ text: Fallback text.
     writeFileSync(path.join(root, 'docs/repo-wiki/index.md'), '---\ntitle: Excluded Wiki entry\n---\n# Excluded');
     mkdirSync(path.join(root, 'docs/references'));
     writeFileSync(path.join(root, 'docs/references/private.md'), 'super-secret-value');
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@internal/example': '^1.0.0' } }));
     const exported = await exportWikiSite(root, out, { assetsRoot: assets });
     assert.equal(exported.documents, 1);
     assert.ok(exported.sources >= 1);
@@ -127,6 +128,7 @@ text: Fallback text.
     assert.equal(bootstrap.mode, 'static');
     assert.equal(bootstrap.config.staticMode, true);
     assert.ok(bootstrap.blueprint.pillars.length === 9);
+    assert.ok(!JSON.stringify(bootstrap.blueprint).includes('@internal/example'));
     assert.ok(bootstrap.documentFiles['service-arch']);
 
     const docPayload = JSON.parse(readFileSync(path.join(out, bootstrap.documentFiles['service-arch']), 'utf8'));

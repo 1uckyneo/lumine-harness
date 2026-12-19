@@ -2,7 +2,7 @@
 // Source: skills/lumine-harness/src/harness/tests/wiki-rich-blocks-and-lock.test.ts
 import { resolveWikiReaderDir } from "../wiki/files.mjs";
 import { htmlFences, parseViewBlock, viewMarkdownText } from "../wiki/view-blocks.mjs";
-import { parseDocument } from "../wiki/documents.mjs";
+import { parseDocument, renderCleanWikiMarkdown } from "../wiki/documents.mjs";
 import { readWikiLock } from "../wiki/lockfile.mjs";
 import { readExplainer } from "../wiki/explainers.mjs";
 import { migrateWiki, showKnowledge, syncWiki } from "../wiki/engine.mjs";
@@ -162,6 +162,55 @@ test("wiki.lock.json symbolHash is immune to unrelated edits in the same source 
 	} finally {
 		f.clean();
 	}
+});
+test("cleaning a legacy view preserves a line range distinct from inline links to the same file", () => {
+	const markdown = [
+		"---",
+		"id: legacy-map",
+		"title: Legacy map",
+		"summary: Two ranges",
+		"---",
+		"# Legacy map",
+		"",
+		"[First](source://demo.ts#L1-L2)",
+		"",
+		"```yaml lumine",
+		"version: 1",
+		"type: codemap",
+		"id: legacy-later",
+		"title: Service",
+		"items:",
+		"  - layer: Service",
+		"    role: logic",
+		"    source: later",
+		"```",
+		"",
+		"<!-- lumine-wiki-metadata:v1",
+		JSON.stringify({ sources: [{
+			id: "later",
+			path: "demo.ts",
+			startLine: 3,
+			endLine: 4
+		}] }),
+		"-->"
+	].join("\n");
+	const file = "docs/repowiki/ranges.md";
+	const clean = renderCleanWikiMarkdown(parseDocument(markdown, file), markdown);
+	assert.match(clean, /source: demo\.ts#L3-L4/);
+	const parsed = parseDocument(clean, file);
+	assert.deepEqual(parsed.sources.map((s) => [
+		s.path,
+		s.startLine,
+		s.endLine
+	]), [[
+		"demo.ts",
+		1,
+		2
+	], [
+		"demo.ts",
+		3,
+		4
+	]]);
 });
 test("migrateWiki strips legacy trailing lumine-wiki-metadata:v1 JSON cleanly into wiki.lock.json", () => {
 	const f = createFixture();

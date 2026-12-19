@@ -5,6 +5,7 @@ import type { Components, ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import type { Diagram, InlineHtmlBlock, KnowledgeDocument, Locale, Section } from '../harness/wiki/types.ts';
+import { documentRepoId, findSourceRef, parseSourceSpecifier } from '../harness/wiki/references.ts';
 import { lumineFenceKind } from '../harness/wiki/view-blocks.ts';
 import { decode, documentHref, evidenceHref, isOffline, sourceTitle, translate, type CatalogDocument } from './reader-common.ts';
 import { DIAGRAM_OPEN_EVENT, drawMermaid, type DiagramWalkthrough } from './reader-diagrams.tsx';
@@ -190,8 +191,8 @@ function proseComponents(
   };
 }
 
-export function MarkdownBody({ doc, catalog, locale, fragment, titleId, onDocument, onFragment, onSource, onReference, onDiagram, onMissing, onCurrentSection }: {
-  doc: KnowledgeDocument; catalog: CatalogDocument[]; locale: Locale; fragment: string; titleId?: string;
+export function MarkdownBody({ doc, catalog, defaultRepoId, locale, fragment, titleId, onDocument, onFragment, onSource, onReference, onDiagram, onMissing, onCurrentSection }: {
+  doc: KnowledgeDocument; catalog: CatalogDocument[]; defaultRepoId?: string; locale: Locale; fragment: string; titleId?: string;
   onDocument: (id: string, fragment?: string) => void;
   onFragment: (fragment: string) => void;
   onSource: (documentId: string, sourceId: string, symbol?: string) => void;
@@ -206,13 +207,10 @@ export function MarkdownBody({ doc, catalog, locale, fragment, titleId, onDocume
     const source = (id: string, symbol?: string) => onSource(doc.id, id, symbol);
     const resolve: ResolveLink = (href) => {
       if (href.startsWith('source://')) {
-        const raw = decode(href.slice('source://'.length));
-        const hashIdx = raw.indexOf('#');
-        const pathPart = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
-        const fragmentPart = hashIdx >= 0 ? raw.slice(hashIdx + 1) : '';
-        const symbol = fragmentPart && !/^L\d+/i.test(fragmentPart) ? fragmentPart : undefined;
-        const matched = doc.sources.find((item) => (item.path === pathPart || `${item.repoId}:${item.path}` === pathPart) && (!symbol || item.symbol === symbol))
-          ?? doc.sources.find((item) => item.path === pathPart || `${item.repoId}:${item.path}` === pathPart);
+        const repo = documentRepoId(doc.repositories, defaultRepoId);
+        const parsed = parseSourceSpecifier(decode(href), repo);
+        const matched = parsed && findSourceRef(doc.sources, parsed);
+        const symbol = parsed?.symbol;
         const sourceId = matched?.id ?? href;
         return { href: evidenceHref({ kind: 'source', documentId: doc.id, sourceId, symbol }, location.href), open: () => source(sourceId, symbol) };
       }
@@ -247,7 +245,7 @@ export function MarkdownBody({ doc, catalog, locale, fragment, titleId, onDocume
         return block && <InlineHtmlCanvas id={block.id} title={block.title} height={block.height} documentId={doc.id} locale={locale} />;
       }),
     };
-  }, [catalog, doc, locale, titleId, onDocument, onFragment, onSource, onReference, onDiagram]);
+  }, [catalog, defaultRepoId, doc, locale, titleId, onDocument, onFragment, onSource, onReference, onDiagram]);
 
   useEffect(() => {
     if (!root.current || !('IntersectionObserver' in window)) return;

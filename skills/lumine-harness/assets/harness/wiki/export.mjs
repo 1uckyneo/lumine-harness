@@ -5,9 +5,11 @@ import { marked } from "../vendor/marked.mjs";
 import { hash, inside, isExcluded, readSource, readerDocumentPath, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from "./files.mjs";
 import { lumineFenceKind, parseViewBlock, viewFences, viewMarkdownText } from "./view-blocks.mjs";
 import { parseFrontmatter, readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
-import { deterministicSourceId, parseDocument, parseSourceSpecifier, readDocumentAliases, visitViewSources } from "./documents.mjs";
+import { documentRepoId, findSourceRef, parseSourceSpecifier } from "./references.mjs";
+import { deterministicSourceId, parseDocument, readDocumentAliases, visitViewSources } from "./documents.mjs";
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from "./explainers.mjs";
+import { readerBlueprint } from "./blueprint.mjs";
 import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
@@ -255,7 +257,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 			} catch {}
 		}
 		const sourceFiles = {};
-		const codemapSymbols = [];
+		const viewSymbols = [];
 		for (const inline of doc.inlineHtmlBlocks ?? []) {
 			try {
 				const { html } = readExplainer(root, doc.id, `inline:${inline.id}`, doc);
@@ -269,12 +271,13 @@ async function exportWikiSite(root, outDir, options = {}) {
 		for (const fence of viewFences(doc.body)) {
 			try {
 				const block = parseViewBlock(fence.value);
-				if (block.type === "codemap") {
-					for (const item of block.items) if (item.symbol) codemapSymbols.push({
-						sourceId: item.source,
-						symbol: item.symbol
+				visitViewSources(block, (sourceId, _title, symbol) => {
+					if (symbol) viewSymbols.push({
+						sourceId,
+						symbol
 					});
-				} else if (block.type === "explainer") {
+				});
+				if (block.type === "explainer") {
 					try {
 						const { html } = readExplainer(root, doc.id, block.asset, doc);
 						const safeName = block.asset.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/\.html$/i, "");
@@ -292,10 +295,13 @@ async function exportWikiSite(root, outDir, options = {}) {
 				key: source.id,
 				source
 			}));
-			for (const item of codemapSymbols) {
-				const parsedSpec = parseSourceSpecifier(item.sourceId, defaultRepoId, item.symbol);
-				const baseSource = doc.sources.find((s) => s.id === item.sourceId) ?? (parsedSpec ? doc.sources.find((s) => s.repoId === parsedSpec.repoId && s.path === parsedSpec.path) : undefined);
-				if (!baseSource) continue;
+			for (const item of viewSymbols) {
+				const parsedSpec = parseSourceSpecifier(item.sourceId, documentRepoId(doc.repositories, defaultRepoId), item.symbol);
+				const baseSource = doc.sources.find((s) => s.id === item.sourceId) ?? (parsedSpec ? findSourceRef(doc.sources, parsedSpec) ?? findSourceRef(doc.sources, {
+					...parsedSpec,
+					symbol: undefined
+				}) : undefined);
+				if (!baseSource || baseSource.startLine !== undefined) continue;
 				const key = `${baseSource.id}#${item.symbol}`;
 				if (!requests.some((r) => r.key === key)) {
 					requests.push({
@@ -419,12 +425,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 			}))
 		},
 		map,
-		blueprint: {
-			topology: audit.blueprint.topology,
-			stack: audit.blueprint.stack.slice(0, 24),
-			pillars: audit.blueprint.pillars,
-			summary: audit.blueprint.summary
-		},
+		blueprint: readerBlueprint(audit.blueprint),
 		auditSummary: audit.summary,
 		plansCount: exportedPlans.filter((p) => !p.archived).length,
 		latestVerify,

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { atomicWrite, containedPath, hash, repositoryRoot, walkFiles, warmSourcePaths, wikiConfig, withWikiLock, type SourceIgnoreCache } from './files.ts';
 import { compactWikiDocument, findDocument, findDocumentInList, listDocuments, migrateWikiFilesToCleanMarkdown, parseDocument, parseSourceSpecifier, readDocumentAliases, type WikiMigrateResult } from './documents.ts';
 import { computeDocLockEntry, evaluateDocFreshness, readWikiLock, writeWikiLock, type WikiLockfile } from './lockfile.ts';
-import { resolveAliasReference } from './references.ts';
+import { documentRepoId, resolveAliasReference } from './references.ts';
 import { parseViewBlock, viewFences } from './view-blocks.ts';
 import { readExplainer } from './explainers.ts';
 import { searchKnowledge } from './search.ts';
@@ -191,7 +191,7 @@ export function relatedKnowledge(root: string, reference: string, options: { dir
 function sourceExistsInDoc(doc: KnowledgeDocument, sourceSpec: string | undefined, defaultRepoId: string): boolean {
   if (!sourceSpec) return true;
   if (doc.sources.some((s) => s.id === sourceSpec)) return true;
-  const parsed = parseSourceSpecifier(sourceSpec, defaultRepoId);
+  const parsed = parseSourceSpecifier(sourceSpec, documentRepoId(doc.repositories, defaultRepoId));
   if (!parsed) return false;
   return doc.sources.some((s) => s.repoId === parsed.repoId && s.path === parsed.path);
 }

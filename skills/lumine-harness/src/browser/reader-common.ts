@@ -1,3 +1,4 @@
+import { documentRepoId, findSourceRef, parseSourceSpecifier } from '../harness/wiki/references.ts';
 import type { BlueprintPillarEntry, BlueprintStackEntry, ChangeLensReport, CoverageMap, Diagram, KnowledgeCard, KnowledgeDocument, KnowledgeMap, Locale, Section, SourceRef, WikiAuditSummary } from '../harness/wiki/types.ts';
 import type { LatestVerifySummary, PlanDesignBoard, PlanDocEntry, PlanPackage } from '../harness/core/plans-manager.ts';
 
@@ -158,7 +159,9 @@ const dictionary: Record<Locale, Record<string, string>> = {
     offlineStarted: '已发起下载，解压后打开 index.html。', offlineBusy: '已有导出任务，请稍后重试。',
     offlineFailed: '打包失败，请检查阅读器服务后重试。', offlineMissing: '缺少离线资源，请更新 Lumine 阅读器后重试。',
     staticSnapshot: '静态快照模式', exportedAt: '导出时间',
-    pillarOverview: '文档覆盖总览', requiredPillarsLabel: '核心主题', requiredPillarsHint: '按项目技术形态自动判定的核心文档主题覆盖进度（其余如决策记录为按需推荐项，不涉及的类别标为不适用）', pillarCovered: '已覆盖', pillarPartial: '部分覆盖', pillarMissing: '待补齐', pillarNA: '不适用',
+    stackLink: '查看技术栈', pillarOverview: '知识维护', requiredPillarsLabel: '基础主题已声明', recommendedPillars: '按需主题已声明',
+    requiredPillarsHint: '只统计文档明确声明的主题。线索来自标题、路径等信息，内容是否准确、完整仍需核实。',
+    pillarCovered: '有文档声明', pillarPartial: '仅有线索', pillarMissing: '未找到', pillarNA: '不适用',
     readerUpdated: '阅读器资源已更新，请刷新页面以载入最新脚本。',
     exportMarkdown: '导出 Markdown', exportMermaid: '导出 Mermaid', exportSvg: '导出 SVG',
     viewMermaid: '查看 Mermaid 源码', copyMermaid: '复制 Mermaid 源码', diagram: '图解', openDiagram: '放大图解',
@@ -173,7 +176,7 @@ const dictionary: Record<Locale, Record<string, string>> = {
     originalMarkdown: '查看原始 Markdown', noToc: '本页没有分节。', noTopicDocs: '这个主题还没有可阅读的文档。',
     noMap: '知识目录尚未建立；已有文档仍可浏览和搜索。',
     missing: '引用内容暂缺', unresolved: '目录关系待修复', unmapped: '尚未编入目录',
-    coverage: '知识覆盖', coverageNote: '整理进度不代表内容已经通过语义审阅。',
+    coverage: '知识地图中标为已覆盖的主题', coverageNote: '请对照源码和运行证据核实内容。',
     planned: '待整理', partial: '待完善', covered: '已整理', deferred: '已延后',
     sectionSources: '本节来源', pageSources: '本页来源',
     proposed: '拟议方案', historical: '历史记录', implementation: '当前实现', validationLimit: '这份验证记录只说明记录时的范围和环境；当前实现请另行核对。',
@@ -256,7 +259,9 @@ const dictionary: Record<Locale, Record<string, string>> = {
     offlineStarted: 'Download started. Unzip the folder and open index.html.', offlineBusy: 'Another export is running. Try again shortly.',
     offlineFailed: 'Export failed. Check the reader service and try again.', offlineMissing: 'Offline assets are missing. Update Lumine Reader and try again.',
     staticSnapshot: 'Static snapshot', exportedAt: 'Exported',
-    pillarOverview: 'Documentation Coverage', requiredPillarsLabel: 'Core topics', requiredPillarsHint: 'Coverage of core documentation topics inferred from the repo topology (other topics such as ADRs are recommended on demand, and inapplicable topics are marked N/A).', pillarCovered: 'Covered', pillarPartial: 'Partial', pillarMissing: 'Missing', pillarNA: 'N/A',
+    stackLink: 'Explore the tech stack', pillarOverview: 'Knowledge maintenance', requiredPillarsLabel: 'Base topics declared', recommendedPillars: 'Optional topics declared',
+    requiredPillarsHint: 'Counts reflect explicit declarations in documents. Titles and paths can suggest matches. Check the content for accuracy and completeness.',
+    pillarCovered: 'Declared', pillarPartial: 'Hints only', pillarMissing: 'No match', pillarNA: 'N/A',
     readerUpdated: 'Reader assets were updated. Reload to load the latest scripts.',
     exportMarkdown: 'Export Markdown', exportMermaid: 'Export Mermaid', exportSvg: 'Export SVG',
     viewMermaid: 'View Mermaid source', copyMermaid: 'Copy Mermaid source', diagram: 'Diagram', openDiagram: 'Open diagram',
@@ -271,7 +276,7 @@ const dictionary: Record<Locale, Record<string, string>> = {
     originalMarkdown: 'View original Markdown', noToc: 'This page has no sections.', noTopicDocs: 'This topic has no readable documents yet.',
     noMap: 'The knowledge tree has not been built. Existing documents can still be browsed and searched.',
     missing: 'Referenced content missing', unresolved: 'Tree relation needs repair', unmapped: 'Outside the knowledge tree',
-    coverage: 'Knowledge coverage', coverageNote: 'Writing progress does not establish semantic correctness.',
+    coverage: 'Topics marked covered in the map', coverageNote: 'Check the content against source and runtime evidence.',
     planned: 'To write', partial: 'In progress', covered: 'Documented', deferred: 'Deferred',
     sectionSources: 'Section sources', pageSources: 'Page sources',
     proposed: 'Proposed', historical: 'Historical', implementation: 'Current implementation', validationLimit: 'This validation record describes its recorded scope and environment. Check the current implementation separately.',
@@ -328,8 +333,8 @@ export function typeLabel(locale: Locale, type: string): string {
     architecture: ['系统架构', 'Architecture'],
     mechanism: ['实现机制', 'Mechanism'],
     structure: ['项目结构', 'Structure'],
-    features: ['核心功能', 'Features'],
-    feature: ['核心功能', 'Feature'],
+    features: ['产品功能', 'Features'],
+    feature: ['产品功能', 'Feature'],
     'data-model': ['数据模型', 'Data model'],
     interfaces: ['接口契约', 'Interfaces'],
     operations: ['开发与运行', 'Operations'],
@@ -364,7 +369,7 @@ export function pillarLabel(locale: Locale, pillar: string): string {
     structure: ['项目结构', 'Structure'],
     'tech-stack': ['技术栈', 'Tech Stack'],
     architecture: ['系统架构', 'Architecture'],
-    features: ['核心功能', 'Features'],
+    features: ['产品功能', 'Features'],
     'data-model': ['数据模型', 'Data Model'],
     interfaces: ['接口契约', 'Interfaces'],
     decisions: ['架构决策', 'Decisions'],
@@ -541,11 +546,11 @@ export async function fetchSourceData(documentId: string, sourceId: string, symb
   // View blocks refer to source:// paths. Ordinary links already carry a source ID.
   if (!Object.hasOwn(files, sourceId)) {
     const { config } = await loadStaticBootstrap();
-    const spec = parseSourceUri(sourceId.startsWith('source://') ? sourceId : `source://${sourceId}`, config.repositories[0]?.id);
+    const spec = parseSourceSpecifier(sourceId, documentRepoId(doc.repositories, config.repositories[0]?.id), symbol);
     if (spec) {
+      const source = findSourceRef(doc.sources, spec)
+        ?? (symbol ? findSourceRef(doc.sources, { ...spec, symbol: undefined }) : undefined);
       symbol ??= spec.symbol;
-      const matches = doc.sources.filter(s => s.repoId === spec.repoId && s.path === spec.path);
-      const source = matches.find(s => s.symbol === symbol) ?? matches.find(s => !s.symbol) ?? matches[0];
       if (source) sourceId = source.id;
     }
   }

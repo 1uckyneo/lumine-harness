@@ -10,25 +10,36 @@
           "title": "从这里开始",
           "documents": [
             "lumine-collaboration-guide",
-            "lumine-command-guide",
-            "lumine-adoption"
+            "lumine-workbench-and-planning-loop"
           ]
         },
         {
           "id": "lumine-core-loop",
-          "title": "核心工作流与阅读器",
+          "title": "协作流程与 Skill",
           "documents": [
-            "lumine-workbench-and-planning-loop",
-            "lumine-workflow",
-            "lumine-wiki"
+            "lumine-workflow"
+          ]
+        },
+        {
+          "id": "lumine-tech",
+          "title": "技术栈与运行环境",
+          "documents": [
+            "lumine-tech-stack"
           ]
         },
         {
           "id": "lumine-systems",
-          "title": "系统架构与宿主适配",
+          "title": "构建分发与宿主适配",
           "documents": [
             "lumine-architecture",
             "lumine-adapters"
+          ]
+        },
+        {
+          "id": "lumine-knowledge",
+          "title": "知识引擎与阅读器",
+          "documents": [
+            "lumine-wiki"
           ]
         }
       ]
@@ -37,8 +48,15 @@
       "id": "operate",
       "sections": [
         {
+          "id": "lumine-adopt",
+          "title": "安装、接入与升级",
+          "documents": [
+            "lumine-adoption"
+          ]
+        },
+        {
           "id": "lumine-charter",
-          "title": "维护规范与设计宪章",
+          "title": "架构演进与反膨胀宪章",
           "documents": [
             "lumine-anti-bloat-charter"
           ]
@@ -49,8 +67,15 @@
       "id": "reference",
       "sections": [
         {
+          "id": "lumine-commands",
+          "title": "常用指令与阅读器",
+          "documents": [
+            "lumine-command-guide"
+          ]
+        },
+        {
           "id": "lumine-verification",
-          "title": "客观验收与门禁机制",
+          "title": "验证与停止前检查",
           "documents": [
             "lumine-task-check"
           ]

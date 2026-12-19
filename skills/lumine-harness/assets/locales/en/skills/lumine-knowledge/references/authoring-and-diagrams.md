@@ -1,24 +1,34 @@
 # RepoWiki Authoring, Naming & Diagram Standards
 
-This standard governs both initial RepoWiki creation and incremental updates. The goal is to let human engineers understand system topology, architecture boundaries, delivered product features (`features/`), and exact source code entry points in minutes.
+This standard governs both initial RepoWiki creation and incremental updates. The goal is to let human engineers understand system topology, architecture boundaries, product features (`features/`), and exact source code entry points in minutes.
 
 ## 1. Pure-Markdown Layout & Naming
 
 1. **100% Pure `.md` under `docs/repowiki/`**: Store only Markdown pages inside `docs/repowiki/`—no JSON, scripts, or images. Optional navigation belongs in `.lumine/wiki-navigation.json`; file and symbol fingerprints belong in `.lumine/wiki.lock.json`.
 2. **Four Fixed Lowercase Category Folders (Living Architecture + Decision Records)**:
    - `docs/repowiki/README.md`: project overview, system context diagram, and reading map (never paste raw `package.json` dependency dumps into overviews or `html lumine` cards).
-   - `docs/repowiki/features/`: delivered product capabilities and business rules ("what the product does").
+   - `docs/repowiki/features/`: current product capabilities and business rules ("what the product does").
    - `docs/repowiki/architecture/` explains how the system works today. Document module boundaries, runtime flows, data and file processing, task scheduling, state changes and local trade-offs. Keep these pages current as implementation changes.
    - `docs/repowiki/decisions/`: cross-module, long-term, selection, or counter-intuitive global ADRs and known limits ("why we chose A over B"), recording supersession history and linking to `architecture/`—never dump architectural mechanisms here (small repos may keep ADRs inline in `architecture/`; early projects may include a concise locked tech-stack table alongside selection ADRs).
    - `docs/repowiki/guides/`: development setup, runbooks, and engineering standards.
 3. **Clear, Consistent Names**: Use short noun phrases that stay consistent within each folder (`architecture/`, `decisions/`, `guides/`, `features/`), keep the filename stem aligned with Frontmatter `title`, and avoid internal framework jargon (such as "9 pillars") in business-facing RepoWiki prose (`pillars:` remains a Frontmatter machine key only). Avoid `< > : " / \ | ? *`, control characters, trailing spaces/dots, and Windows reserved names. Keep stable Frontmatter `id` and `.lumine/wiki-aliases.json` entries across renames.
 
+## Help readers trace behavior and limits
+
+Start with a question someone taking over the software would ask. Extend existing articles where useful. Choose relevant questions for the project.
+
+- **Where is each technology used?** Link from the overview or navigation to an explanation of module responsibilities, actual calls, customizations and runtime requirements. Distinguish manifest constraints, lockfile resolutions, imports and observed versions. A dependency or wrapper alone does not prove integration. Leave undecided choices open.
+- **What changes after an action?** Trace a user action or background job through permissions, failure and recovery. For persistent data, explain how records and files relate, who can access them, when they are removed, what can be rebuilt and what must be migrated or restored together. Link to the runbook.
+- **When could it fail?** Describe known limits next to the mechanism. State the conditions, consequences and verification steps for potential risks. Servers with separate local directories may fail to read each other's uploads. Shared storage is an option to evaluate. Record a long-term decision only when confirmed.
+
+Declare `pillars` only for questions the text answers. The Reader links to the first current non-overview article in navigation order that explicitly declares `tech-stack`. Declarations, fingerprints and page length cannot establish completeness.
+
 ## 2. Planning and checking documentation coverage
 
-1. Run `./.lumine/cli wiki blueprint --json` to inspect the repository, key modules and coverage of the nine documentation topics. Check dependency versions against manifests and lockfiles. Show only relevant dependency relationships on overview pages and `html lumine` canvases.
+1. Run `./.lumine/cli wiki blueprint --json` to inspect the repository, key modules and declarations and possible matches across nine topics. Check dependency versions against manifests and lockfiles. Show only relevant dependency relationships on overview pages and `html lumine` canvases.
 2. **Topic & Navigation Planning**: Map applicable topics (`overview`, `structure`, `tech-stack`, `architecture`, `features`, `data-model`, `interfaces`, `decisions`, `operations`) into `.lumine/wiki-navigation.json`. Skip `not_applicable` topics rather than creating empty stubs.
 3. **Source-Anchored Writing**: Keep minimal Frontmatter (`id`, `title`, `summary`, `question`, `pillars`, optional `relations`/`watch`) with zero trailing machine JSON blocks. Link code directly with `[symbolName](source://path/to/file.ts#symbolName)`; always use `symbol` or exact line ranges for files over 300 lines.
-4. **Quality Audit & Cold-Start Review**: Run `./.lumine/cli wiki sync --all` and `./.lumine/cli wiki audit` to clear blocking errors (`SOURCE_SYMBOL_MISSING`, `DIAGRAM_NODES_UNMATCHED`) and high-priority warnings (`PILLAR_MISSING`, `WALL_OF_TEXT`, `DIAGRAM_DENSE_UNLAYERED`, `ARCHITECTURE_MISSING_CODEMAP`, `DOC_TOO_BROAD`).
+4. **Review and refresh.** Run `./.lumine/cli wiki sync <doc-id> ...` for reviewed pages only. Reserve `--all` for a complete review. Run `./.lumine/cli wiki audit` and resolve broken source and diagram references. Use judgment on missing topics, dense text and other warnings. Check that a new reader can answer the page’s question and follow its links.
 
 ## 3. Architecture diagrams, dependency tables, and short labels
 

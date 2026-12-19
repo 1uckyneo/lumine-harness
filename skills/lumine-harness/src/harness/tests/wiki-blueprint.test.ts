@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { blueprintKnowledge } from '../wiki/engine.ts';
-import { inferDocumentPillars } from '../wiki/blueprint.ts';
+import { inferDocumentPillars, readerBlueprint } from '../wiki/blueprint.ts';
 import { parseDocument } from '../wiki/documents.ts';
 
 function makeRepo(setup: (root: string) => void) {
@@ -186,4 +186,72 @@ test('manifest-only libraries, CLI dependencies and Compose never establish a ba
   } finally {
     repo.close();
   }
+});
+
+test('stack signals sample multiple manifests and retain conflicting declarations without guessing named catalogs', () => {
+  const repo = makeRepo((root) => {
+    mkdirSync(path.join(root, 'web'));
+    writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'catalog:\n  zod: "^4.0.0"\n');
+    writeFileSync(path.join(root, 'go.mod'), 'module example.test/demo\ngo 1.24.0\n');
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { react: '^18', vue: '^3', vite: '^6', typescript: '^5', zod: 'catalog:', pinia: '^3', axios: '^1' }
+    }));
+    writeFileSync(path.join(root, 'web/package.json'), JSON.stringify({
+      dependencies: { react: '^19', zod: 'catalog:missing' }
+    }));
+  });
+  try {
+    const bp = blueprintKnowledge(repo.root);
+    const entries = bp.stack.filter((item) => item.name === 'react');
+    assert.deepEqual(entries.map((item) => item.version).sort(), ['^18', '^19']);
+    assert.equal(entries.find((item) => item.version === '^19')?.source, 'root:web/package.json');
+    assert.ok(bp.stack.some((item) => item.name === 'zod' && item.version === 'catalog:missing'));
+    const signals = bp.pillars.find((item) => item.id === 'tech-stack')!.signals;
+    assert.ok(signals.includes('react@^19') && signals.includes('Go@1.24.0'));
+    assert.equal(signals.length, 6);
+  } finally { repo.close(); }
+});
+
+test('dependency evidence includes unclassified direct declarations without publishing paths or counting replacements', () => {
+  const repo = makeRepo((root) => {
+    writeFileSync(path.join(root, 'go.mod'), [
+      'module example.org/server', 'go 1.24', 'require (',
+      'example.org/engine v1.3.2', 'example.org/helper v1.0.0 // indirect', ')',
+      'replace (', 'example.org/other v1.2.3 => ../other', ')',
+      'exclude example.org/old v1.0.0'
+    ].join('\n'));
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@example/editor': '2.1.2', view: 'file:../private-view' },
+      peerDependencies: { '@example/editor': '^2' },
+      optionalDependencies: { widget: 'https://example.invalid/widget.tgz' }
+    }));
+  });
+  try {
+    const { stack } = blueprintKnowledge(repo.root);
+    assert.deepEqual(stack.filter((item) => item.name === '@example/editor').map((item) => item.version).sort(), ['2.1.2', '^2']);
+    assert.deepEqual(stack.filter((item) => item.name.startsWith('example.org/')).map((item) => item.name), ['example.org/engine']);
+    assert.equal(stack.find((item) => item.name === 'widget')?.version, 'declared');
+    assert.doesNotMatch(JSON.stringify(stack), /private-view|example\.invalid/);
+  } finally { repo.close(); }
+});
+
+test('mixed matches distinguish explicit declarations from hints and keep inventory out of the reader', () => {
+  const repo = makeRepo((root) => {
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@internal/example': '^1.0.0' } }));
+    writeFileSync(path.join(root, 'docs/repo-wiki/intro.md'), '---\nid: intro\ntitle: 技术栈待确定\ntype: guide\n---\n# 技术栈待确定\n');
+    writeFileSync(path.join(root, 'docs/repo-wiki/tools.md'), '---\nid: tools\ntype: architecture\npillars:\n  - tech-stack\n---\n# 开发工具\n');
+  });
+  try {
+    const bp = blueprintKnowledge(repo.root);
+    const topic = bp.pillars.find((item) => item.id === 'tech-stack')!;
+    assert.equal(topic.status, 'covered');
+    assert.deepEqual(topic.documents, ['tools', 'intro']);
+    assert.deepEqual(topic.declaredDocuments, ['tools']);
+    const visible = readerBlueprint(bp);
+    assert.deepEqual(visible.stack, []);
+    assert.ok(visible.pillars.every((item) => !item.signals.length));
+    assert.ok(!JSON.stringify(visible).includes('@internal/example'));
+    assert.ok(bp.stack.some((item) => item.name === '@internal/example'));
+    assert.ok(topic.signals.some((item) => item.includes('@internal/example')));
+  } finally { repo.close(); }
 });

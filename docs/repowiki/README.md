@@ -20,6 +20,7 @@ relations:
   - lumine-workbench-and-planning-loop
   - lumine-workflow
   - lumine-wiki
+  - lumine-tech-stack
   - lumine-architecture
   - lumine-adapters
   - lumine-task-check
@@ -33,26 +34,26 @@ relations:
 ```yaml lumine
 version: 1
 id: lumine-overview-metrics
-title: 核心协作边界速览
+title: 项目资料与工具
 type: metrics
 items:
   - label: 两个文档目录
     value: "repowiki + plans"
-    hint: 现状真源与开工方案包彻底分离，零机器尾注
+    hint: 查现状看项目知识，查具体版本的验收看项目方案
     tone: good
     source: skills/lumine-harness/src/harness/core/plans-manager.ts#listPlanPackages
-  - label: 四个幕后 Skill
-    value: "自然对话自动选"
+  - label: 四个日常 Skill
+    value: "按任务选用"
     hint: plan / design / run / knowledge，无需手动背名字
     tone: good
     source: skills/lumine-harness/src/harness/core/phase-router.ts#suggestHarnessPhases
   - label: Lumine 阅读器
-    value: "3 核心视图"
+    value: "3 个视图"
     hint: 项目知识 / 项目方案 / 变更透视（离线 Mermaid 图解）
     tone: good
     source: skills/lumine-harness/src/browser/reader.tsx#ReaderApp
-  - label: 支持宿主
-    value: "6 大产品"
+  - label: 宿主适配
+    value: "6 个适配器"
     hint: Codex / Antigravity / Qoder / Trae / OpenCode / DeepSeek
     source: skills/lumine-harness/src/harness/core/products.ts
 ```
@@ -60,6 +61,7 @@ items:
 <a id="capabilities"></a>
 ## 从这里开始
 
+- 想修改图解、搭建开发环境或换电脑，先看[技术栈与运行环境](architecture/技术栈与运行环境.md)。
 - 从零规划产品、接手已有系统或只修一个问题，都可以从[《Lumine 协作指南》](guides/Lumine协作开发指南.md)找到合适的起点。想启动阅读器、查版本或导出离线版，见[常用指令与阅读器](guides/常用指令与阅读器.md)。
 - 要接入新项目或升级已有项目，先看[接入升级与迁移机制](architecture/接入升级与迁移机制.md#first-adoption)，确认迁移提案后再修改文件。
 - **我想了解产品全貌与阅读器体验**：看 [阅读器与规划闭环](features/阅读器与规划闭环.md)。
@@ -70,16 +72,15 @@ items:
 
 ```mermaid
 flowchart TD
-  U["从想法、初稿或具体问题开始"] --> S["调查现状，按需分批讨论"]
+  S["从想法或问题开始，调查现状并按需讨论"]
   S -->|只讨论或排查| A["答复问题，保留原文件"]
   S -->|需要制定方案| P["specs/ 修订规则与验收条件"]
-  P -->|需要试用| V["design/ 审阅原型"]
-  V -->|确认交互后写回| P
+  P -->|按需| V["design/ 试用原型，结论写回规格"]
+  V -->|方案确认| T
   P -->|规格和必要设计已确认| T["tasks/ 拆解任务"]
   T -->|获准开工| R["实施与基础验证"]
   S -->|获准直接小修| R
-  R --> Review["涉及界面先审 UI，再审代码，修复并复验"]
-  Review --> F["最终验证与知识同步"]
+  R --> F["按需先审 UI，再审代码，修复复验后同步知识"]
   F --> H["人工验收，可整批或逐项确认"]
   H -->|已有方案且全部签收| K["核对长期知识，归档方案"]
 ```
@@ -89,7 +90,7 @@ flowchart TD
 ```yaml lumine
 version: 1
 id: lumine-overview-codemap
-title: 核心子系统源码入口
+title: 按任务查找源码入口
 type: codemap
 items:
   - layer: Lumine 阅读器

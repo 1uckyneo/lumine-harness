@@ -32,16 +32,16 @@ const PILLAR_CATALOG = [
 	{
 		id: "tech-stack",
 		group: "understand",
-		title: ["技术栈与核心依赖", "Tech Stack & Key Dependencies"],
-		question: ["使用哪些语言、运行时版本、框架与关键库？哪些是上游原生、哪些做了二次定制？", "Which languages, runtime versions, frameworks, and libraries power this repo, and how are they customized?"],
+		title: ["技术栈与依赖", "Tech Stack & Dependencies"],
+		question: ["各模块实际使用哪些技术？在哪里核对版本、调用位置和定制行为？", "Which languages, runtime versions, frameworks, and libraries power this repo, and how are they customized?"],
 		recommendedBlocks: ["comparison", "decision"],
-		suggestion: ["补充技术栈与依赖选型页：基于 manifest 实测版本列明框架与工具链，说明二次封装点与关键选型 decision 卡。", "Add a tech stack & dependencies page grounded in manifest versions, highlighting customizations and key decision cards."]
+		suggestion: ["从入口追到调用方和配置。分清清单声明、锁定版本和实测环境，说明模块职责与定制点。", "Trace entry points, calls and configuration. Distinguish declarations, locked versions and observed environments. Describe each component’s role and customizations."]
 	},
 	{
 		id: "architecture",
 		group: "understand",
-		title: ["系统架构与核心链路", "System Architecture & Core Mechanisms"],
-		question: ["一次核心请求/任务如何端到端流转？鉴权、状态、异步、Hook、缓存等横切机制如何运作？", "How do core requests/workflows flow end to end, and how do cross-cutting mechanisms operate?"],
+		title: ["系统架构与调用链", "System Architecture & Core Mechanisms"],
+		question: ["一个请求或任务如何从入口走到结果？鉴权、状态、异步、Hook、缓存等横切机制如何运作？", "How do core requests/workflows flow end to end, and how do cross-cutting mechanisms operate?"],
 		recommendedBlocks: [
 			"mermaid",
 			"steps",
@@ -49,32 +49,32 @@ const PILLAR_CATALOG = [
 			"decision",
 			"callout"
 		],
-		suggestion: ["补充系统架构与核心链路页：绘制端到端链路图（配 steps 联动）、分层 codemap（带 symbol）与关键不变量 callout。", "Add architecture pages with end-to-end Mermaid diagrams, layered symbol-anchored codemaps, design decisions, and invariants."]
+		suggestion: ["补充系统架构与调用链页：绘制端到端链路图（配 steps 联动）、分层 codemap（带 symbol）与关键不变量 callout。", "Add architecture pages with end-to-end Mermaid diagrams, layered symbol-anchored codemaps, design decisions, and invariants."]
 	},
 	{
 		id: "features",
 		group: "understand",
 		title: ["产品功能与用户旅程", "Product Features & User Journeys"],
-		question: ["有哪些核心功能/能力模块？不同角色权限与状态如何流转？对应哪段前后端代码？", "What are the core product features/capabilities, role workflows, edge cases, and their exact code entrypoints?"],
+		question: ["用户可以完成哪些任务？不同角色权限与状态如何流转？对应哪段前后端代码？", "What can users do, under which conditions, and where is the behavior implemented?"],
 		recommendedBlocks: [
 			"mermaid",
 			"comparison",
 			"codemap",
 			"callout"
 		],
-		suggestion: ["补充核心功能与用户旅程页：用角色/状态矩阵（comparison）、业务流程图与功能到代码的 codemap 串起业务与源码。", "Document core features and journeys with role/state comparison matrices, workflow diagrams, and feature-to-code codemaps."]
+		suggestion: ["说明产品功能与使用流程：用角色/状态矩阵（comparison）、业务流程图与功能到代码的 codemap 串起业务与源码。", "Document features and user journeys with role/state comparison matrices, workflow diagrams, and feature-to-code codemaps."]
 	},
 	{
 		id: "data-model",
 		group: "reference",
 		title: ["数据模型与状态持久化", "Data Model & State Persistence"],
-		question: ["核心实体/表/状态文件结构与关系是什么？唯一真源与派生字段如何区分？并发与迁移如何保证一致？", "What are the core entities, tables, or persistent state schemas, sources of truth, and consistency/migration invariants?"],
+		question: ["数据写到哪里？记录与文件如何关联？哪些数据可重建，哪些需要一起恢复？", "Where is data written? How do records refer to files? What can be rebuilt and what needs to be restored together?"],
 		recommendedBlocks: [
 			"mermaid",
 			"codemap",
 			"callout"
 		],
-		suggestion: ["补充数据模型与持久化页：绘制实体关系 erDiagram、标注事务/锁/迁移不变量 callout 与 Schema/State codemap。", "Add a data model & persistence page with an ER/state diagram, consistency invariants, and schema/model codemap."]
+		suggestion: ["沿读写、授权和清理路径核对数据关系、事务与锁。涉及外部存储或持久卷时，说明迁移、备份和恢复条件。", "Trace reads, writes, access checks and cleanup. Explain transaction boundaries, locks and what to migrate, back up and restore for each persistent store."]
 	},
 	{
 		id: "interfaces",
@@ -434,22 +434,23 @@ function resolveCatalogVersion(name, version, catalogs) {
 	if (!catalogs || !version.startsWith("catalog:")) return version;
 	const catName = version.slice("catalog:".length).trim();
 	if (!catName || catName === "default") return catalogs.defaultCatalog[name] ?? version;
-	return catalogs.namedCatalogs[catName]?.[name] ?? catalogs.defaultCatalog[name] ?? version;
-}
-function isPlaceholderVersion(version) {
-	return version === "declared" || version.startsWith("catalog:") || version.startsWith("workspace:");
+	return catalogs.namedCatalogs[catName]?.[name] ?? version;
 }
 function addStack(list, seen, entry) {
-	const key = entry.name.toLowerCase();
-	const existingIdx = seen.get(key);
-	if (existingIdx !== undefined) {
-		if (isPlaceholderVersion(list[existingIdx].version) && !isPlaceholderVersion(entry.version)) {
-			list[existingIdx] = entry;
-		}
-		return;
-	}
-	seen.set(key, list.length);
+	const key = JSON.stringify([entry.name.toLowerCase(), entry.version]);
+	if (seen.has(key)) return;
+	seen.add(key);
 	list.push(entry);
+}
+function sampleStack(stack, limit) {
+	const sources = new Set();
+	const first = [];
+	const rest = [];
+	for (const item of stack) {
+		(sources.has(item.source) ? rest : first).push(item);
+		sources.add(item.source);
+	}
+	return [...first, ...rest].slice(0, limit);
 }
 function parsePackageJson(repoId, relative, fullPath, stack, stackSeen, scripts, catalogs) {
 	const flags = {
@@ -491,23 +492,26 @@ function parsePackageJson(repoId, relative, fullPath, stack, stackSeen, scripts,
 		});
 	}
 	if (pkg.bin) flags.hasCli = true;
-	const allDeps = {
-		...pkg.dependencies && typeof pkg.dependencies === "object" ? pkg.dependencies : {},
-		...pkg.devDependencies && typeof pkg.devDependencies === "object" ? pkg.devDependencies : {},
-		...pkg.peerDependencies && typeof pkg.peerDependencies === "object" ? pkg.peerDependencies : {}
-	};
-	for (const [name, rawVersion] of Object.entries(allDeps)) {
-		if (typeof rawVersion !== "string") continue;
-		const category = KNOWN_NODE_PACKAGES[name];
-		if (!category) continue;
-		const version = resolveCatalogVersion(name, rawVersion, catalogs);
-		addStack(stack, stackSeen, {
-			name,
-			version,
-			category,
-			source
-		});
-		if (category === "database") flags.hasDb = true;
+	for (const section of [
+		pkg.dependencies,
+		pkg.devDependencies,
+		pkg.peerDependencies,
+		pkg.optionalDependencies
+	]) {
+		if (!section || typeof section !== "object" || Array.isArray(section)) continue;
+		for (const [name, rawVersion] of Object.entries(section)) {
+			if (typeof rawVersion !== "string" || !/^(?:@[\w.-]+\/)?[\w.-]+$/.test(name)) continue;
+			const category = Object.hasOwn(KNOWN_NODE_PACKAGES, name) ? KNOWN_NODE_PACKAGES[name] : "library";
+			const declaration = resolveCatalogVersion(name, rawVersion, catalogs);
+			const version = typeof declaration === "string" && /^(?:(?:catalog|workspace):)?[a-zA-Z0-9_.*+~^<>=| -]{0,120}$/.test(declaration) ? declaration || "declared" : "declared";
+			addStack(stack, stackSeen, {
+				name,
+				version,
+				category,
+				source
+			});
+			if (category === "database") flags.hasDb = true;
+		}
 	}
 	if (pkg.scripts && typeof pkg.scripts === "object") {
 		for (const [name, command] of Object.entries(pkg.scripts)) {
@@ -535,23 +539,32 @@ function parseGoMod(repoId, relative, fullPath, stack, stackSeen) {
 		category: "runtime",
 		source
 	});
+	let inRequire = false;
 	for (const line of raw.split("\n")) {
-		const trimmed = line.trim();
-		if (!trimmed || trimmed.startsWith("//")) continue;
-		const match = /^(?:require\s+)?([^\s]+)\s+(v[^\s]+)/.exec(trimmed);
-		if (!match) continue;
-		const [, mod, ver] = match;
-		for (const [pattern, name, category] of KNOWN_GO_PACKAGES) {
-			if (pattern.test(mod)) {
-				addStack(stack, stackSeen, {
-					name,
-					version: ver,
-					category,
-					source
-				});
-				if (category === "database") flags.hasDb = true;
-			}
+		const [entry, comment] = line.split("//", 2);
+		const trimmed = entry.trim();
+		if (/^require\s*\($/.test(trimmed)) {
+			inRequire = true;
+			continue;
 		}
+		if (trimmed === ")") {
+			inRequire = false;
+			continue;
+		}
+		if (!inRequire && !/^require\s+/.test(trimmed)) continue;
+		if (/^indirect\b/.test(comment?.trim() ?? "")) continue;
+		const match = /^(?:require\s+)?([\w./~-]+)\s+(v\d[\w.+-]*)$/.exec(trimmed);
+		if (!match) continue;
+		const [, mod, version] = match;
+		const known = KNOWN_GO_PACKAGES.find(([pattern]) => pattern.test(mod));
+		const category = known?.[2] ?? "library";
+		addStack(stack, stackSeen, {
+			name: known?.[1] ?? mod,
+			version,
+			category,
+			source
+		});
+		if (category === "database") flags.hasDb = true;
 	}
 	return flags;
 }
@@ -683,11 +696,22 @@ function inferDocumentPillars(doc) {
 		weak: [...weak]
 	};
 }
+function readerBlueprint({ topology, pillars, summary }) {
+	return {
+		topology,
+		stack: [],
+		pillars: pillars.map((item) => ({
+			...item,
+			signals: []
+		})),
+		summary
+	};
+}
 function analyzeWikiBlueprint(root, documents) {
 	const config = wikiConfig(root);
 	const zh = config.locale === "zh-CN";
 	const stack = [];
-	const stackSeen = new Map();
+	const stackSeen = new Set();
 	const scripts = [];
 	const repoSummaries = [];
 	const moduleMap = new Map();
@@ -853,7 +877,7 @@ function analyzeWikiBlueprint(root, documents) {
 				pillarSignals = modules.slice(0, 6).map((mod) => `${mod.repoId}:${mod.path} (${mod.codeFiles})`);
 				break;
 			case "tech-stack":
-				pillarSignals = stack.slice(0, 6).map((item) => `${item.name}@${item.version}`);
+				pillarSignals = sampleStack(stack, 6).map((item) => `${item.name}@${item.version}`);
 				if (!stack.length && !repoSummaries.some((r) => r.manifests.length)) applicability = "recommended";
 				break;
 			case "architecture":
@@ -892,6 +916,7 @@ function analyzeWikiBlueprint(root, documents) {
 			status,
 			signals: pillarSignals,
 			documents: matchedDocs,
+			declaredDocuments: [...new Set(strongDocs)],
 			recommendedBlocks: descriptor.recommendedBlocks,
 			...status === "missing" || status === "partial" ? { suggestion: descriptor.suggestion[zh ? 0 : 1] } : {}
 		};
@@ -921,4 +946,4 @@ function analyzeWikiBlueprint(root, documents) {
 }
 
 //#endregion
-export { PILLAR_CATALOG, analyzeWikiBlueprint, inferDocumentPillars, moduleKeyFor };
+export { PILLAR_CATALOG, analyzeWikiBlueprint, inferDocumentPillars, moduleKeyFor, readerBlueprint, sampleStack };

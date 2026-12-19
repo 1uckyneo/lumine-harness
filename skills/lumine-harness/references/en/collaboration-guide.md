@@ -14,6 +14,8 @@ Pick the job you want to do and say how far the agent can go this time. Each row
 | --- | --- |
 | A new product | I want a travel journal that works in the mountains without a signal. I have a few more ideas. Let me finish before we sort them out. Don't create files yet. |
 | An unfamiliar project | Walk me through the stack, the main modules and how to run the project. Which files should I read first to see how it fits together? |
+| Checking the stack | Which UI libraries do we use? Show me a real page for each and where to change the theme. List dependencies with no confirmed usage separately. |
+| Planning a move | Would a database backup alone recover uploads and inline images on a new server? Check the code and deployment files, flag what needs checking on site and leave the deployment alone. |
 | An existing feature | Trace what happens when I click Save. Show me the code that checks permissions and writes the data. |
 | A new feature | Add an export button to the order list. Check which endpoints and components we can reuse and show me a proposal first. |
 | A complex change | I want to manage purchases, transfers and returns together. Let me finish, then help me identify shared inventory rules and open questions. |
@@ -70,7 +72,7 @@ project/
     ├── README.md           Project documentation index
     ├── references/         Shared drafts and references, when needed
     ├── repowiki/           Project knowledge
-    │   ├── features/       Delivered features and business rules
+    │   ├── features/       Current features and business rules
     │   ├── architecture/   Modules, data flows and implementation
     │   ├── decisions/      Long-term choices and their rationale
     │   └── guides/         Development, operations and engineering standards
@@ -97,6 +99,8 @@ Ask the agent to “Start Lumine Reader” and open the local URL it returns. Or
 | How does this work today? | Search **RepoWiki** for the feature. Follow the architecture diagram and source links to the implementation. If there's no article, ask the agent to trace the code and show its evidence. |
 | What are we changing? | Select a plan in **Project Plans**. Read **Specs**, find designs or try an HTML prototype in **Design Preview**, then check progress in **Tasks** and evidence in **Acceptance**. A new plan may have only specs. |
 | Did the code change where I expected? | **Change Lens** starts with **Uncommitted changes**. If you just committed, select **Last Git commit**. Inspect the files, functions and related articles. Ask the agent to check the explanations against the code. Fingerprints only tell you whether tracked content has changed. |
+
+When taking over a project, look for “Explore the tech stack” on the RepoWiki home page. If it’s absent, check the overview or reading order, or ask the agent to trace a feature to its code. “Knowledge maintenance” at the bottom counts explicit topic declarations and shows possible matches separately. Check the plan’s validation records for acceptance.
 
 **Still seeing an old version?** The running reader uses files from the directory where it started. Ask the agent to check the project directory, the current Git branch if applicable and the project version shown by `./.lumine/cli version`. Refresh the page after doc edits. After a runtime or reader upgrade, ask the agent to restart Lumine Reader and open the URL it returns. Offline copies show only what was there at export time.
 
@@ -315,7 +319,7 @@ The agent rereads the latest record, marks only the human decision for AC-003 as
 >
 > **You**  I can see the result in this version. I accept retries. I also verified and accept the store permissions.
 
-Once you've accepted the full delivery with no unresolved dispute, there's no need to sign again. The agent updates lasting project knowledge in RepoWiki, archives the plan and updates the indexes. Look in RepoWiki for current behavior and the archived plan for the tests run on a specific version.
+Once you've accepted the full delivery with no unresolved dispute, there's no need to sign again. The agent checks for lasting conclusions still missing from RepoWiki, updates it as needed, then archives the plan and maintains the indexes. The archive command moves the plan and updates its status. Check RepoWiki separately for completeness. Look in RepoWiki for current behavior and the archived plan for the tests run on a specific version.
 
 ## Quick reference
 

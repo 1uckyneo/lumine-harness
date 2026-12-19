@@ -1,8 +1,10 @@
+import { documentRepoId, findSourceRef } from './references.ts';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
 import { parseFrontmatter, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from './engine.ts';
+import { readerBlueprint } from './blueprint.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from './explainers.ts';
 import { hash, inside, readerDocumentPath, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from './files.ts';
@@ -234,7 +236,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     }
 
     const sourceFiles: Record<string, string> = {};
-    const codemapSymbols: { sourceId: string; symbol: string }[] = [];
+    const viewSymbols: { sourceId: string; symbol: string }[] = [];
 
     // Export zero-ceremony inline ```html lumine blocks
     for (const inline of (doc as KnowledgeDocument).inlineHtmlBlocks ?? []) {
@@ -251,9 +253,10 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     for (const fence of viewFences(doc.body)) {
       try {
         const block = parseViewBlock(fence.value);
-        if (block.type === 'codemap') {
-          for (const item of block.items) if (item.symbol) codemapSymbols.push({ sourceId: item.source, symbol: item.symbol });
-        } else if (block.type === 'explainer') {
+        visitViewSources(block, (sourceId, _title, symbol) => {
+          if (symbol) viewSymbols.push({ sourceId, symbol });
+        });
+        if (block.type === 'explainer') {
           try {
             const { html } = readExplainer(root, doc.id, block.asset, doc as KnowledgeDocument);
             const safeName = block.asset.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/\.html$/i, '');
@@ -269,11 +272,11 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     if (includeSources && doc.sources.length) {
       const lockedDoc = doc.collection === 'wiki' ? lock.documents[doc.id] : undefined;
       const requests: { key: string; source: SourceRef }[] = doc.sources.map((source) => ({ key: source.id, source }));
-      for (const item of codemapSymbols) {
-        const parsedSpec = parseSourceSpecifier(item.sourceId, defaultRepoId, item.symbol);
+      for (const item of viewSymbols) {
+        const parsedSpec = parseSourceSpecifier(item.sourceId, documentRepoId(doc.repositories, defaultRepoId), item.symbol);
         const baseSource = doc.sources.find((s) => s.id === item.sourceId)
-          ?? (parsedSpec ? doc.sources.find((s) => s.repoId === parsedSpec.repoId && s.path === parsedSpec.path) : undefined);
-        if (!baseSource) continue;
+          ?? (parsedSpec ? findSourceRef(doc.sources, parsedSpec) ?? findSourceRef(doc.sources, { ...parsedSpec, symbol: undefined }) : undefined);
+        if (!baseSource || baseSource.startLine !== undefined) continue;
         const key = `${baseSource.id}#${item.symbol}`;
         if (!requests.some((r) => r.key === key)) {
           requests.push({ key, source: { ...baseSource, symbol: item.symbol } });
@@ -387,12 +390,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
       }))
     },
     map,
-    blueprint: {
-      topology: audit.blueprint.topology,
-      stack: audit.blueprint.stack.slice(0, 24),
-      pillars: audit.blueprint.pillars,
-      summary: audit.blueprint.summary
-    },
+    blueprint: readerBlueprint(audit.blueprint),
     auditSummary: audit.summary,
     plansCount: exportedPlans.filter((p) => !p.archived).length,
     latestVerify,

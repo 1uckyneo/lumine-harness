@@ -28,7 +28,7 @@ description: 按确认的 specs/ 和 tasks/ 或明确授权的范围实施、修
    ```bash
    ./.lumine/cli wiki lens --range working
    ```
-   若本批已有提交，另查 `./.lumine/cli wiki lens --range <起点>..HEAD`。对照实际行为核对受影响的源码、文档和图解。更新后按已核实的页面 ID 执行 `./.lumine/cli wiki sync <doc-id> ...`，刷新 `.lumine/wiki.lock.json`。仅在全库复核后使用 `--all`。
+   若本批已有提交，另查 `./.lumine/cli wiki lens --range <起点>..HEAD`。对照实际行为核对受影响的源码、文档和图解。依赖、持久化或部署条件变化时，核对受影响的技术说明、已知限制和恢复步骤。更新后按已核实的页面 ID 执行 `./.lumine/cli wiki sync <doc-id> ...`，刷新 `.lumine/wiki.lock.json`。仅在全库复核后使用 `--all`。
 5. 有方案包时，首次补建验收记录按 [验收汇总格式](../lumine-plan/references/spec-and-tasks.md)填写。在 `validation/README.md` 逐层记录测试条件、操作、实际结果和证据位置。把专项报告、脱敏截图或日志放在同一目录并链接过去。例如只看到提交成功，还不能断言刷新后数据依然存在。只有适用的自动化、实机和知识同步均通过后，才可将 `specs/README.md` 的 `status` 设为 `verified`。
    - **自动化测试（Automated）**：以 `./.lumine/cli verify` 与真实测试输出为准。
    - **运行/实机（Runtime）**：真实页面、CLI 或终端运行与截图证据；不适用标 `na`。
@@ -37,7 +37,7 @@ description: 按确认的 specs/ 和 tasks/ 或明确授权的范围实施、修
    - 同意开工、认可原型、测试通过、审查建议或沉默都不代表实装交付已获签收。未确认项保持 `pending`，明确不通过记 `failed`。只要求记录时不擅自改产品。撤回或交付内容实质变化时，将受影响且待重验的项恢复为 `pending`，把原结论及范围保留在汇总之外。指代不清，或对话与手改冲突且无法判断最新意愿时，只澄清争议项。人工决定不改写其他三层事实。记录后运行 `./.lumine/cli plan check`，核对每项状态和依据。
    - 交付前核对 `tasks/README.md`、`validation/README.md` 及已有设计产物的 `design/README.md`，补齐遗漏的链接。更新进度与证据时保留目录顺序。
 6. 交付前在最后一次改动（含验收记录）后运行 `./.lumine/cli verify`。若结果变化，修正记录并复验，不为刷新时间戳反复改文档。没有方案包时直接在交付说明中报告。
-7. 仅在有方案包、用户整体验收或逐项签收已覆盖全部交付范围，且没有未解决的拒绝或记录冲突时归档。局部签收不影响其余授权工作，全部签收无需再问一次。归档前按内容类型将值得保留的知识更新到 `docs/repowiki/{features,architecture,decisions,guides}/`。根据 `wiki lens` 提示的未覆盖模块和 `wiki audit` 标出的范围过宽的文档，判断是否需要增补、拆分、合并或改名。复核后执行 `./.lumine/cli plan archive <方案名称>`，将方案包移入 `docs/plans/archive/`。
+7. 仅在有方案包、用户整体验收或逐项签收已覆盖全部交付范围，且没有未解决的拒绝或记录冲突时归档。局部签收不影响其余授权工作，全部签收无需再问一次。归档前复核是否还有值得保留的知识，按需补充到 `docs/repowiki/{features,architecture,decisions,guides}/`。已有内容准确时无需新建页面。根据 `wiki lens` 提示的未覆盖模块和 `wiki audit` 标出的范围过宽的文档，判断是否需要增补、拆分、合并或改名。复核后执行 `./.lumine/cli plan archive <方案名称>`，将方案包移入 `docs/plans/archive/`。
    - 归档命令不改写总览。失败时保留原条目。成功后创建或更新 `docs/plans/archive/README.md`，新建时用 `# 归档方案`。将方案从 `docs/plans/README.md` 的 `## 方案目录` 移到归档总览的同名小节，只登记一次。修复两份总览中的相关链接，保留项目自定的标题、说明和其他条目的顺序。
    - 在进行中总览的目录小节外保留 `[归档方案](./archive/README.md)` 链接。最后一个方案归档后，仍保留进行中总览并注明当前无进行中方案。归档后检查受影响的引用，重跑 `plan check` 和 `verify`。
 

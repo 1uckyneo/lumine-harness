@@ -1,3 +1,4 @@
+import { documentRepoId, findSourceRef } from './references.ts';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { analyzeWikiBlueprint } from './blueprint.ts';
@@ -150,10 +151,9 @@ export function checkDocumentSymbolsAndViews(
   const resolveRef = (sourceSpec: string, explicitSymbol?: string): SourceRef | undefined => {
     const direct = sourceById.get(sourceSpec);
     if (direct) return direct;
-    const parsed = parseSourceSpecifier(sourceSpec, config.repositories[0]?.id ?? 'project', explicitSymbol);
+    const parsed = parseSourceSpecifier(sourceSpec, documentRepoId(document.repositories, config.repositories[0]?.id), explicitSymbol);
     if (!parsed) return undefined;
-    return document.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path && (!parsed.symbol || s.symbol === parsed.symbol))
-      ?? document.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path);
+    return findSourceRef(document.sources, parsed);
   };
 
   const checkSymbol = (sourceIdOrSpec: string, symbol: string, origin: string): void => {
@@ -306,10 +306,9 @@ export function buildWikiAuditReport(
 
     const resolveBlockSourceId = (spec: string, sym?: string): string | undefined => {
       if (doc.sources.some((s) => s.id === spec)) return spec;
-      const parsed = parseSourceSpecifier(spec, config.repositories[0]?.id ?? 'project', sym);
+      const parsed = parseSourceSpecifier(spec, documentRepoId(doc.repositories, config.repositories[0]?.id), sym);
       if (!parsed) return undefined;
-      return doc.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path && (!parsed.symbol || s.symbol === parsed.symbol))?.id
-        ?? doc.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path)?.id;
+      return findSourceRef(doc.sources, parsed)?.id;
     };
 
     const usedSourceIds = new Set<string>();

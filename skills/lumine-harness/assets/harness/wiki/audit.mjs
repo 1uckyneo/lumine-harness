@@ -2,7 +2,8 @@
 // Source: skills/lumine-harness/src/harness/wiki/audit.ts
 import { locateSourceSymbol, sourcePath, wikiConfig } from "./files.mjs";
 import { htmlFences, lumineFenceKind, markdownFences, parseViewBlock, viewFences } from "./view-blocks.mjs";
-import { mermaidStatements, parseSourceSpecifier } from "./documents.mjs";
+import { documentRepoId, findSourceRef, parseSourceSpecifier } from "./references.mjs";
+import { mermaidStatements } from "./documents.mjs";
 import { analyzeWikiBlueprint } from "./blueprint.mjs";
 import path from "node:path";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -183,9 +184,9 @@ function checkDocumentSymbolsAndViews(root, document, cache = new Map(), ignoreC
 	const resolveRef = (sourceSpec, explicitSymbol) => {
 		const direct = sourceById.get(sourceSpec);
 		if (direct) return direct;
-		const parsed = parseSourceSpecifier(sourceSpec, config.repositories[0]?.id ?? "project", explicitSymbol);
+		const parsed = parseSourceSpecifier(sourceSpec, documentRepoId(document.repositories, config.repositories[0]?.id), explicitSymbol);
 		if (!parsed) return undefined;
-		return document.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path && (!parsed.symbol || s.symbol === parsed.symbol)) ?? document.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path);
+		return findSourceRef(document.sources, parsed);
 	};
 	const checkSymbol = (sourceIdOrSpec, symbol, origin) => {
 		const ref = resolveRef(sourceIdOrSpec, symbol);
@@ -338,9 +339,9 @@ function buildWikiAuditReport(root, documents, baseCheck, existingBlueprint, ign
 		if (hasDecision) decisionDocs++;
 		const resolveBlockSourceId = (spec, sym) => {
 			if (doc.sources.some((s) => s.id === spec)) return spec;
-			const parsed = parseSourceSpecifier(spec, config.repositories[0]?.id ?? "project", sym);
+			const parsed = parseSourceSpecifier(spec, documentRepoId(doc.repositories, config.repositories[0]?.id), sym);
 			if (!parsed) return undefined;
-			return doc.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path && (!parsed.symbol || s.symbol === parsed.symbol))?.id ?? doc.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path)?.id;
+			return findSourceRef(doc.sources, parsed)?.id;
 		};
 		const usedSourceIds = new Set();
 		const codemapAnchoredSourceIds = new Set();

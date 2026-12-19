@@ -98,6 +98,10 @@ h1, h2, h3, h4 { font-weight: 500; }
 .home-hero p { margin: 0 0 24px; max-width: 720px; font-size: 18px; line-height: 1.75; color: var(--muted); }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
 .hero-actions > a { text-decoration: none; font-size: 15px; }
+.hero-actions .stack-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--accent); }
+.hero-actions .stack-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.hero-actions .stack-link span { font-size: 18px; }
+@media (max-width: 460px) { .hero-actions { gap: 6px 16px; } }
 .home-search { display: inline-flex; align-items: center; justify-content: space-between; gap: 35px; color: var(--muted); background: transparent; min-width: 220px; }
 kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font: 13px/1.4 var(--mono); text-align: center; }
 .continue-reading { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
@@ -428,10 +432,11 @@ kbd { display: inline-block; min-width: 21px; padding: 1px 5px; border: 1px soli
 .static-banner strong { color: var(--ink); }
 .static-banner code { padding: 1px 6px; border-radius: 4px; background: #e8e0cf; font-size: 12px; }
 .pillar-overview { margin: 22px 0 28px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 18px; }
-.pillar-overview > summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
-.pillar-overview > summary span { color: var(--muted); font-size: 13px; }
-.pillar-overview > summary .meta-tags > span[title] { cursor: help; }
-.pillar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+.pillar-overview > summary { font-size: 15px; cursor: pointer; font-weight: 500; }
+.pillar-overview > summary::marker { color: var(--accent); }
+.pillar-note { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.pillar-group > h2 { margin: 18px 0 0; font-size: 15px; }
+.pillar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; margin-top: 12px; overflow-wrap: anywhere; }
 .pillar-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fcfaf6; }
 .pillar-card[data-status="missing"] { border-color: #e6c9b8; background: #fcf6f2; }
 .pillar-card[data-status="not_applicable"] { opacity: 0.65; }

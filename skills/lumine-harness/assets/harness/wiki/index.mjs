@@ -2,7 +2,8 @@
 // Source: skills/lumine-harness/src/harness/wiki/index.ts
 import { locateSourceSymbol, readSource, resolveWikiReaderDir } from "./files.mjs";
 import { htmlFences, parseViewBlock, viewBlockText, viewFences, viewMarkdownText } from "./view-blocks.mjs";
-import { findDocument, listDocuments, parseDocument, parseSourceSpecifier, renderCleanWikiMarkdown } from "./documents.mjs";
+import { parseSourceSpecifier } from "./references.mjs";
+import { findDocument, listDocuments, parseDocument, renderCleanWikiMarkdown } from "./documents.mjs";
 import { WIKI_LOCK_PATH, computeDocLockEntry, evaluateDocFreshness, readWikiLock, writeWikiLock } from "./lockfile.mjs";
 import { readExplainer, wrapHtmlFragment } from "./explainers.mjs";
 import { PILLAR_CATALOG, analyzeWikiBlueprint, inferDocumentPillars } from "./blueprint.mjs";

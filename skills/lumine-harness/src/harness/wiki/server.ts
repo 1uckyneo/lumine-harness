@@ -1,3 +1,4 @@
+import { documentRepoId, findSourceRef } from './references.ts';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts
 import { findPlanPackage, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
 import { containedPath, readerDocumentPath, hash, isExcluded, readSource, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from './engine.ts';
+import { readerBlueprint } from './blueprint.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { readWikiLock, lockSourceKey } from './lockfile.ts';
 import { searchKnowledgePage } from './search.ts';
@@ -167,12 +169,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
       if (url.pathname === '/api/blueprint') {
         const audit = auditKnowledge(root);
         json(response, 200, {
-          blueprint: {
-            topology: audit.blueprint.topology,
-            stack: audit.blueprint.stack.slice(0, 24),
-            pillars: audit.blueprint.pillars,
-            summary: audit.blueprint.summary
-          },
+          blueprint: readerBlueprint(audit.blueprint),
           auditSummary: audit.summary
         });
         return;
@@ -243,8 +240,8 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         if (target.startsWith('source:')) {
           const document = showKnowledge(root, owner);
           const rawId = target.startsWith('source://') ? target : target.slice(7);
-          const parsed = target.startsWith('source://') ? parseSourceSpecifier(target, config.repositories[0]?.id ?? 'project') : null;
-          const source = document.sources.find((item) => item.id === rawId || (parsed && item.repoId === parsed.repoId && item.path === parsed.path && (!parsed.symbol || item.symbol === parsed.symbol)));
+          const parsed = target.startsWith('source://') ? parseSourceSpecifier(target, documentRepoId(document.repositories, config.repositories[0]?.id)) : null;
+          const source = parsed ? findSourceRef(document.sources, parsed) : document.sources.find((item) => item.id === rawId);
           if (!source) throw new Error('SOURCE_NOT_IN_DOCUMENT');
           sourcePath(root, config, source.repoId, source.path);
           json(response, 200, { kind: 'source', path: source.path, documentId: document.id, sourceId: source.id }); return;
@@ -312,10 +309,10 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
           const document = showKnowledge(root, url.searchParams.get('document') ?? '');
           docIdForRef = document.id;
           const requestedId = url.searchParams.get('id') ?? '';
-          const parsedSpec = parseSourceSpecifier(requestedId, config.repositories[0]?.id ?? 'project', requestedSymbol);
+          const parsedSpec = parseSourceSpecifier(requestedId, documentRepoId(document.repositories, config.repositories[0]?.id), requestedSymbol);
           const baseSource = document.sources.find((item) => item.id === requestedId)
-            ?? (parsedSpec ? document.sources.find((item) => item.repoId === parsedSpec.repoId && item.path === parsedSpec.path && (!parsedSpec.symbol || item.symbol === parsedSpec.symbol)) : undefined)
-            ?? (parsedSpec ? document.sources.find((item) => item.repoId === parsedSpec.repoId && item.path === parsedSpec.path) : undefined);
+            ?? (parsedSpec ? findSourceRef(document.sources, parsedSpec) : undefined)
+            ?? (parsedSpec && requestedSymbol ? findSourceRef(document.sources, { ...parsedSpec, symbol: undefined }) : undefined);
           if (!baseSource) throw new Error('SOURCE_NOT_IN_DOCUMENT');
           source = requestedSymbol && baseSource.startLine === undefined ? { ...baseSource, symbol: requestedSymbol } : baseSource;
           const lock = readWikiLock(root);

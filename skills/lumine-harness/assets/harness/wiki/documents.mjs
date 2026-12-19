@@ -3,7 +3,7 @@
 import { atomicWrite, containedPath, hash, isExcluded, readJson, slash, wikiConfig } from "./files.mjs";
 import { htmlFences, parseViewBlock, viewFences } from "./view-blocks.mjs";
 import { diagramSource, parseSections } from "./sections.mjs";
-import { resolveAliasReference } from "./references.mjs";
+import { documentRepoId, findSourceRef, parseSourceSpecifier, resolveAliasReference } from "./references.mjs";
 import path from "node:path";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { isMap, isPair, isSeq, parse, parseDocument as parseDocument$1, stringify } from "../vendor/yaml.mjs";
@@ -65,50 +65,6 @@ function readDocumentAliases(root) {
 	const legacy = containedPath(root, ".lumine/wiki-state/document-aliases.json", false);
 	if (existsSync(legacy)) return readJson(legacy, {});
 	return {};
-}
-/** Parses inline source specifiers such as "source://path/to/file.ts#myFunc", "repo:path/file.go#L10-L40", or "src/app.ts#App". */
-function parseSourceSpecifier(rawSpec, fallbackRepoId = "project", explicitSymbol) {
-	let spec = rawSpec.trim();
-	if (!spec) return null;
-	if (spec.startsWith("source://")) spec = spec.slice("source://".length);
-	else if (spec.startsWith("source:")) return null;
-	if (!spec || spec.startsWith("/") || spec.includes("\\") || spec.split("/").includes("..")) return null;
-	let fragment = "";
-	const hashIndex = spec.indexOf("#");
-	if (hashIndex >= 0) {
-		fragment = spec.slice(hashIndex + 1).trim();
-		spec = spec.slice(0, hashIndex).trim();
-	}
-	let repoId = fallbackRepoId;
-	let filePath = spec;
-	const colonIndex = spec.indexOf(":");
-	if (colonIndex > 0) {
-		const candidateRepo = spec.slice(0, colonIndex);
-		if (/^[a-zA-Z0-9._-]+$/.test(candidateRepo)) {
-			repoId = candidateRepo;
-			filePath = spec.slice(colonIndex + 1);
-		}
-	}
-	if (!filePath || filePath.startsWith("/") || !filePath.includes("/") && !filePath.includes(".")) return null;
-	let symbol = explicitSymbol?.trim() || undefined;
-	let startLine;
-	let endLine;
-	if (fragment) {
-		const range = /^L([1-9]\d*)(?:-L?([1-9]\d*))?$/.exec(fragment);
-		if (range) {
-			startLine = Number(range[1]);
-			endLine = range[2] ? Number(range[2]) : undefined;
-		} else if (!symbol) {
-			symbol = decodeURIComponent(fragment);
-		}
-	}
-	return {
-		repoId,
-		path: filePath,
-		...symbol ? { symbol } : {},
-		...startLine !== undefined ? { startLine } : {},
-		...endLine !== undefined ? { endLine } : {}
-	};
 }
 function deterministicSourceId(spec) {
 	const anchor = spec.symbol ? `#${spec.symbol}` : spec.startLine ? `#L${spec.startLine}${spec.endLine ? `-L${spec.endLine}` : ""}` : "";
@@ -219,10 +175,14 @@ function renderCleanWikiMarkdown(doc, originalMarkdown, defaultRepoId = "project
 				if (!src) return undefined;
 				usedSourceIds.add(src.id);
 				changed = true;
-				const repoPrefix = singleRepo && src.repoId === singleRepo ? "" : `${src.repoId}:`;
+				const sourcePath = toUriPath({
+					...src,
+					symbol: undefined
+				});
+				const source = /[./]/.test(src.path) ? sourcePath : `source://${sourcePath}`;
 				return {
-					source: `${repoPrefix}${src.path}`,
-					symbol: explicitSym || src.symbol
+					source,
+					symbol: src.startLine === undefined ? explicitSym || src.symbol : undefined
 				};
 			};
 			const cloned = structuredClone(block);
@@ -268,13 +228,10 @@ function renderCleanWikiMarkdown(doc, originalMarkdown, defaultRepoId = "project
 		body = lines.join("\n");
 	}
 	for (const match of body.matchAll(/\]\(source:\/\/([^)\s]+)\)/g)) {
-		const parsed = parseSourceSpecifier(match[1], singleRepo ?? defaultRepoId);
+		const parsed = parseSourceSpecifier("source://" + match[1], singleRepo ?? defaultRepoId);
 		if (!parsed) continue;
-		for (const src of doc.sources) {
-			if (src.repoId === parsed.repoId && src.path === parsed.path && (!parsed.symbol || src.symbol === parsed.symbol)) {
-				usedSourceIds.add(src.id);
-			}
-		}
+		const linked = findSourceRef(doc.sources, parsed);
+		if (linked) usedSourceIds.add(linked.id);
 	}
 	const remainingSources = doc.sources.filter((src) => !usedSourceIds.has(src.id));
 	if (remainingSources.length) {
@@ -403,7 +360,7 @@ function parseDocument(markdown, relative, collection = "wiki", defaultRepoId = 
 			throw new Error("RELATION_INVALID");
 		}
 	}
-	const effectiveDefaultRepo = meta.repositories.length === 1 ? meta.repositories[0] : defaultRepoId;
+	const effectiveDefaultRepo = documentRepoId(meta.repositories, defaultRepoId);
 	for (const item of Array.isArray(value.sources) ? value.sources : []) {
 		if (!item || typeof item !== "object") throw new Error("SOURCE_METADATA_INVALID");
 		const source = item;
@@ -466,13 +423,10 @@ function parseDocument(markdown, relative, collection = "wiki", defaultRepoId = 
 	}
 	const ensureSource = (rawSpec, fallbackTitle, explicitSymbol) => {
 		const existing = meta.sources.find((s) => s.id === rawSpec);
-		if (existing) {
-			if (explicitSymbol && !existing.symbol) existing.symbol = explicitSymbol;
-			return existing.id;
-		}
+		if (existing) return existing.id;
 		const parsed = parseSourceSpecifier(rawSpec, effectiveDefaultRepo, explicitSymbol);
 		if (!parsed) return null;
-		const match = meta.sources.find((s) => s.repoId === parsed.repoId && s.path === parsed.path && (s.symbol ?? "") === (parsed.symbol ?? "") && s.startLine === parsed.startLine && s.endLine === parsed.endLine);
+		const match = findSourceRef(meta.sources, parsed);
 		if (match) {
 			if (!match.title && fallbackTitle?.trim()) match.title = fallbackTitle.trim();
 			return match.id;

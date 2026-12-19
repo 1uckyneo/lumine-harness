@@ -7,6 +7,8 @@ description: Write and maintain RepoWiki (docs/repowiki/), review changes with w
 
 When writing or reviewing RepoWiki articles, guides or technical reports, read `writing-guides/writing.md` under the project-relative `runtime` directory in `.lumine/root.json`. It defaults to `.lumine`.
 
+For navigation and status labels, check `writing-guides/ui-copy.md`. When tracing the stack, data and operating limits, follow the [authoring guidance](references/authoring-and-diagrams.md).
+
 ## When to operate Lumine Reader
 
 
@@ -19,7 +21,7 @@ When writing or reviewing RepoWiki articles, guides or technical reports, read `
 - Link to the RepoWiki and plan overviews from `docs/README.md`. Only if `docs/references/` exists, maintain and link its `README.md` with sources, purpose and access limits. Read references as needed and preserve existing access boundaries.
 - Keep `docs/repowiki/` **100% pure `.md` files**:
   - `README.md`: project overview, system context diagram, and reading map.
-  - `features/`: lasting product capabilities and business rules promoted from completed plan packages.
+  - `features/`: current features, conditions of use and business rules, including behavior verified in pre-existing code.
   - `architecture/`: document how the system works today, including module boundaries, data flows, pipelines, state transitions and local trade-offs. Keep these pages current as the implementation changes.
   - `decisions/`: cross-module, long-term, selection, or counter-intuitive global ADRs and known limits linked to `architecture/` (never architectural mechanisms; small repos may keep ADRs inline in `architecture/`).
   - `guides/`: development setup, runbooks, and authorized engineering standards (fixed lowercase English category folder names).

@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { checkWiki } from '../skills/lumine-harness/src/harness/wiki/engine.ts';
 import { exportWikiSite } from '../skills/lumine-harness/src/harness/wiki/export.ts';
 import { serveWiki } from '../skills/lumine-harness/src/harness/wiki/server.ts';
 
@@ -625,4 +626,158 @@ test('live and offline flowcharts keep right angles, title spacing and explicit 
   await context.setOffline(true);
   await page.goto(pathToFileURL(path.join(folder, 'index.html')).href + '?doc=overview');
   await checkDiagrams();
+});
+
+test('home links the declared stack and keeps topic diagnostics separate from reading, live and offline', async ({ page }, info) => {
+  const root = info.outputPath('navigation');
+  const folder = info.outputPath('snapshot');
+  writeProject(root, '首页');
+  const wiki = path.join(root, 'docs/repowiki');
+  function article(id: string, title: string, type: string, topic: string) {
+    writeFileSync(path.join(wiki, id + '.md'), [
+      '---', 'id: ' + id, 'title: ' + title, 'type: ' + type, 'status: current', 'pillars:', '  - ' + topic, '---',
+      '# ' + title, '', '从 ' + title + ' 继续阅读。'
+    ].join('\n'));
+  }
+  article('overview', '技术栈概览', 'overview', 'overview');
+  article('start', '依赖与技术栈线索', 'guide', 'operations');
+  article('tech', '开发环境', 'architecture', 'tech-stack');
+  const nav = path.join(root, '.lumine/wiki-navigation.json');
+  function navigation(listed: boolean) {
+    writeFileSync(nav, JSON.stringify({
+      schemaVersion: 1, overview: 'overview', norms: [],
+      groups: [
+        { id: 'understand', sections: [{ id: 'begin', title: '开始阅读', description: '保留引言', documents: ['start'] }] },
+        { id: 'operate', sections: [] },
+        { id: 'reference', sections: listed ? [{ id: 'tools', title: '工具与运行环境', documents: ['tech'] }] : [] }
+      ],
+      unlisted: listed ? [] : [{ id: 'tech', reason: '不在阅读目录展示' }]
+    }));
+  }
+  navigation(true);
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await exportWikiSite(root, folder, { offline: true, assetsRoot });
+    for (const url of [reader.url + '/', pathToFileURL(path.join(folder, 'index.html')).href]) {
+      await page.goto(url);
+      const shortcut = page.locator('.hero-actions .stack-link');
+      await expect(shortcut).toHaveAttribute('href', /doc=tech/);
+      await expect(page.locator('.home-secondary a')).toHaveAttribute('href', /doc=tech/);
+      await expect(page.locator('.nav-section-link').filter({ hasText: '开始阅读' })).toHaveAttribute('href', /section=begin/);
+      const details = page.locator('.pillar-overview');
+      await expect(details).toBeVisible();
+      await expect(page.locator('.home-reading-section ~ .pillar-overview')).toHaveCount(1);
+      await expect(details.locator('.pillar-note')).toBeHidden();
+      await details.locator('summary').click();
+      await expect(details.locator('.meta-tags span')).toHaveText(['含架构映射的文章 0 篇', '含决策卡的文章 0 篇']);
+      await expect(details.locator('.pillar-group')).toHaveCount(2);
+      for (const label of ['基础主题已声明', '按需主题已声明']) {
+        const group = details.locator('.pillar-group').filter({ hasText: label });
+        const declared = await group.locator('.pillar-card[data-status="covered"]').count();
+        await expect(group.locator('h2')).toHaveText(`${label} ${declared}/${await group.locator('.pillar-card').count()}`);
+      }
+      await expect(details.locator('.pillar-card').filter({ hasText: '技术栈与依赖' }).locator('a')).toHaveText(['开发环境']);
+      await shortcut.click();
+      await expect(page.locator('.doc-header h1')).toHaveText('开发环境');
+      await page.setViewportSize({ width: 390, height: 844 });
+      const trigger = page.locator('.mobile-menu');
+      const close = page.locator('.mobile-close');
+      const maintenance = page.locator('.sidebar .secondary-nav');
+      await trigger.click();
+      await expect(close).toBeFocused();
+      for (const target of ['summary', 'button']) {
+        if (target === 'button') {
+          await maintenance.locator('summary').click();
+          await close.focus();
+        }
+        await page.keyboard.press('Shift+Tab');
+        await expect(maintenance.locator(target)).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(close).toBeFocused();
+      }
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(url + '?section=tools');
+      await expect(page.locator('.topic-page')).toContainText('开发环境');
+    }
+    navigation(false);
+    await page.goto(reader.url + '/');
+    await expect(page.locator('.home-hero')).toBeVisible();
+    await expect(page.locator('.hero-actions .stack-link')).toHaveCount(0);
+  } finally { await reader.close(); }
+});
+
+test('Wiki links to the same file select their own line range, symbol or file live and offline', async ({ page, context }, info) => {
+  const root = info.outputPath('anchors');
+  const folder = info.outputPath('snapshot');
+  writeProject(root, [
+    '[First](source://demo.ts#L1-L2)', '[Later](source://root:demo.ts#L3-4)',
+    '[Single](source://demo.ts#L4)', '[Member](source://demo.ts#L2Name)', '[File](source://demo.ts)',
+    ['```yaml lumine', 'version: 1', 'type: codemap', 'id: entry-map', 'title: Service',
+      'items:', '  - layer: Service', '    role: logic', '    source: demo', '    symbol: L2Name', '```'].join('\n')
+  ].join('\n\n'));
+  const article = path.join(root, 'docs/repowiki/overview.md');
+  writeFileSync(article, readFileSync(article, 'utf8').replace('id: overview', 'id: overview\nsources: [{id: demo, path: demo.ts}]'));
+  writeFileSync(path.join(root, 'demo.ts'), 'const first = 1;\nconst second = 2;\nexport function L2Name() {\n  return 4;\n}\n');
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await exportWikiSite(root, folder, { offline: true, assetsRoot });
+    for (const url of [reader.url + '/', pathToFileURL(path.join(folder, 'index.html')).href]) {
+      await context.setOffline(url.startsWith('file:'));
+      await page.goto(url + '?doc=overview');
+      await page.getByRole('button', { name: '定位源码', exact: true }).first().click();
+      await expect(page.locator('.evidence-dialog [data-source-line]').first()).toHaveAttribute('data-source-line', '3');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.evidence-dialog')).toHaveCount(0);
+      for (const [label, first, last] of [
+        ['Later', 3, 4], ['First', 1, 2], ['Single', 4, 6], ['Member', 3, 5], ['File', 1, 6]
+      ] as const) {
+        await page.getByRole('link', { name: label, exact: true }).first().click();
+        const lines = page.locator('.evidence-dialog [data-source-line]');
+        await expect(lines.first()).toHaveAttribute('data-source-line', String(first));
+        await expect(lines.last()).toHaveAttribute('data-source-line', String(last));
+        await page.keyboard.press('Escape');
+        await expect(lines).toHaveCount(0);
+      }
+    }
+  } finally { await reader.close(); }
+});
+
+test('embedded sources use the article repository and explicit links allow root files without suffixes', async ({ page, context }, info) => {
+  const root = info.outputPath('multi');
+  const folder = info.outputPath('snapshot');
+  writeProject(root, [
+    '[License](source://LICENSE)', '[Other repo](source://web:demo.ts#L1-L1)', '',
+    '```yaml lumine', 'version: 1', 'type: codemap', 'id: backend-map', 'title: Service',
+    'items:', '  - layer: Service', '    role: logic', '    source: demo.ts#L3-4', '```'
+  ].join('\n'));
+  const article = path.join(root, 'docs/repowiki/overview.md');
+  writeFileSync(article, readFileSync(article, 'utf8').replace('id: overview', 'id: overview\nrepositories: [server]'));
+  writeFileSync(path.join(root, '.lumine/project.json'), JSON.stringify({
+    schemaVersion: 2, workflowVersion: 2, locale: 'zh-CN', repositories: [{ id: 'web', path: 'web' }, { id: 'server', path: 'server' }]
+  }));
+  for (const repo of ['web', 'server']) {
+    mkdirSync(path.join(root, repo));
+    writeFileSync(path.join(root, repo, 'demo.ts'), `// ${repo} entry\n\n// ${repo} start\n// ${repo} end`);
+    writeFileSync(path.join(root, repo, 'LICENSE'), `${repo} license`);
+  }
+  expect(checkWiki(root).issues.filter((issue) => issue.code === 'VIEW_BLOCK_INVALID')).toEqual([]);
+  const reader = await serveWiki(root, { port: 0, assetsRoot });
+  try {
+    await exportWikiSite(root, folder, { offline: true, assetsRoot });
+    for (const url of [reader.url + '/', pathToFileURL(path.join(folder, 'index.html')).href]) {
+      await context.setOffline(url.startsWith('file:'));
+      await page.goto(url + '?doc=overview');
+      for (const [role, name, expected] of [
+        ['link', 'License', 'server license'], ['link', 'Other repo', 'web entry'], ['button', '定位源码', 'server start']
+      ] as const) {
+        await page.getByRole(role, { name, exact: true }).first().click();
+        const lines = page.locator('.evidence-dialog .source-lines');
+        await expect(lines).toContainText(expected);
+        await page.keyboard.press('Escape');
+        await expect(lines).toHaveCount(0);
+      }
+    }
+  } finally { await reader.close(); }
 });

@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v4.2.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.3.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -194,7 +194,7 @@ docs/
 ├── references/               # 可选。创建后用 README.md 说明资料来源、用途和访问限制
 ├── repowiki/                 # 用纯 Markdown 记录项目现状
 │   ├── README.md             # 项目总览、系统架构图与阅读指引
-│   ├── features/             # 已交付的产品功能和业务规则
+│   ├── features/             # 产品功能和业务规则
 │   ├── architecture/         # 系统架构、模块关系和数据流
 │   ├── decisions/            # 关键技术选型与架构决策（ADR）
 │   └── guides/               # 开发、协作、运维和工程规范
@@ -217,7 +217,7 @@ Agent 会按任务选用以下四个日常 Skill。
 | 讨论需求、拆解任务 | `lumine-plan` | 澄清需求，梳理业务对象和关系，在 `specs/` 写规格，在 `tasks/` 按阶段拆解任务。 |
 | 设计整站、页面或交互 | `lumine-design` | 创建或沿用设计系统，设计页面和原型。在 `design/` 中整理设计工程、HTML 原型或原位页面的入口，将确认的交互写回规格。 |
 | 开发、排查、审查与验收 | `lumine-run` | 按授权范围实施或排查，组织 UI 和代码审查，修复并复验，运行 `./.lumine/cli verify`，分层记录结果和你的验收决定。 |
-| 查阅和维护项目知识 | `lumine-knowledge` | 维护 `docs/repowiki/`，更新已交付的功能说明，查看变更影响，启停或导出阅读器。 |
+| 查阅和维护项目知识 | `lumine-knowledge` | 维护 `docs/repowiki/`，核实并更新功能与业务规则，查看变更影响，启停或导出阅读器。 |
 
 如果需要启停本地服务，接入时还可以让 Agent 为项目生成 `dev-servers`。没有本地服务的项目会跳过这一步。[查看 Skill 分工与工作流](docs/repowiki/architecture/Skill体系与工作流.md)
 
@@ -232,6 +232,8 @@ Agent 会按任务选用以下四个日常 Skill。
 把 `start` 换成 `status`、`restart` 或 `stop`，可以查看状态、重启或停止阅读器。想在前台运行，可用 `./.lumine/cli wiki serve`。阅读器静态资源默认由已安装的 Skill 共享，无需复制到每个业务仓库。
 
 ### 项目知识
+
+接手项目时，可从概览了解技术栈和运行条件。目录中的现行文章明确标注了技术栈时，首页会提供「查看技术栈」入口。也可以让 Agent 从一次操作查到数据存放位置、访问条件和恢复办法。页末「知识维护」区分主题声明与待核实的线索，验收结果见项目方案。
 
 在 RepoWiki 中搜索文档、看架构图、对照源码。点击 `source://path#symbol` 链接可以在侧边栏直接查看对应代码。文件和符号的指纹统一保存在 `.lumine/wiki.lock.json`。运行 `./.lumine/cli wiki audit` 可以检查文档覆盖范围、链接和源码引用。
 

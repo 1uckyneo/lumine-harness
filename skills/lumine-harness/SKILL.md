@@ -28,9 +28,9 @@ Everyday project work uses the installed `lumine-plan`, `lumine-run`, `lumine-kn
 
 日常工作使用项目内四个 Skill：`lumine-plan`、`lumine-run`、`lumine-knowledge`、`lumine-design`。检查由 Runtime 提供；结合 `inspect` 线索与实际启动入口核实本地开发服务需求后，可向用户提议按[服务启停扩展配方](references/dev-servers-recipe.md)生成项目专属 `.agents/skills/dev-servers/` Skill。本入口只负责初始化与维护。
 
-Follow the [stage handoff guidance](assets/locales/en/skills/lumine-plan/references/stage-handoff.md). Confirm scope and acceptance criteria before implementation. Record approved design decisions in specs and plan tasks before coding. Run verification within the approved scope. After human acceptance, update the Wiki before archiving.
+Follow the [stage handoff guidance](assets/locales/en/skills/lumine-plan/references/stage-handoff.md). Confirm scope and acceptance criteria before implementation. Record approved design decisions in specs and plan tasks before coding. Run verification within the approved scope. Update verified knowledge during implementation. After full acceptance, add any remaining durable knowledge before archiving.
 
-按[阶段交接指导](assets/skills/lumine-plan/references/stage-handoff.md)推进。开发前让用户核对范围和验收条件，将确认的设计写回规格，拆好任务再开工。已授权范围内的验证无需另行确认。用户验收后先更新项目知识，再归档方案。
+按[阶段交接指导](assets/skills/lumine-plan/references/stage-handoff.md)推进。开发前让用户核对范围和验收条件，将确认的设计写回规格，拆好任务再开工。已授权范围内的验证无需另行确认。实施中同步已核实的项目知识。全部签收后按需补充长期知识，再归档方案。
 
 Use `docs/README.md` for project navigation. On upgrade, reconcile unique content and links from older `index.md` files without overwriting originals. Check the active plan overview and fill in the archive overview if plans have already been archived. See [directory guidance](assets/locales/en/skills/lumine-plan/references/spec-and-tasks.md).
 

@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.2.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.3.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -196,7 +196,7 @@ docs/
 ├── references/               # Optional. If present, document sources, uses, and access limits in README.md
 ├── repowiki/                 # Current project knowledge in plain Markdown
 │   ├── README.md             # Project overview, architecture diagram, and reading guide
-│   ├── features/             # Delivered features and business rules
+│   ├── features/             # Current features and business rules
 │   ├── architecture/         # System architecture, module relationships, and data flows
 │   ├── decisions/            # Technology choices and architecture decision records (ADRs)
 │   └── guides/               # Development, collaboration, operations, and engineering standards
@@ -219,7 +219,7 @@ The agent selects from four everyday Skills.
 | Discuss requirements and plan tasks | `lumine-plan` | Clarifies rules, models the domain and its relationships, and writes `specs/` and phased `tasks/`. |
 | Design a site, screen, or interaction | `lumine-design` | Creates or reuses a design system, designs screens and prototypes, organizes links to design projects, HTML prototypes, or in-app previews in `design/`, and records agreed behavior in the specs. |
 | Implement, investigate, review, and verify | `lumine-run` | Works within the approved scope, coordinates UI and code reviews, fixes and retests changes, runs `./.lumine/cli verify`, and records verification results and your decisions separately. |
-| Read and maintain project knowledge | `lumine-knowledge` | Maintains `docs/repowiki/`, documents delivered features, checks change impact, and manages or exports the reader. |
+| Read and maintain project knowledge | `lumine-knowledge` | Maintains `docs/repowiki/`, checks and documents current behavior, checks change impact, and manages or exports the reader. |
 
 Projects with local services can also opt into `dev-servers`. The agent generates it during setup only when the project has services to manage. [Skill roles and workflow (Chinese)](docs/repowiki/architecture/Skill体系与工作流.md)
 
@@ -234,6 +234,8 @@ Ask the agent to “Start Lumine Reader” or run the following command from the
 Replace `start` with `status`, `restart`, or `stop` to check, restart, or stop the reader. Use `./.lumine/cli wiki serve` to run it in the foreground. Projects share the installed Skill’s reader assets by default, so each repository can avoid storing a separate copy.
 
 ### RepoWiki
+
+Start with the overview for the stack and runtime requirements. When a current article in the reading order explicitly declares the tech stack topic, the home page links to it. Ask the agent to trace an action to where data is stored, who can access it and how to restore it. “Knowledge maintenance” distinguishes topic declarations from possible matches. Check the plan for acceptance results.
 
 Search articles, explore architecture diagrams, and inspect code. Follow a `source://path#symbol` link to open the relevant code in the source drawer. Lumine keeps file and symbol fingerprints in `.lumine/wiki.lock.json`. Run `./.lumine/cli wiki audit` to check documentation coverage, links, and source references.
 

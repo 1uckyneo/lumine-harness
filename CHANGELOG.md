@@ -9,6 +9,14 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.3.0 - 2026-12-20
+
+- Follow each source link to its own symbol or line range, even when a page cites the same file several times. Keep keyboard focus inside the open mobile menu. Omit raw dependency samples and discovery hints from the Reader's blueprint payload.
+
+- Open a project's documented technology stack from the Reader home page. Jump straight to a single article in sections without introductions. Existing section links still work online and offline.
+- Review topic declarations and possible matches under knowledge maintenance. CLI and Reader summaries now explain what the counts measure. The dependency preview samples different manifests and preserves distinct version declarations. Node package and direct Go module declarations can appear without a curated framework label.
+- Trace how software actually uses dependencies, writes and restores data, and behaves under deployment constraints. Both languages distinguish observed behavior, conditional risks and proposed changes. Refresh only reviewed knowledge pages during incremental updates.
+
 ## 4.2.0 - 2026-12-20
 
 - Start a project, pick up an existing codebase or resume work in a new conversation. The bilingual collaboration guide follows design decisions through to a running build and shows how to accept individual results.

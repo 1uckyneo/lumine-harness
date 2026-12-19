@@ -9,7 +9,7 @@ For design notes and review decisions, read `writing-guides/writing.md`. When wr
 
 ## What to design
 
-The same agent can move from discussing requirements to designing the interface and revising the design and specs after feedback. Read any existing specs. Identify who will use the interface, what they need to do and under what conditions. Reuse the project’s brand, components and design standards. For discussion only, offer suggestions in chat without writing files.
+The same agent can move from discussing requirements to designing the interface and revising the design and specs after feedback. Read any existing specs. Identify who will use the interface, what they need to do and under what conditions. Reuse the project’s brand, components and design standards. Check available actions and feedback against actual permissions and data states. For discussion only, offer suggestions in chat without writing files.
 
 Choose one or more deliverables based on what the user wants to review.
 

@@ -87,7 +87,9 @@ export interface BlueprintPillarEntry {
   applicability: 'required' | 'recommended' | 'not_applicable';
   status: 'covered' | 'partial' | 'missing' | 'not_applicable';
   signals: string[];
+  /** Preserves all matches for existing JSON consumers, including lexical hints. */
   documents: string[];
+  declaredDocuments: string[];
   recommendedBlocks: string[];
   suggestion?: string;
 }

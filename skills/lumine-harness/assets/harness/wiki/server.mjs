@@ -4,10 +4,12 @@ import { loadProjectConfig, resolveProjectPath } from "../core/project-config.mj
 import { containedPath, hash, isExcluded, readSource, readerDocumentPath, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from "./files.mjs";
 import { findPlanPackage, readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
 import { parseSections } from "./sections.mjs";
-import { parseDocument, parseSourceSpecifier } from "./documents.mjs";
+import { documentRepoId, findSourceRef, parseSourceSpecifier } from "./references.mjs";
+import { parseDocument } from "./documents.mjs";
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";
 import { explainerFonts, readExplainer, wrapHtmlFragment } from "./explainers.mjs";
 import { searchKnowledgePage } from "./search.mjs";
+import { readerBlueprint } from "./blueprint.mjs";
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
@@ -300,12 +302,7 @@ async function serveWiki(root, options = {}) {
 			if (url.pathname === "/api/blueprint") {
 				const audit = auditKnowledge(root);
 				json(response, 200, {
-					blueprint: {
-						topology: audit.blueprint.topology,
-						stack: audit.blueprint.stack.slice(0, 24),
-						pillars: audit.blueprint.pillars,
-						summary: audit.blueprint.summary
-					},
+					blueprint: readerBlueprint(audit.blueprint),
 					auditSummary: audit.summary
 				});
 				return;
@@ -435,8 +432,8 @@ async function serveWiki(root, options = {}) {
 				if (target.startsWith("source:")) {
 					const document = showKnowledge(root, owner);
 					const rawId = target.startsWith("source://") ? target : target.slice(7);
-					const parsed = target.startsWith("source://") ? parseSourceSpecifier(target, config.repositories[0]?.id ?? "project") : null;
-					const source = document.sources.find((item) => item.id === rawId || parsed && item.repoId === parsed.repoId && item.path === parsed.path && (!parsed.symbol || item.symbol === parsed.symbol));
+					const parsed = target.startsWith("source://") ? parseSourceSpecifier(target, documentRepoId(document.repositories, config.repositories[0]?.id)) : null;
+					const source = parsed ? findSourceRef(document.sources, parsed) : document.sources.find((item) => item.id === rawId);
 					if (!source) throw new Error("SOURCE_NOT_IN_DOCUMENT");
 					sourcePath(root, config, source.repoId, source.path);
 					json(response, 200, {
@@ -552,8 +549,11 @@ async function serveWiki(root, options = {}) {
 					const document = showKnowledge(root, url.searchParams.get("document") ?? "");
 					docIdForRef = document.id;
 					const requestedId = url.searchParams.get("id") ?? "";
-					const parsedSpec = parseSourceSpecifier(requestedId, config.repositories[0]?.id ?? "project", requestedSymbol);
-					const baseSource = document.sources.find((item) => item.id === requestedId) ?? (parsedSpec ? document.sources.find((item) => item.repoId === parsedSpec.repoId && item.path === parsedSpec.path && (!parsedSpec.symbol || item.symbol === parsedSpec.symbol)) : undefined) ?? (parsedSpec ? document.sources.find((item) => item.repoId === parsedSpec.repoId && item.path === parsedSpec.path) : undefined);
+					const parsedSpec = parseSourceSpecifier(requestedId, documentRepoId(document.repositories, config.repositories[0]?.id), requestedSymbol);
+					const baseSource = document.sources.find((item) => item.id === requestedId) ?? (parsedSpec ? findSourceRef(document.sources, parsedSpec) : undefined) ?? (parsedSpec && requestedSymbol ? findSourceRef(document.sources, {
+						...parsedSpec,
+						symbol: undefined
+					}) : undefined);
 					if (!baseSource) throw new Error("SOURCE_NOT_IN_DOCUMENT");
 					source = requestedSymbol && baseSource.startLine === undefined ? {
 						...baseSource,

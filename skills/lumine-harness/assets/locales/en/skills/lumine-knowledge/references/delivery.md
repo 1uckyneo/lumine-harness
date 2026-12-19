@@ -1,5 +1,7 @@
 # Documentation after adoption or upgrade
 
+At adoption, use the overview and reading order to locate the stack, runtime constraints and data stores. Trace a real operation to its source, permissions and recovery steps where applicable. On upgrade, review affected content and known gaps. Preserve custom navigation and actual business states. See [authoring guidance](authoring-and-diagrams.md).
+
 After installation, review the project’s documentation, navigation and actual behavior. On upgrade, limit changes to affected material and identified gaps.
 
 ## Provide the shared collaboration guide

@@ -2,8 +2,8 @@
 // Source: skills/lumine-harness/src/harness/wiki/engine.ts
 import { atomicWrite, containedPath, hash, repositoryRoot, walkFiles, warmSourcePaths, wikiConfig, withWikiLock } from "./files.mjs";
 import { parseViewBlock, viewFences } from "./view-blocks.mjs";
-import { resolveAliasReference } from "./references.mjs";
-import { compactWikiDocument, findDocument, findDocumentInList, listDocuments, migrateWikiFilesToCleanMarkdown, parseDocument, parseSourceSpecifier, readDocumentAliases } from "./documents.mjs";
+import { documentRepoId, parseSourceSpecifier, resolveAliasReference } from "./references.mjs";
+import { compactWikiDocument, findDocument, findDocumentInList, listDocuments, migrateWikiFilesToCleanMarkdown, parseDocument, readDocumentAliases } from "./documents.mjs";
 import { computeDocLockEntry, evaluateDocFreshness, readWikiLock, writeWikiLock } from "./lockfile.mjs";
 import { readExplainer } from "./explainers.mjs";
 import { searchKnowledge } from "./search.mjs";
@@ -232,7 +232,7 @@ function relatedKnowledge(root, reference, options = {}) {
 function sourceExistsInDoc(doc, sourceSpec, defaultRepoId) {
 	if (!sourceSpec) return true;
 	if (doc.sources.some((s) => s.id === sourceSpec)) return true;
-	const parsed = parseSourceSpecifier(sourceSpec, defaultRepoId);
+	const parsed = parseSourceSpecifier(sourceSpec, documentRepoId(doc.repositories, defaultRepoId));
 	if (!parsed) return false;
 	return doc.sources.some((s) => s.repoId === parsed.repoId && s.path === parsed.path);
 }
