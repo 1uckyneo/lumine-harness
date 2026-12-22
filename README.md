@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.4.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.4.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -18,7 +18,7 @@ Use a stable release of **Node.js 22.18.0 or later**. If your application uses a
 
 ### 1. Install in a terminal
 
-Choose one source. Keep `--skill lumine-harness` to install just one global Skill. This step does not touch your project. The installer may list four other Skills. Project setup creates them for you, so you can leave them out of the global installation.
+Choose one source. Keep `--skill lumine-harness` to install just one global Skill. This step does not touch your project. The package includes templates for four daily Skills. Project setup creates their entries in `.agents/skills/` for your agent to use.
 
 **GitHub (skills.sh)**
 

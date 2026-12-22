@@ -1,6 +1,6 @@
 # Lumine Harness
 
-[English](README.md) | 简体中文 | **当前版本 v4.4.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+[English](README.md) | 简体中文 | **当前版本 v4.4.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，解决 AI 编码提速后，**开工前需求与架构难对齐、改完代码难快速审查影响面、项目知识与决策难以随代码沉淀**的问题。
 
@@ -18,7 +18,7 @@ Lumine Harness 是**面向人和编程 Agent 的项目级工程协作框架**，
 
 ### 1. 在终端安装
 
-下面两条命令任选一条。保留 `--skill lumine-harness`，只安装 `lumine-harness` 这一个全局 Skill，不会改动项目文件。安装工具可能列出另外四个日常 Skill，接入项目时会自动生成它们，无需全局安装。
+下面两条命令任选一条。保留 `--skill lumine-harness`，只安装 `lumine-harness` 这一个全局 Skill，不会改动项目文件。四个日常 Skill 随包提供为模板。接入项目后，Agent 从项目的 `.agents/skills/` 读取它们。
 
 **从 GitHub 安装（skills.sh）**
 

@@ -723,19 +723,28 @@ test("installed Hook command resolves a non-Git parent from a child checkout", (
 		f.clean();
 	}
 });
-test("source self-use points to canonical built Runtime and Skills without another implementation copy", () => {
+test("source self-use keeps the built Runtime and resolves the same project entries as the host", () => {
 	const f = fixture();
 	try {
 		const pkg = resolveSkillPackageRoot(import.meta.url);
-		for (const folder of ["harness", "skills"]) cpSync(path.join(pkg, "assets", folder), path.join(f.root, "skills/lumine-harness/assets", folder), { recursive: true });
-		const p = createProposal(f.root, {
+		cpSync(path.join(pkg, "assets/harness"), path.join(f.root, "skills/lumine-harness/assets/harness"), { recursive: true });
+		const entries = path.join(f.root, ".agents/skills");
+		for (const name of [
+			"lumine-plan",
+			"lumine-design",
+			"lumine-run",
+			"lumine-knowledge"
+		]) {
+			mkdirSync(path.join(entries, name), { recursive: true });
+			fs.copyFileSync(path.join(pkg, "assets/skills", name, "SKILL.md.template"), path.join(entries, name, "SKILL.md"));
+		}
+		const proposal = createProposal(f.root, {
 			locale: "zh-CN",
 			sourceSelfUse: true
 		});
-		applyProposal(f.save(p));
-		const marker = JSON.parse(readFileSync(path.join(f.root, ".lumine/root.json"), "utf8"));
-		assert.equal(marker.runtime, "skills/lumine-harness/assets/harness");
-		assert.equal(marker.skills, "skills/lumine-harness/assets/skills");
+		applyProposal(f.save(proposal));
+		assert.equal(projectRuntimeRoot(f.root), path.join(f.root, "skills/lumine-harness/assets/harness"));
+		assert.equal(canonicalSkillsRoot(f.root), entries);
 		assert.equal(existsSync(path.join(f.root, ".lumine/core")), false);
 		const result = spawnSync(path.join(f.root, ".lumine/cli"), ["check", "health"], {
 			cwd: f.root,

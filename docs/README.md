@@ -26,7 +26,7 @@
 
 ## 工作方式入口
 
-- 讨论需求、修订规格与拆解任务：[lumine-plan](../skills/lumine-harness/assets/skills/lumine-plan/SKILL.md) / [多轮讨论](../skills/lumine-harness/assets/skills/lumine-plan/references/grill.md) / [阶段交接](../skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)
-- 多形态界面设计：[lumine-design](../skills/lumine-harness/assets/skills/lumine-design/SKILL.md)
-- 无状态实施与分层验收：[lumine-run](../skills/lumine-harness/assets/skills/lumine-run/SKILL.md)
-- RepoWiki 与 Lumine 阅读器：[lumine-knowledge](../skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md)
+- 讨论需求、修订规格与拆解任务：[lumine-plan](../skills/lumine-harness/assets/skills/lumine-plan/SKILL.md.template) / [多轮讨论](../skills/lumine-harness/assets/skills/lumine-plan/references/grill.md) / [阶段交接](../skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)
+- 多形态界面设计：[lumine-design](../skills/lumine-harness/assets/skills/lumine-design/SKILL.md.template)
+- 无状态实施与分层验收：[lumine-run](../skills/lumine-harness/assets/skills/lumine-run/SKILL.md.template)
+- RepoWiki 与 Lumine 阅读器：[lumine-knowledge](../skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md.template)

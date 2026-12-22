@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import test from "node:test";
 
 const repo = resolve(import.meta.dirname, "..");
@@ -34,15 +34,21 @@ for (const [locale, source] of [
       .filter(line => line.startsWith(`npx skills add ${source} `));
     assert.equal(commands.length, source === gitee ? 2 : 1);
     const globalDir = join(home, ".agents/skills");
+    const installed = join(globalDir, "lumine-harness");
+    const checkGlobal = (step: string) => {
+      assert.deepEqual(readdirSync(globalDir), ["lumine-harness"], step);
+      const entries = readdirSync(installed, { recursive: true, encoding: "utf8" })
+        .filter(file => basename(file).toLowerCase() === "skill.md");
+      assert.deepEqual(entries, ["SKILL.md"], step);
+    };
     for (const command of commands) {
       const flags = command.split(/\s+/).slice(4);
       if (!flags.includes("-y")) flags.push("-y");
       run("skills", ["add", repo, ...flags, "--agent", "codex"]);
       assert.deepEqual(readdirSync(project), [], command);
-      assert.deepEqual(readdirSync(globalDir), ["lumine-harness"], command);
+      checkGlobal(command);
     }
 
-    const installed = join(globalDir, "lumine-harness");
     const guide = locale === "en" ? "references/en/collaboration-guide.md" : "references/collaboration-guide.md";
     assert.deepEqual(readFileSync(join(installed, guide)), readFileSync(join(repo, "skills/lumine-harness", guide)));
     const manager = join(installed, "scripts/harness-manager.mjs");
@@ -55,16 +61,15 @@ for (const [locale, source] of [
     assert.ok(lstatSync(join(project, ".agents")).isDirectory());
     assert.ok(lstatSync(localDir).isDirectory());
     assert.deepEqual(readdirSync(localDir).sort(), daily);
+    const assets = join(repo, "skills/lumine-harness/assets");
+    const localized = locale === "en" ? join(assets, "locales/en") : assets;
     for (const name of daily) {
       assert.ok(lstatSync(join(localDir, name)).isDirectory());
       const entry = join(localDir, name, "SKILL.md");
       assert.ok(lstatSync(entry).isFile());
-      const asset = locale === "en" ? `locales/en/skills/${name}/SKILL.md.template` : `skills/${name}/SKILL.md`;
-      assert.deepEqual(readFileSync(entry), readFileSync(join(repo, "skills/lumine-harness/assets", asset)));
+      assert.deepEqual(readFileSync(entry), readFileSync(join(localized, "skills", name, "SKILL.md.template")));
     }
     // Both locales use the same method module. The surrounding instructions are localized.
-    const assets = join(repo, "skills/lumine-harness/assets");
-    const localized = locale === "en" ? join(assets, "locales/en") : assets;
     for (const ref of ["lumine-plan/references/grill.md", "lumine-plan/references/spec-and-tasks.md",
       "lumine-plan/references/stage-handoff.md", "lumine-design/references/open-artifact.md",
       "lumine-knowledge/references/delivery.md", "lumine-plan/vendor/grilling/INSTRUCTIONS.md"]) {
@@ -75,6 +80,6 @@ for (const [locale, source] of [
       const ref = join("writing-guides", file);
       assert.deepEqual(readFileSync(join(project, ".lumine", ref)), readFileSync(join(localized, "harness", ref)), ref);
     }
-    assert.deepEqual(readdirSync(globalDir), ["lumine-harness"]);
+    checkGlobal("after adoption");
   });
 }

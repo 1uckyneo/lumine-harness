@@ -11,7 +11,11 @@ const names=['lumine-design','lumine-knowledge','lumine-plan','lumine-run'];
 assert.deepEqual(fs.readdirSync(path.join(root,'assets/skills')).filter(n=>!n.startsWith('.')).sort(),names);
 function files(dir){return fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):e.isFile()?[path.join(dir,e.name)]:[]):[];}
 const shared=path.join(root,'assets/skills');
-assert.deepEqual(files(shared).filter(f=>path.basename(f)==='SKILL.md').map(f=>path.relative(shared,f).split(path.sep).join('/')).sort(),names.map(n=>n+'/SKILL.md').sort(),'Bundled methods must not introduce additional Skill entries');
+// Hosts may recursively discover entries inside an installed Skill.
+const entries = fs.readdirSync(root, { recursive: true, withFileTypes: true })
+  .filter(entry => entry.name.toLowerCase() === 'skill.md')
+  .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)));
+assert.deepEqual(entries, ['SKILL.md'], 'Only the package root may expose SKILL.md');
 assert.ok(!fs.existsSync(path.join(root,'assets/locales/en/skills/lumine-plan/vendor')),'English assets must reuse the single common method bundle');
 assert.ok(fs.existsSync(path.join(shared,'lumine-plan/vendor/LICENSE')),'MIT license must remain in vendor directory');
 const knowledgeRefs=fs.readdirSync(path.join(shared,'lumine-knowledge/references')).filter(n=>!n.startsWith('.')).sort();
@@ -19,9 +23,11 @@ assert.deepEqual(knowledgeRefs,['delivery.md','maintenance.md','建库与构图�
 const enKnowledgeRefs=fs.readdirSync(path.join(root,'assets/locales/en/skills/lumine-knowledge/references')).filter(n=>!n.startsWith('.')).sort();
 assert.deepEqual(enKnowledgeRefs,['authoring-and-diagrams.md','delivery.md','maintenance.md','presentation.md'],'English lumine-knowledge references must stay consolidated to 4 orthogonal files');
 const retiredTerms=/\.harness[\/`]|lumine-harness-(?:draft|plan|run|generated|navigate|design|check)|docs\/drafts|docs\/generated|docs\/repo-wiki|docs\/specs|docs\/design-docs|wiki-state|coverage\.json|assets\/registry\.json|\.lumine\/tasks|cli spec|\bplan\.md\b|\btask\.md\b|四维|\b4D\b|lumine-wiki-metadata|wiki classify|wiki update|wiki storage|task doc-archive|WORK_STATUS:|三核工作台|三核可视化工作台|三核 HTML|3-core visual workbench|3-Core Visual Workbench|open-artifacts?:\/\/|Product Spec|Exec Plan|Open Artifact 画布|project\/canvas\.json|--single\b|轻量单文件方案|single-file plan/i;
-for(const name of names){for(const locale of ['zh-CN','en']){const base=locale==='en'?path.join(root,'assets/locales/en/skills',name):path.join(root,'assets/skills',name);const entry=path.join(base,locale==='en'?'SKILL.md.template':'SKILL.md');assert.ok(fs.existsSync(entry));const text=fs.readFileSync(entry,'utf8');assert.ok(text.includes('name: '+name));assert.match(text,/description:/);for(const f of files(base)){const body=fs.readFileSync(f,'utf8');if(f.includes('/vendor/')){if(f.endsWith('.md'))assert.doesNotMatch(body,/Product Spec|Exec Plan/i,'Retired terminology in '+f);continue;}assert.doesNotMatch(body,retiredTerms,'Retired terminology in '+f);assert.doesNotMatch(body,/\/(?:Users|home)\/[^/\s]+\//,'Private path in '+f);}}}
 for (const en of [false, true]) {
   const assets = path.join(root, en ? 'assets/locales/en' : 'assets');
+  const skills = path.join(assets, 'skills');
+  const templates = files(skills).filter(f => path.basename(f).toLowerCase() === 'skill.md.template');
+  assert.deepEqual(templates.sort(), names.map(name => path.join(skills, name, 'SKILL.md.template')));
   const refs = path.join(root, en ? 'references/en' : 'references');
   const dir = path.join(assets, 'harness/writing-guides');
   const guides = ['ui-copy.md', 'writing.md'];
@@ -42,7 +48,19 @@ for (const en of [false, true]) {
       `${locale} adoption.md ${section}: missing or wrong-language link to delivery.md`);
   }
   for (const skill of names) {
-    const text = fs.readFileSync(path.join(assets, 'skills', skill, en ? 'SKILL.md.template' : 'SKILL.md'), 'utf8');
+    const base = path.join(skills, skill);
+    const text = fs.readFileSync(path.join(base, 'SKILL.md.template'), 'utf8');
+    assert.ok(text.includes('name: ' + skill));
+    assert.match(text, /description:/);
+    for (const f of files(base)) {
+      const body = fs.readFileSync(f, 'utf8');
+      if (f.includes(path.sep + 'vendor' + path.sep)) {
+        if (f.endsWith('.md')) assert.doesNotMatch(body, /Product Spec|Exec Plan/i, 'Retired terminology in ' + f);
+        continue;
+      }
+      assert.doesNotMatch(body, retiredTerms, 'Retired terminology in ' + f);
+      assert.doesNotMatch(body, /\/(?:Users|home)\/[^/\s]+\//, 'Private path in ' + f);
+    }
     const expected = ['lumine-run', 'lumine-design'].includes(skill) ? guides : ['writing.md'];
     for (const file of expected) assert.ok(text.includes('`writing-guides/' + file + '`'), `${locale} ${skill}: missing link to ${file}`);
   }

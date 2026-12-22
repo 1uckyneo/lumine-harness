@@ -9,6 +9,11 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.4.1 - 2026-12-22
+
+- Keep `lumine-harness` as the only global Skill. Store both Chinese and English daily Skill entries as templates so recursive discovery no longer exposes them in unrelated projects.
+- Use regular project entries for the four daily Skills in the source checkout and in adopted projects. Check nested discovery, template parity and both installation languages.
+
 ## 4.4.0 - 2026-12-20
 
 - Route flowchart branches, joins and return paths around measured labels, shapes and group titles. Keep explicit curves, give arrows distinct landing points where space permits and let wide diagrams scroll within the article. Use the same rendering in the live reader and offline exports.

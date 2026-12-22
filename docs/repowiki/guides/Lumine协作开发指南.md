@@ -27,19 +27,19 @@ sources:
     path: skills/lumine-harness/references/collaboration-guide.md
   - id: plan
     title: 规划与任务拆解
-    path: skills/lumine-harness/assets/skills/lumine-plan/SKILL.md
+    path: skills/lumine-harness/assets/skills/lumine-plan/SKILL.md.template
   - id: handoff
     title: 审阅与开工确认
     path: skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md
   - id: design
     title: 设计与原型审阅
-    path: skills/lumine-harness/assets/skills/lumine-design/SKILL.md
+    path: skills/lumine-harness/assets/skills/lumine-design/SKILL.md.template
   - id: run
     title: 实施与验收
-    path: skills/lumine-harness/assets/skills/lumine-run/SKILL.md
+    path: skills/lumine-harness/assets/skills/lumine-run/SKILL.md.template
   - id: wiki
     title: 阅读器与知识维护
-    path: skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md
+    path: skills/lumine-harness/assets/skills/lumine-knowledge/SKILL.md.template
 sections:
   - id: lumine-协作指南
     sources:

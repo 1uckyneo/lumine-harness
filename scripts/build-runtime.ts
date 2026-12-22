@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -126,6 +127,28 @@ function synchronize(mode: "write" | "check", stageRoot: string): void {
   const artifacts = runtimeArtifacts(repoRoot);
   assertManifestCoversPublicRuntime(artifacts, mode);
   const drift: string[] = [];
+
+  // Keep discoverable entries outside the installed package. Some hosts skip file symlinks.
+  for (const name of ["lumine-plan", "lumine-design", "lumine-run", "lumine-knowledge"]) {
+    const template = path.join(repoRoot, "skills/lumine-harness/assets/skills", name, "SKILL.md.template");
+    const relative = path.join(".agents/skills", name, "SKILL.md");
+    const entry = path.join(repoRoot, relative);
+    let dir = repoRoot;
+    for (const part of [".agents", "skills", name]) {
+      dir = path.join(dir, part);
+      const stat = lstatSync(dir, { throwIfNoEntry: false });
+      if (!stat && mode === "write") mkdirSync(dir);
+      else if (stat && !stat.isDirectory()) throw new Error("Expected a regular directory at " + dir);
+    }
+    const stat = lstatSync(entry, { throwIfNoEntry: false });
+    if (stat && (!stat.isFile() || stat.nlink !== 1)) {
+      throw new Error("Expected a regular, unlinked project Skill entry at " + relative);
+    }
+    const expected = readFileSync(template);
+    if (stat && readFileSync(entry).equals(expected)) continue;
+    if (mode === "check") drift.push(relative);
+    else writeFileSync(entry, expected);
+  }
 
   for (const artifact of artifacts) {
     const destination = path.join(repoRoot, artifact.destination);
