@@ -1,5 +1,9 @@
 # Checks and evidence
 
+On Windows start with `node .lumine/wiki.mjs reader start` at the project root. Substitute `node .lumine/wiki.mjs` for `./.lumine/cli wiki` and `node .lumine/check.mjs` for `./.lumine/cli check`. Use `node .lumine/adapter-cli.mjs` followed by `adapter` or `skills` and arguments, or `node .lumine/core/workflow-cli.mjs` followed by `verify`, `plan` or `version` and arguments. For custom layouts use `runtime` in `.lumine/root.json`.
+
+For a routine upgrade of a completed current-format project, check files, fingerprints, selected entries and regressions before `finalize --proposal <proposal>`. Adapter changes do not require all hosts to run. First adoption, legacy conversions and existing proposals retain their evidence requirements. When supplying `--host-evidence`, report real post-apply observations with time, session and evidence files by product. Report untested hosts separately. Historical results in `adapter check current` alone cannot identify this session.
+
 `.lumine/cli` checks project structure, references, symbol anchors and plan packages, and runs the project's selected verification commands. The Agent checks behavior, UI quality and documentation against the implementation. Users can accept the delivery in full or item by item.
 
 ## Common commands
@@ -11,7 +15,7 @@
 ./.lumine/cli plan check                 # Check design references and evidence for human sign-off
 ./.lumine/cli wiki audit                 # Check symbol anchors and flag possible coverage and readability issues
 ./.lumine/cli wiki lens --range working  # Trace file and symbol changes to affected pages
-./.lumine/cli adapter check current      # Inspect current host setup and recorded runtime events
+./.lumine/cli adapter check current      # Inspect the recorded host and events, possibly from a prior session
 ./.lumine/cli adapter status selected    # Summarize static readiness and runtime evidence for selected hosts
 ```
 

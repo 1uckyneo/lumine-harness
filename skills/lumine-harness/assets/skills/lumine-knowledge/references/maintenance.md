@@ -1,5 +1,7 @@
 # RepoWiki 维护同步与 Lumine 阅读器生命周期
 
+在 Windows 上把下文的 `./.lumine/cli wiki` 换成 `node .lumine/wiki.mjs`。用项目提交的 `.lumine/wiki-reader/`，排障按 [阅读器入口](../SKILL.md) 执行。
+
 ## 一、唯一真源与持久化边界
 
 - **纯 Markdown 目录**。在 `docs/repowiki/` 下只放 `.md` 文件。正文可使用精简的 Frontmatter、行内 `[标签](source://path#symbol)`、离线 Mermaid 图解、`yaml lumine` 结构化视图和默认展开的 `html lumine` 交互画布。

@@ -2,7 +2,6 @@
 // Source: skills/lumine-harness/src/harness/wiki/change-lens.ts
 import { isExcluded, locateSourceSymbol, repositoryRoot, wikiConfig } from "./files.mjs";
 import { gitPrefix, parseGitChanges, runGit, workingChanges } from "../core/git-changes.mjs";
-import { evaluateDocFreshness, readWikiLock } from "./lockfile.mjs";
 import { inferDocumentPillars, moduleKeyFor } from "./blueprint.mjs";
 import { inspectKnowledge } from "./engine.mjs";
 import path from "node:path";
@@ -168,8 +167,8 @@ function collectRepoChanges(repoRoot, repoId, range) {
 }
 function analyzeChangeLens(root, options = {}) {
 	const config = wikiConfig(root);
-	const { documents } = inspectKnowledge(root, ["wiki"]);
-	const lock = readWikiLock(root);
+	const staleSourcesByPath = new Map();
+	const { documents } = inspectKnowledge(root, ["wiki"], { staleSourcesByPath });
 	const allChanged = [];
 	const unavailableRepositories = [];
 	const repoMeta = new Map();
@@ -316,18 +315,16 @@ function analyzeChangeLens(root, options = {}) {
 		});
 	}
 	affectedDocuments.sort((a, b) => b.matchedFiles.length - a.matchedFiles.length);
-	const fileCache = new Map();
 	const baselineDriftDocs = [];
 	for (const doc of documents) {
 		if (doc.freshness !== "stale" && doc.freshness !== "missing-source") continue;
-		const evaluation = evaluateDocFreshness(root, config, doc, lock, fileCache);
 		baselineDriftDocs.push({
 			id: doc.id,
 			title: doc.title,
 			path: doc.path,
 			pillars: doc.pillars?.length ? doc.pillars : inferDocumentPillars(doc).strong,
 			freshness: doc.freshness,
-			staleSources: evaluation.staleSources
+			staleSources: staleSourcesByPath.get(doc.path) ?? []
 		});
 	}
 	const techAndConfigChanges = allChanged.filter((f) => TECH_CONFIG_FILE.test(f.path)).map(({ repoId, path: filePath, status }) => ({

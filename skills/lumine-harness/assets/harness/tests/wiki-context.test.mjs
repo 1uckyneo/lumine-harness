@@ -7,8 +7,8 @@ import { contextKnowledge, impactKnowledge } from "../wiki/context.mjs";
 import path from "node:path";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import os from "node:os";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 

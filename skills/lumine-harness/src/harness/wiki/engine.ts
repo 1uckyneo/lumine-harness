@@ -22,10 +22,12 @@ function decorateDocument(
   document: KnowledgeDocument,
   lock: WikiLockfile,
   fileCache: Map<string, { text: string; fileHash: string } | null>,
-  ignoreCache?: SourceIgnoreCache
+  ignoreCache?: SourceIgnoreCache,
+  staleSourcesByPath?: Map<string, string[]>
 ): KnowledgeDocument {
   if (document.collection !== 'wiki') return document;
   const evaluated = evaluateDocFreshness(root, config, document, lock, fileCache, ignoreCache);
+  if (evaluated.staleSources.length) staleSourcesByPath?.set(document.path, evaluated.staleSources);
   return {
     ...document,
     freshness: evaluated.freshness,
@@ -38,7 +40,7 @@ function decorateDocument(
   };
 }
 
-export function inspectKnowledge(root: string, collections: Collection[] = ['wiki'], options: { includeHistoricalWiki?: boolean } = {}): { documents: KnowledgeDocument[]; issues: CheckIssue[] } {
+export function inspectKnowledge(root: string, collections: Collection[] = ['wiki'], options: { includeHistoricalWiki?: boolean; staleSourcesByPath?: Map<string, string[]> } = {}): { documents: KnowledgeDocument[]; issues: CheckIssue[] } {
   const issues: CheckIssue[] = [];
   const config = wikiConfig(root);
   const lock = readWikiLock(root);
@@ -53,7 +55,7 @@ export function inspectKnowledge(root: string, collections: Collection[] = ['wik
       ? (Boolean(options.includeHistoricalWiki) || !['historical', 'archived', 'completed'].includes(doc.status))
       : (!['historical', 'archived', 'completed'].includes(doc.status) && !doc.path.includes('/completed/')))
     .map((doc) => ({
-      ...decorateDocument(root, config, doc, lock, fileCache, ignoreCache),
+      ...decorateDocument(root, config, doc, lock, fileCache, ignoreCache, options.staleSourcesByPath),
       ...editorialPlacement(doc, navigation)
     }));
   return { documents, issues };
@@ -165,7 +167,13 @@ export function relatedKnowledge(root: string, reference: string, options: { dir
   const direction = options.direction ?? 'both';
   const target = showKnowledge(root, reference);
   const { documents } = inspectKnowledge(root, ['wiki', 'spec', 'plan']);
-  const aliases = readDocumentAliases(root);
+  return relatedDocuments(target, documents, readDocumentAliases(root), direction);
+}
+
+export function relatedDocuments(
+  target: KnowledgeDocument, documents: readonly KnowledgeDocument[],
+  aliases: Record<string, string>, direction: 'in' | 'out' | 'both' = 'both'
+) {
   const resolve = (ref: string) => resolveAliasReference(ref, aliases).split('#')[0];
   const relations: Array<{ target: string; title: string; kind: Relation['kind']; direction: 'in' | 'out'; note?: string }> = [];
   if (direction === 'out' || direction === 'both') {

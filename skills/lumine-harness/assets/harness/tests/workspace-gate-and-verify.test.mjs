@@ -10,8 +10,8 @@ import { runWorkflowCommand } from "../core/workflow-cli-main.mjs";
 import path from "node:path";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import os from "node:os";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 

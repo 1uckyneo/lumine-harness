@@ -13,12 +13,18 @@ const contents = await buildHookConfigContents(repoRoot);
 function commands(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(commands);
   if (!value || typeof value !== "object") return [];
-  return Object.entries(value).flatMap(([key, item]) => key === "command" ? [String(item)] : commands(item));
+  const handler = value as {command?: string; args?: string[]; commandWindows?: string};
+  if (handler.command && handler.args) {
+    assert.equal(handler.command, "node");
+    assert.equal(handler.args[0], "-e");
+    return ['node -e "' + handler.args[1] + '" ' + handler.args[2]];
+  }
+  return Object.entries(value).flatMap(([key, item]) => ["command", "commandWindows"].includes(key) ? [String(item)] : commands(item));
 }
 function withoutCommands(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutCommands);
   if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "command" ? "<shared-dispatcher>" : withoutCommands(item)]));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !["args", "commandWindows"].includes(key)).map(([key, item]) => [key, key === "command" ? "<shared-dispatcher>" : withoutCommands(item)]));
 }
 function shell(command: string, node: string, cwd: string, args = "", options: NodeJS.ProcessEnv = {}) {
   return spawnSync("/bin/sh", ["-c", `${command}${args ? ` ${args}` : ""}`], {
@@ -28,7 +34,7 @@ function shell(command: string, node: string, cwd: string, args = "", options: N
 }
 
 function hookEntry(command: string): string {
-  const entry = /'(adapters\/[a-z-]+\/hooks\/[a-z-]+\.mjs)'$/.exec(command)?.[1];
+  const entry = /[ '](adapters\/[a-z-]+\/hooks\/[a-z-]+\.mjs)'?$/.exec(command)?.[1];
   assert.ok(entry);
   return entry;
 }
@@ -41,7 +47,7 @@ test("generated Hook configs preserve host protocol metadata and embed one share
     const generated = JSON.parse(contents.get(destination)!);
     assert.deepEqual(withoutCommands(generated), withoutCommands(expected));
     for (const command of commands(generated)) {
-      assert.ok(command.startsWith('"${LUMINE_NODE:-node}" -e '));
+      assert.ok(command.startsWith("node -e ") || command.startsWith('"${LUMINE_NODE:-node}" -e '));
       assert.match(command, /Generated from src\/adapter-launchers\/root-dispatcher\.ts/);
       assert.match(command, /UNSUPPORTED_NODE_RUNTIME/);
       assert.ok(command.indexOf("UNSUPPORTED_NODE_RUNTIME") < command.indexOf(".lumine\/root.json"));
@@ -92,7 +98,7 @@ process.exitCode=${childExitCode};
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("generated Hooks use a Node path containing spaces when PATH has no Node", () => {
+test("portable Hooks forward to a selected Node with spaces and the POSIX override works even without PATH", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "lumine-hook-node-override-"));
   try {
     const emptyPath = path.join(root, "empty-path");
@@ -106,7 +112,7 @@ test("generated Hooks use a Node path containing spaces when PATH has no Node", 
         const hook = path.join(root, ".lumine", hookEntry(command));
         mkdirSync(path.dirname(hook), { recursive: true });
         writeFileSync(hook, "process.stdout.write(process.versions.node);\n");
-        const result = shell(command, process.execPath, root, "", { PATH: emptyPath, LUMINE_NODE: selectedNode });
+        const result = shell(command, process.execPath, root, "", { PATH: command.startsWith("node ") ? path.dirname(process.execPath) : emptyPath, LUMINE_NODE: selectedNode });
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.stdout, process.versions.node);
       }

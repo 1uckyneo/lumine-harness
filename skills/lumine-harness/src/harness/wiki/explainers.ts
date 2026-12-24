@@ -99,7 +99,7 @@ const FONT_FAMILY = /font-family\s*:\s*["']?(Noto Serif SC Variable|Noto Sans SC
 const FONT_THEME = ':root{--lumine-font-sans:"Noto Sans SC Variable",sans-serif;--lumine-font-serif:"Noto Serif SC Variable",serif;--lumine-font-mono:"IBM Plex Mono","Noto Sans SC Variable",monospace}body{font-family:var(--lumine-font-sans)}h1,h2,h3,h4{font-family:var(--lumine-font-serif)}code,pre{font-family:var(--lumine-font-mono)}button,input,select,textarea{font-family:inherit}';
 
 /** Only shipped, hash-verified WOFF2 declarations become available to opaque frames. */
-export function explainerFonts(assets: string): {
+export function explainerFonts(assets: string, readAsset?: (name: string) => Buffer): {
   decorate: (html: string, origin: string) => { html: string; csp: string };
   read: (pathname: string) => { bytes: Buffer; fingerprint: string } | null;
 } {
@@ -114,11 +114,11 @@ export function explainerFonts(assets: string): {
     if (!cssInfo.isFile() || cssInfo.size > 2_000_000) throw new Error('READER_FONT_STYLES_INVALID');
     const key = `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}/${cssInfo.ino}:${cssInfo.size}:${cssInfo.mtimeMs}:${cssInfo.ctimeMs}`;
     if (saved?.key === key) return saved.bundle;
-    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as { schemaVersion?: unknown; files?: Record<string, unknown> };
+    const manifest = JSON.parse((readAsset?.('manifest.json') ?? readFileSync(manifestFile)).toString('utf8')) as { schemaVersion?: unknown; files?: Record<string, unknown> };
     if (manifest.schemaVersion !== 1 || !manifest.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) throw new Error('READER_FONT_MANIFEST_INVALID');
     const expected = manifest.files['reader.css'];
     if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) throw new Error('READER_FONT_STYLES_INVALID');
-    const css = readFileSync(stylesheet, 'utf8');
+    const css = (readAsset?.('reader.css') ?? readFileSync(stylesheet)).toString('utf8');
     if (hash(css) !== expected) throw new Error('READER_FONT_STYLES_CHANGED');
     const files = new Map<string, string>(), rules: string[] = [];
     for (const match of css.matchAll(/@font-face\s*\{([^{}]*)\}/g)) {
@@ -158,7 +158,7 @@ export function explainerFonts(assets: string): {
       const file = containedPath(assets, relative);
       const info = lstatSync(file);
       if (!info.isFile() || info.size > 2_000_000) throw new Error('READER_FONT_ASSET_INVALID');
-      const bytes = readFileSync(file);
+      const bytes = readAsset?.(relative) ?? readFileSync(file);
       if (bytes.length < 48 || bytes.subarray(0, 4).toString('ascii') !== 'wOF2' || hash(bytes) !== expected) throw new Error('READER_FONT_ASSET_CHANGED');
       return { bytes, fingerprint: expected };
     },

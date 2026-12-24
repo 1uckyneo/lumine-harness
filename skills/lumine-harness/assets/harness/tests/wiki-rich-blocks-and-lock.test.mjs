@@ -251,7 +251,7 @@ test("migrateWiki strips legacy trailing lumine-wiki-metadata:v1 JSON cleanly in
 		f.clean();
 	}
 });
-test("resolveWikiReaderDir resolves external shared reader from reader-source.json readerDir", () => {
+test("resolveWikiReaderDir ignores external shared reader hints", () => {
 	const f = createFixture();
 	const sharedReader = mkdtempSync(path.join(os.tmpdir(), "lumine-shared-reader-"));
 	try {
@@ -260,7 +260,7 @@ test("resolveWikiReaderDir resolves external shared reader from reader-source.js
 			readerDir: sharedReader,
 			updatedAt: new Date().toISOString()
 		}));
-		assert.equal(resolveWikiReaderDir(f.root), path.resolve(sharedReader));
+		assert.throws(() => resolveWikiReaderDir(f.root), /WIKI_READER_ASSETS_/);
 	} finally {
 		f.clean();
 		rmSync(sharedReader, {

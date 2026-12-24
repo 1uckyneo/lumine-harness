@@ -1,5 +1,7 @@
 # RepoWiki Maintenance & Lumine Reader Lifecycle
 
+On Windows replace `./.lumine/cli wiki` below with `node .lumine/wiki.mjs`. Use the committed `.lumine/wiki-reader/`. See [reader instructions](../SKILL.md) for recovery.
+
 ## 1. Single Source of Truth & Persistence Boundaries
 
 - **100% Pure Markdown `docs/repowiki/`**: Only `.md` files with minimal Frontmatter, inline `[label](source://path#symbol)` links, offline Mermaid diagrams, `yaml lumine` blocks, and open-by-default `html lumine` canvases.

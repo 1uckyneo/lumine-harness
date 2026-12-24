@@ -29,7 +29,7 @@ export const ROOT_ADAPTER_ENTRIES: Readonly<Partial<Record<HarnessProduct, RootA
   antigravity: { target: ".agents/hooks.json", asset: "antigravity/hooks.json" },
   trae: { target: ".trae/hooks.json", asset: "trae/hooks.json" },
   qoder: { target: ".qoder/settings.json", asset: "qoder/settings.json" },
-  opencode: { target: ".opencode/plugins/harness.mjs", asset: "opencode/plugins/harness.mjs" }
+  opencode: { target: ".opencode/plugins/harness.js", asset: "opencode/plugins/harness.mjs" }
 });
 
 export const AI_WORKFLOW_SURFACES: readonly string[] = Object.freeze([

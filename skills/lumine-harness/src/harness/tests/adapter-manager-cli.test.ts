@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import path from "node:path";
 import { adapterCheck, adapterStatus, doctorAdapter, formatAdapterResult, runAdapterCommand } from "../adapter-manager.ts";
 import { initializeSessionState } from "../core/work-status.ts";
 import { appendVerificationEvent, observationFilePath } from "../core/verification.ts";
+import { ROOT_ADAPTER_ENTRIES } from "../core/products.ts";
 import { resolveHarnessRuntimeRoot } from "../core/runtime-layout.ts";
 import type { HarnessProduct, SharedSkill } from "../core/contracts.ts";
 
@@ -30,18 +31,12 @@ function fixture(selected: HarnessProduct[] = ["qoder"], locale: "zh-CN" | "en" 
   writeJson(path.join(root, ".lumine", "root.json"), { schemaVersion: 2, kind: "lumine-root" });
   writeJson(path.join(root, ".lumine", "project.json"), { schemaVersion: 2, selectedAdapters: selected, locale });
   writeJson(path.join(root, ".lumine", "adapter-capabilities.json"), CAPABILITIES);
-  const productFiles: Record<HarnessProduct, string> = {
-    codex: path.join(root, ".codex", "hooks.json"),
-    antigravity: path.join(root, ".agents", "hooks.json"),
-    trae: path.join(root, ".trae", "hooks.json"),
-    qoder: path.join(root, ".qoder", "settings.json"),
-    opencode: path.join(root, ".opencode", "plugins", "harness.mjs"),
-    "deepseek-harness": path.join(root, ".lumine", "adapters", "deepseek-harness", "bundle", "package.json")
-  };
+  cpSync(path.join(HARNESS_DIR, "adapters/hook-bootstrap.mjs"), path.join(root, ".lumine/adapters/hook-bootstrap.mjs"));
   for (const product of selected) {
-    const file = productFiles[product];
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, file.endsWith(".json") ? "{}\n" : "export default {};\n", "utf8");
+    const config = ROOT_ADAPTER_ENTRIES[product];
+    if (config) cpSync(path.resolve(HARNESS_DIR, "..", config.asset), path.join(root, config.target));
+    const subdir = path.join("adapters", product);
+    cpSync(path.join(HARNESS_DIR, subdir), path.join(root, ".lumine", subdir), { recursive: true });
   }
   writeSkill(root, "security-audit", "Audit project security boundaries");
   return root;
@@ -481,6 +476,10 @@ function sourceSelfUseFixture(selected: HarnessProduct[]): { root: string; runti
   if (existsSync(path.join(root, ".lumine", "adapters"))) {
     renameSync(path.join(root, ".lumine", "adapters"), path.join(runtime, "adapters"));
   }
+  if (selected.includes("deepseek-harness")) {
+    const patch = path.join(runtime, "adapters/deepseek-harness/bundle/cordis.patch.yml");
+    writeFileSync(patch, readFileSync(patch, "utf8").replace("./.lumine/", "./skills/lumine-harness/assets/harness/"));
+  }
   const skills = path.join(root, "skills", "lumine-harness", "assets", "skills");
   renameSync(path.join(root, ".agents", "skills"), skills);
   writeJson(path.join(root, ".lumine", "root.json"), {
@@ -529,4 +528,55 @@ test("source-self-use manual adapter entries and install instructions use the de
     assert.equal(install.status, "needs_manual_app_step");
     assert.equal(install.path, path.join(runtime, "adapters", "deepseek-harness", "bundle"));
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("explicit checks separate absent, malformed and damaged adapters and install never changes a profile", (t) => {
+  const root = fixture(["qoder", "deepseek-harness"]);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const absent = adapterCheck("opencode", { cwd: root }).products[0];
+  assert.equal(absent.setup.status, "not_selected");
+  assert.equal(absent.evidence.summary, "not_tested");
+  assert.deepEqual(absent.evidence.confirmed, []);
+  assert.match(absent.nextSteps[0], /阅读器可直接使用/);
+  const config = path.join(root, ".qoder/settings.json");
+  const swapped = JSON.parse(readFileSync(config, "utf8"));
+  const handler = swapped.hooks.SessionStart[0].hooks[0];
+  handler.args[1] = "true";
+  writeJson(config, swapped);
+  assert.equal(doctorAdapter("qoder", { cwd: root }).status, "error");
+  [swapped.hooks.Stop, swapped.hooks.SessionStart] = [swapped.hooks.SessionStart, swapped.hooks.Stop];
+  writeJson(config, swapped);
+  assert.equal(doctorAdapter("qoder", { cwd: root }).status, "error");
+  writeJson(path.join(root, ".qoder/settings.json"), { hooks: {} });
+  assert.equal(doctorAdapter("qoder", { cwd: root }).status, "error");
+  const install = () => runAdapterCommand(["install", "deepseek-harness"], { cwd: root });
+  assert.match(JSON.stringify(install()), /dsh plugin/);
+  writeJson(path.join(root, ".lumine/adapters/deepseek-harness/bundle/package.json"), {});
+  assert.throws(install, /Incomplete/);
+  writeJson(path.join(root, ".lumine/project.json"), { selectedAdapters: [] });
+  assert.throws(install, /not selected/);
+  for (const invalid of [{ schemaVersion: 999 }, { repositories: [] }]) {
+    writeJson(path.join(root, ".lumine/project.json"), { ...invalid, selectedAdapters: [] });
+    assert.equal(doctorAdapter("opencode", { cwd: root, locale: "en" }).status, "error");
+    assert.throws(() => adapterStatus("selected", { cwd: root }));
+  }
+  writeFileSync(path.join(root, ".lumine/project.json"), "{");
+  assert.equal(adapterCheck("opencode", { cwd: root }).products[0].setup.status, "error");
+});
+
+test("static validation verifies the dispatcher, entry and executable implementation", t => {
+  const root = fixture(["codex", "qoder"]);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, ".codex/hooks.json");
+  const config = JSON.parse(readFileSync(file, "utf8"));
+  const hook = config.hooks.SessionStart[0].hooks[0];
+  hook.command = hook.commandWindows = "echo adapters/codex/hooks/session-start.mjs";
+  writeJson(file, config);
+  assert.equal(doctorAdapter("codex", { cwd: root }).status, "error");
+  const code = path.join(root, ".lumine/adapters/qoder/hooks/session-start.main.mjs");
+  renameSync(code, code + ".test");
+  assert.equal(doctorAdapter("qoder", { cwd: root }).status, "error");
+  renameSync(code + ".test", code);
+  rmSync(path.join(root, ".lumine/adapters/hook-bootstrap.mjs"));
+  assert.equal(doctorAdapter("qoder", { cwd: root }).status, "error");
 });

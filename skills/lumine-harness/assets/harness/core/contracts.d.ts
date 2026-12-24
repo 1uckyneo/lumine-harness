@@ -146,6 +146,7 @@ export interface AdapterSetupAction {
 }
 
 export interface HarnessAdapterCapability {
+  repositoryTestedBridgeVersion?: string;
   implementation: "available" | "unsupported";
   setup: string;
   setupActions?: AdapterSetupAction[];

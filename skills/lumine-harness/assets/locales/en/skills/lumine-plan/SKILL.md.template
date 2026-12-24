@@ -3,6 +3,8 @@ name: lumine-plan
 description: Plan product or technical changes from a conversation, brief request or existing draft. Revise specs/ with the user, incorporate design decisions when needed and break the work into tasks/ with acceptance criteria under docs/plans/.
 ---
 
+
+Follow “First use of Lumine” in the root `AGENTS.md` for the session host check. Reuse the result without interrupting work.
 # lumine-plan: Write specs and plan implementation
 
 When drafting or reviewing specs, tasks or acceptance criteria, read `writing-guides/writing.md` under the project-relative `runtime` directory in `.lumine/root.json`. It defaults to `.lumine`.

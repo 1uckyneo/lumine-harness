@@ -9,6 +9,14 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.5.0 - 2026-12-24
+
+- Deliver the complete reader under `.lumine/wiki-reader/` on adoption and upgrade. The initial bundle contains 338 files (19,852,271 bytes). Commit these files with the project. A new checkout needs Node.js 22.18.0 or a newer stable release, with no global Skill, separate reader, or application dependency installation.
+- Run `node .lumine/wiki.mjs reader start` from the project root. The reader verifies the project manifest and its assets before use. It ignores shared directories, `LUMINE_READER_DIR` and legacy local hints. Upgrade old projects through a reviewed proposal. Keep local state and protected material private.
+- Complete routine upgrades after checking project assets and selected entries. Verify host sessions separately, including when adding an Adapter. Retain the evidence requirements of first adoption, legacy conversion and previously issued proposals.
+- Check explicitly identified hosts once per project session. An unselected Adapter does not prevent reading. Keep user settings separate, load OpenCode through its project JavaScript entry, and ship the matching DeepSeek Harness preview bridge only when selected.
+- Validate Windows checkout bytes, shell launchers, process ownership and offline reading with a portable [delivery test](scripts/check-reader-delivery.ts). See [Adapter compatibility](docs/adapter-compatibility.md) for product-specific limits and the [release checks](docs/plans/阅读器随仓交付与宿主适配/validation/复现与检查记录.md) for the Windows builds and commands exercised.
+
 ## 4.4.1 - 2026-12-22
 
 - Keep `lumine-harness` as the only global Skill. Store both Chinese and English daily Skill entries as templates so recursive discovery no longer exposes them in unrelated projects.

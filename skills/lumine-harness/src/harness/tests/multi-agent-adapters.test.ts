@@ -177,6 +177,21 @@ test("Qoder supports SessionStart and blocks mutation until the routed public Sk
     });
     const stillBlocked = runHook(".lumine/adapters/qoder/hooks/tool-before.mjs", { ...common, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm test" } });
     assert.match(stillBlocked.stdout, /security-audit/);
+    const before = (tool_name: string) => runHook(".lumine/adapters/qoder/hooks/tool-before.mjs", {
+      ...common, hook_event_name: "PreToolUse", tool_name, tool_input: {}
+    }).stdout;
+    for (const failure of [{ tool_response: { success: false, error: "denied" } },
+      { toolResponse: { is_error: true } }, { output: { isError: true } }, { success: false }]) {
+      runHook(".lumine/adapters/qoder/hooks/tool-after.mjs", { ...common, hook_event_name: "PostToolUse",
+        tool_name: "ReadFile", tool_input: { file_path: securitySkill }, ...failure });
+      assert.match(before("Write"), /security-audit/);
+    }
+    for (const response of ["security-audit", "Failed to load " + securitySkill, "Mentioned " + securitySkill, { path: "/global/skills/security-audit/SKILL.md" }]) {
+      runHook(".lumine/adapters/qoder/hooks/tool-after.mjs", { ...common, hook_event_name: "PostToolUse",
+        tool_name: "Skill", tool_input: { name: "security-audit", path: securitySkill }, tool_response: response });
+      for (const name of ["SearchReplace", "RunCommand", "PowerShell", "Write"]) assert.match(before(name), /security-audit/);
+      assert.equal(before("ReadFile"), "");
+    }
     runHook(".lumine/adapters/qoder/hooks/tool-after.mjs", {
       ...common,
       hook_event_name: "PostToolUse",
@@ -185,6 +200,7 @@ test("Qoder supports SessionStart and blocks mutation until the routed public Sk
     });
     const allowed = runHook(".lumine/adapters/qoder/hooks/tool-before.mjs", { ...common, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm test" } });
     assert.equal(allowed.stdout, "");
+    for (const name of ["SearchReplace", "RunCommand", "PowerShell", "Write"]) assert.equal(before(name), "");
 
     const evidence = observationFilePath(root, "qoder");
     assert.equal(existsSync(evidence), true);
@@ -218,6 +234,10 @@ test("DeepSeek Harness bridge verifies native Skill evidence before mutation", (
     const blocked = runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", { ...common, hook_event_name: "PreToolUse", tool_name: "bash", tool_input: { command: "npm test" } });
     assert.match(blocked.stdout, /permissionDecision":"deny/);
     runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", { ...common, hook_event_name: "PostToolUse", tool_name: "skill", tool_response: "Loaded skill metadata: name: lumine-run" });
+    assert.match(runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", {
+      ...common, hook_event_name: "PreToolUse", tool_name: "bash" }).stdout, /permissionDecision":"deny/);
+    runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", { ...common, hook_event_name: "PostToolUse",
+      tool_name: "skill", tool_response: "Source: " + path.join(root, ".agents", "skills", "lumine-run", "SKILL.md") });
     const allowed = runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", { ...common, hook_event_name: "PreToolUse", tool_name: "bash", tool_input: { command: "npm test" } });
     assert.equal(allowed.stdout, "");
     const stop = runHook(".lumine/adapters/deepseek-harness/hooks/dispatch.mjs", { ...common, hook_event_name: "Stop", last_assistant_message: null, stop_hook_active: false });
@@ -272,7 +292,7 @@ test("repository keeps one canonical Skill source and capability boundaries rema
   assert.equal(manifest.products.opencode.continuation.maxConsecutive, 0);
   assert.equal(manifest.products.qoder.skills.mode, "adapter-routed");
   assert.equal(manifest.products.trae.continuation.maxConsecutive, 20);
-  assert.equal(manifest.products["deepseek-harness"].repositoryTestedBridgeVersion, "0.1.0-rc.7");
+  assert.equal(manifest.products["deepseek-harness"].repositoryTestedBridgeVersion, "0.3.0-rc.5");
   assert.equal("verifiedBridgeVersion" in manifest.products["deepseek-harness"], false);
   assert.doesNotMatch(readFileSync(sourcePath(".lumine/adapters/deepseek-harness/bundle/cordis.patch.yml"), "utf8"), /deepseek-v4|^\s*model:/m);
   const traeConfig = JSON.parse(readFileSync(sourcePath(".trae/hooks.json"), "utf8")) as HookConfigFixture;

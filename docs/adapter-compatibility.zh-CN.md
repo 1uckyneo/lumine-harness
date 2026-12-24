@@ -11,17 +11,17 @@
 | Codex | 项目接入后直接使用 | 从 Harness 根目录开启新会话 | 原生发现 `.agents/skills`；项目 Hook 负责会话入口、结束检查和继续处理 |
 | Antigravity | 项目接入后直接使用 | 从 Harness 根目录开启新会话 | 原生发现 `AGENTS.md` 与 `.agents/skills`；项目 `.agents/hooks.json` 提供会话入口与结束检查；Hook 失败时默认放行，Stop 基于工作区 diff 指纹与 `./.lumine/cli verify` 回执评估并跳过取消／错误／未完全空闲停止 |
 | Trae | 完成一次设置后使用 | 在“设置 > 规则 > 导入设置”启用 `AGENTS.md`，在“设置 > 技能与命令 > 导入设置”启用 `.agents` 技能目录，并在“设置 > Hooks”启用项目 Hook，然后开启新会话 | 设置完成后原生发现 `.agents/skills` |
-| Qoder | 项目接入后直接使用 | 从 Harness 根目录开启新会话；明确说出所需能力或 Skill 名称可帮助定位 | Adapter 负责定位规范 `.agents/skills` 文件并要求 Agent 读取，兼容各版本并在修改前检查已读状态 |
-| OpenCode | 核心流程可以直接使用 | 从 Harness 根目录开启新会话 | 原生发现 `.agents/skills`；没有对等 Stop Gate，任务需要继续时由人发起下一轮 |
+| Qoder | 优先用原生 Skill | 从项目根打开新会话，检查导入和项目 Hook 设置 | 项目共享 `.qoder/settings.json`。宿主无法发现 Skill 时由适配指引读取同一份文件 |
+| OpenCode | 项目插件 | 在项目根启动并核对插件加载 | 入口为 `.opencode/plugins/harness.js`。观察工具调用和空闲事件，无等效的停止前拦截 |
 | DeepSeek Harness | 完成配置后试用 | 运行 `./.lumine/cli adapter install deepseek-harness`，授权修改用户 profile，执行命令返回的 `dsh plugin` 安装指令，再开启新会话 | 当前属于开发预览，不应作为高风险操作的唯一门禁 |
 
-所有项目 Skill 的正文只保存在 `.agents/skills/`。支持该目录的产品会直接发现它；Qoder 的 Adapter 会根据用户意图或明确的 Skill 名称定位真实文件，要求 Agent 读取，并在宿主提供相应事件时检查是否已经读取。Adapter 不会复制 Skill 正文，也不会代替模型阅读文件。
+项目 Skill 只在 `.agents/skills/` 维护。原生发现、读取正文、触发 Hook 和完成任务分别验证。只出现 Skill 名称不能证明读取了项目文件。适配实现随项目放在 `.lumine/`，宿主发现所需的入口留在宿主指定目录。
 
-在日常会话里，用户直接用自然语言聊需求或推进工作，无需手工维护状态文本行；各宿主的 Stop Hook 共用同一套无状态工作区指纹门禁（检查是否存在新增代码改动以及匹配的 `./.lumine/cli verify` 回执），最多发出一次提醒后自动熔断交由人类决策，绝不死循环锁死会话。真实宿主触发 Hook 时会自动被动记录观察证据，未观察到的能力保持“未实测”，不将配置存在冒充为宿主已生效。
+项目阅读器只依赖项目文件与受支持的 Node.js，Windows 可用 `node .lumine/wiki.mjs reader start`。本次会话身份明确时，Agent 可按根 `AGENTS.md` 提醒缺少的适配。未加载项目规则或 Skill 时不能保证提示出现。直接运行命令不要求宿主身份。
 
 ## 运行环境
 
-CLI、安装迁移工具和外部 Node Hook 遵循 [README 的 Node 支持政策](../README.zh-CN.md#开始使用)。CLI 启动器和生成的外部 Hook 优先选用启动环境中 `LUMINE_NODE` 指定的绝对可执行文件路径，未设置时各自通过 `PATH` 查找。对于桌面 Hook，核对宿主实际收到的变量，并在新会话中验证。Codex Stop 命令无法启动所需 Node 时报告诊断，不触发 Agent 自动续跑；正常运行时仍依据工作流决定处理 Stop。
+遵循 [Node 支持政策](../README.zh-CN.md#开始使用)。Bash 启动器和 Codex 的 POSIX 命令可直接选择 `LUMINE_NODE`。其他内联命令及 Codex `commandWindows` 需先能用 `node` 启动，再按 `LUMINE_NODE` 的绝对路径选择实际执行程序。直接运行 `node` 时请显式选择符合要求的版本。桌面应用收到的 PATH 可能不同，需用新会话核对。Node 预检失败只报告环境问题，不要求模型续跑。
 
 OpenCode 在自身 Runtime 中嵌入 Harness Core，需要分别核实 API 兼容性与真实宿主行为。Bun 的 Node 兼容版本字段不能证明它在 Node 下执行；Node 命令政策本身不会拒绝或认证 Bun。静态配置、实际进程兼容性与宿主生命周期验证分别报告。采用和升级保留业务 `package.json`、`.nvmrc`、依赖和用户运行环境配置。
 
@@ -72,17 +72,17 @@ Skill 发现方式和 Hook 能力改变自动化方式，不改变 Spec、Plan�
 
 ## 官方能力参考
 
-- [Codex Skills](https://learn.chatgpt.com/docs/build-skills)
+- [Codex Skills](https://developers.openai.com/codex/skills/) 与 [Hooks](https://developers.openai.com/codex/hooks/)
 - [Antigravity Skills](https://antigravity.google/docs/skills) 与 [Antigravity Hooks](https://antigravity.google/docs/hooks)
-- [Qoder Skills](https://docs.qoder.com/extensions/skills) 与 [Qoder Hooks](https://docs.qoder.com/extensions/hooks)
+- Qoder [国内工作台](https://docs.qoder.cn/qoder/hooks)、[国内 IDE](https://docs.qoder.cn/user-guide/skills)、[国内 CLI](https://docs.qoder.cn/cli/hooks) 与 [国际 CLI](https://docs.qoder.com/cli/hooks)。[国内 CLI 用户规则](https://docs.qoder.cn/cli/memory) 在 `~/.qoder-cn/AGENTS.md`，[国际 CLI](https://docs.qoder.com/cli/memory) 在 `~/.qoder/AGENTS.md`。国内工作台另读用户 `~/.qoder-cn/settings.json` 和项目个人 `.qoder/settings.local.json`。只合并项目共享配置。分别核对根与子目录规则、重复 Hook 和禁用状态，CLI 的 `command` 与 `args` 分离调用不能证明其他入口也已执行。
 - [Trae Skills](https://docs.trae.cn/ide_skills) 与 [Trae Hooks](https://docs.trae.cn/ide_automate-actions-with-hooks)
 - [OpenCode Skills](https://opencode.ai/docs/skills/)、[OpenCode Plugins](https://opencode.ai/docs/plugins/) 与 [停止前事件提案](https://github.com/anomalyco/opencode/issues/16626)
-- [DeepSeek Harness Skills](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.md) 与 [Codex Hook bridge](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/hooks/hooks-codex/README.md)
+- [DeepSeek Harness 版本](https://github.com/deepseek-ai/deepseek-harness/releases) 与 [Hook 桥接](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/experimental/hooks-codex/README.md)。先核对项目 Skill、桥接包与目标 profile 版本。安装、更新或移除个人插件均需单独授权。
 
 ## 本次验证范围
 
-本次重构在实际使用的 Codex 会话验证新入口和 CLI；项目只安装所选 Adapter。Trae 及其他社区 Adapter 保留协议和分发回归，未逐一进行真实应用验收。单个项目迁移完成不等于该宿主全部生命周期能力已认证；未观测到的 Skill 读取、独立会话和自动续跑应继续报告未实测。取消选用时只退出内容未被人工修改的受管配置，保留社区实现和用户自定义设置。
+v4.5.0 在 macOS 核对了 Qoder CLI 1.2.5 项目四个 Skill 的列表。未登录，未核实对话、规则优先级或真实 Hook。OpenCode 1.19.6 使用本地模拟模型响应，实测发现四个 Skill、加载 `.js` 插件、调用全部四个项目 Skill 并记录空闲事件。DeepSeek Harness 0.3.0-rc.5 为桥接匹配目标，未修改用户配置。Antigravity 2.43.0、Trae CN 3.4.39 和 Qoder CN 0.6.11 的本机版本信息只说明检查环境。详见[分层验证记录](plans/阅读器随仓交付与宿主适配/validation/README.md)。
 
 ## 无状态门禁与被动观察机制
 
-全部宿主统一采用无状态工作区指纹门禁与被动宿主观察：纯问答、规划或无新增代码改动的轮次静默放行，不依赖人工文本状态协议或手动探针；真实宿主每次触发 Hook 时自动被动记录观察证据（`.lumine/local/runtime/observations/<product>.json`）；一旦改动源码文件，门禁核验与当前工作区指纹匹配的 `./.lumine/cli verify` 回执，未验证时仅给出一次性提醒并在同指纹下自动熔断交由人类决策。社区宿主的协议回归测试不等于真实宿主运行，专项证据见 [v3 分层验收记录](plans/archive/lumine-workbench-v3/validation/README.md)。
+仅在宿主提供停止前事件且实际调用入口时，门禁才可核对工作区指纹和 `verify` 回执。同一指纹只提醒一次。OpenCode 的 `session.idle` 只记审计。运行记录保存在 `.lumine/local/runtime/observations/<product>.json`。常规升级检查受管文件、选择和入口后收尾，分产品报告实际运行、未测试和手动步骤。首次采用、旧格式转换和既有提案保留原证据要求。

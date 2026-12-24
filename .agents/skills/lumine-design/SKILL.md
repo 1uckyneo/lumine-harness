@@ -3,6 +3,8 @@ name: lumine-design
 description: 创建或调整整站设计系统、单页和多页界面、可操作的交互原型。按用户选择使用 Open Artifacts 等设计工具、离线 HTML 或原位前端页面，把确认的行为写回 specs/。
 ---
 
+
+按根 `AGENTS.md` 的“首次使用 Lumine”核对本次会话的宿主适配，已核对则复用结果，不打断任务。
 # lumine-design：制作与审阅设计
 
 编写设计说明和记录评审结论时，读 `writing-guides/writing.md`。撰写、修改或审阅界面文案时，读 `writing-guides/ui-copy.md`，仅用于核对文字。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。

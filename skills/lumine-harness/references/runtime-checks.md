@@ -1,5 +1,9 @@
 # 检查与证据
 
+Windows 在项目根用 `node .lumine/wiki.mjs reader start`。下方 `./.lumine/cli wiki` 对应 `node .lumine/wiki.mjs`，`check` 对应 `node .lumine/check.mjs`，`adapter` 与 `skills` 用 `node .lumine/adapter-cli.mjs` 后接完整子命令，`verify`、`plan`、`version` 用 `node .lumine/core/workflow-cli.mjs` 后接完整子命令。自定义布局按 `.lumine/root.json` 的 `runtime` 定位。
+
+对已完成迁移的当前格式项目，常规升级先核对项目文件、指纹和各已选入口，再运行回归并执行 `finalize --proposal <提案>`。增减适配无需收集全体宿主回执。首次接入、旧格式迁移和旧提案遵循原提案的证据要求。提交 `--host-evidence` 时按产品列出本次应用后真实观察的时间、会话和证据文件，未测项单独列出，不伪造回执。`adapter check current` 可能采用旧记录，不能单独用来识别本次会话。
+
 `.lumine/cli` 检查项目结构、引用、符号锚点和方案包，并执行项目选定的验证命令。Agent 核实实际行为、界面体验和知识内容。交付物由用户验收，可分次确认各项。
 
 ## 常用命令
@@ -11,7 +15,7 @@
 ./.lumine/cli plan check                 # 核对设计引用和人工签收依据
 ./.lumine/cli wiki audit                 # 检查符号锚点，提示可能的文档覆盖与阅读问题
 ./.lumine/cli wiki lens --range working  # 追踪文件与符号的变化，列出受影响的知识页
-./.lumine/cli adapter check current      # 检查当前宿主配置和已记录的运行事件
+./.lumine/cli adapter check current      # 查看指针指向的配置与事件，可能来自旧会话
 ./.lumine/cli adapter status selected    # 汇总已选宿主的静态就绪与运行证据
 ```
 

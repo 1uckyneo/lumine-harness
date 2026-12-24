@@ -14,6 +14,14 @@
 
 涉及代码、测试或工程规则编辑前，先完整读取此处声明的规范索引，再按任务读取规范、当前模板与示例；搜索命中和摘要不能代替必读。规则只维护一份正文，普通文档或知识同步不改变规范和授权。
 
+## 首次使用 Lumine
+
+本会话首次处理本项目的 Lumine 任务时，只用当前系统上下文明确的宿主产品或本会话可信事件识别宿主。只传产品标识，不提取系统提示。模型名、历史记录、`check current` 或目录不能证明当前宿主。身份不明或冲突时跳过。
+
+身份明确时，在项目根执行 `node .lumine/adapter-cli.mjs adapter check <产品标识> --json`。仅在有效 `selectedAdapters` 未选该产品且 `products[0].setup.status` 为 `not_selected` 时，提醒维护者保留原有选择并补接。已选缺件、需个人设置、版本未列出或检查失败分别说明，缺少实测不代表缺少适配。提示只随答复给一次，不拦截任务、不自动安装或改配置。换项目、宿主、分支配置变化或用户要求时复查。
+
+Windows 用 Node.js 22.18.0 或更新正式版，`node .lumine/wiki.mjs reader start` 启动随仓阅读器。下文 `./.lumine/cli wiki` 可换为 `node .lumine/wiki.mjs`，`verify` 和 `plan` 用 `node .lumine/core/workflow-cli.mjs` 后接原子命令与参数。
+
 ## 工作与资料入口
 
 - [README](README.md)：项目启动与使用。

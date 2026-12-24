@@ -8,7 +8,6 @@ import {
   markExpectedSkillRead,
   pendingExpectedSkills,
   recordPromptRoute,
-  toolLoadsExpectedSkill,
   toolReadsExpectedSkill
 } from "../../../core/phase-router.ts";
 import {
@@ -18,7 +17,7 @@ import {
   readSessionState
 } from "../../../core/work-status.ts";
 import { appendVerificationEvent } from "../../../core/verification.ts";
-import { getSharedSkill } from "../../../core/skill-catalog.ts";
+import { getSharedSkill, sharedSkillLoadedFromTool } from "../../../core/skill-catalog.ts";
 import type { HarnessHookEvent, NormalizedHarnessHookInput, UnknownRecord } from "../../../core/contracts.ts";
 
 const EVENT_MAP = {
@@ -81,8 +80,9 @@ export async function handleDeepSeekHarnessHook(raw: UnknownRecord = {}): Promis
 
   if (event === "tool_after") {
     let state = readSessionState(root, input.product, input.sessionId);
+    const loaded = sharedSkillLoadedFromTool(root, raw);
     for (const skill of pendingExpectedSkills(state)) {
-      if (toolLoadsExpectedSkill(raw, skill.name) || toolReadsExpectedSkill(raw, skill.path)) {
+      if (loaded?.file === skill.path || toolReadsExpectedSkill(raw, skill.path)) {
         state = markExpectedSkillRead(root, input, state, skill.path);
         const sharedSkill = getSharedSkill(root, skill.name);
         if (sharedSkill) {

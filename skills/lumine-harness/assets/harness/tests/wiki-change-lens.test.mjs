@@ -195,6 +195,7 @@ test("analyzeChangeLens supports manual git pull ORIG_HEAD..HEAD, global lockfil
 		assert.equal(working.hasPulledRange, true);
 		assert.equal(working.summary.baselineDriftDocs, 1);
 		assert.equal(working.baselineDriftDocs?.[0]?.id, "billing");
+		assert.deepEqual(working.baselineDriftDocs?.[0]?.staleSources, ["project:src/billing.ts#chargeCard"]);
 		const pulled = analyzeChangeLens(f.root, { range: "pulled" });
 		assert.equal(pulled.summary.changedFiles, 2);
 		assert.ok(pulled.changedFiles.some((c) => c.path === "src/billing.ts"));

@@ -6,7 +6,18 @@ import { reportUnsupportedNodeRuntime } from "../harness/core/node-bootstrap.ts"
 // Bundled into host node -e commands. No project lookup or stdin read precedes this check.
 const hookEntry = process.argv[1];
 const args = process.argv.slice(2);
-if (reportUnsupportedNodeRuntime(args)) {
+const selected = process.env.LUMINE_NODE;
+if (selected && !path.isAbsolute(selected)) {
+  console.error("LUMINE_NODE must be an absolute path");
+  process.exitCode = 1;
+} else if (selected && process.execPath !== selected) {
+  // A string-only host starts the bootstrap with PATH Node. Forward exactly once without a shell.
+  const result = spawnSync(selected, [...process.execArgv, ...process.argv.slice(1)], {
+    stdio: "inherit", env: { ...process.env, LUMINE_NODE: "" }
+  });
+  if (result.error) console.error(result.error.message);
+  process.exitCode = result.status ?? 1;
+} else if (reportUnsupportedNodeRuntime(args)) {
   // Codex Stop treats exit 2 as a request to continue the turn. A Node
   // preflight failure cannot be fixed by continuing the model.
   if (hookEntry === "adapters/codex/hooks/stop-gate.mjs") process.exitCode = 1;
@@ -19,7 +30,7 @@ if (reportUnsupportedNodeRuntime(args)) {
   } else {
     const manifest = JSON.parse(readFileSync(path.join(root, ".lumine/root.json"), "utf8")) as { runtime?: string };
     const runtime = manifest.runtime || ".lumine";
-    if (path.isAbsolute(runtime) || runtime.split(/[\\/]/).includes("..")) {
+    if (path.isAbsolute(runtime) || runtime.split(path.win32.sep).join("/").split("/").includes("..")) {
       console.error("Invalid runtime path");
       process.exitCode = 2;
     } else {

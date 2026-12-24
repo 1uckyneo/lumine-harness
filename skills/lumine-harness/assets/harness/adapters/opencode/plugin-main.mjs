@@ -2,6 +2,7 @@
 // Source: skills/lumine-harness/src/harness/adapters/opencode/plugin-main.ts
 import { findHarnessRoot } from "../../core/root-resolver.mjs";
 import { observeRuntimeProcess } from "../../core/runtime-environment.mjs";
+import { appendVerificationEvent } from "../../core/verification.mjs";
 import { buildSessionStartContext } from "../../core/session-context.mjs";
 import path from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -15,6 +16,14 @@ const HarnessPlugin = async ({ directory }) => {
 		root,
 		cwd: directory
 	});
+	const observe = (input, event) => {
+		if (input.sessionID) appendVerificationEvent(root, {
+			product: "opencode",
+			sessionId: input.sessionID,
+			cwd: directory,
+			event
+		});
+	};
 	const audit = async (event, payload = {}) => {
 		const dir = path.join(root, ".lumine", "local", "runtime", "opencode");
 		await mkdir(dir, { recursive: true });
@@ -26,14 +35,21 @@ const HarnessPlugin = async ({ directory }) => {
 		}, null, 2)}\n`, "utf8");
 	};
 	return {
-		"experimental.chat.system.transform": async (_input, output) => {
+		"experimental.chat.system.transform": async (input, output) => {
+			observe(input, "system_transform");
 			if (!output.system.includes(context)) output.system.push(context);
 		},
 		"experimental.session.compacting": async (_input, output) => {
 			output.context.push(context);
 		},
-		"tool.execute.before": async (input) => audit("tool.execute.before", { tool: input.tool }),
-		"tool.execute.after": async (input) => audit("tool.execute.after", { tool: input.tool }),
+		"tool.execute.before": async (input) => {
+			observe(input, "tool_before");
+			await audit("tool.execute.before", { tool: input.tool });
+		},
+		"tool.execute.after": async (input) => {
+			observe(input, "tool_after");
+			await audit("tool.execute.after", { tool: input.tool });
+		},
 		event: async ({ event }) => {
 			if (event.type === "session.idle") {
 				await audit("session.idle", {

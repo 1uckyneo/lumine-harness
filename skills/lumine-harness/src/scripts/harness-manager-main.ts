@@ -31,9 +31,12 @@ import {
   restoreLegacy,
 } from "../migration/legacy.ts";
 import { planKnowledgeMigration } from "../migration/knowledge.ts";
+import { completeEntry } from "../harness/core/adapter-files.ts";
 import { parseProjectConfig } from "../harness/core/project-config.ts";
 import { AI_WORKFLOW_SURFACES, isHarnessProduct, ROOT_ADAPTER_ENTRIES } from "../harness/core/products.ts";
-import { inside, isExcluded, withWikiLock } from "../harness/wiki/files.ts";
+import { observationFilePath, verifyRuntimeEvidence } from "../harness/core/verification.ts";
+import { readerBundle, READER_ROOT } from "../harness/wiki/reader-assets.ts";
+import { inside, isExcluded, matchesGitRoot, withWikiLock } from "../harness/wiki/files.ts";
 import { NAVIGATION_PATH, validateNavigation } from "../harness/wiki/navigation-contract.ts";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT =
@@ -65,7 +68,8 @@ export interface Proposal {
   integrity: string;
   warnings: string[];
   retainedReaderAssets?: Record<string, string>;
-  /** True when host adapter verification is required before finalizing (adopt, adapter change, or modified adapter entry). */
+  reader?: { directory: string; files: number; bytes: number; manifestHash: string };
+  /** Absent on older proposals. Never infer a new evidence policy for a saved proposal. */
   requiresHostVerification?: boolean;
   /** Fixed in the signed proposal. Omitted in historic proposals means legacy conversion. */
   knowledgeMode?: "preserve" | "convert";
@@ -90,13 +94,8 @@ export interface ProposalOptions {
 const hash = (v: string | Uint8Array) =>
   createHash("sha256").update(v).digest("hex");
 const READER_SOURCE = ".lumine/local/reader-source.json";
-const READER_LICENSE_SEPARATOR = "\n\n--------------------\n\n";
 const RETAINED_READER_ASSET = /^\.lumine\/wiki-reader\/chunks\/[^/]+\.js(?:\.LEGAL\.txt)?$/;
 const RETIRED_DOCUMENT_SEEDS = ["docs/index.md", "docs/workflow-artifacts.md", "docs/FRONTEND.md"];
-function mergeReaderLicenses(current: string, previous: string): string {
-  return [...new Set([current, previous].flatMap((text) => text.split(READER_LICENSE_SEPARATOR)).filter((block) => block.trim()))]
-    .join(READER_LICENSE_SEPARATOR);
-}
 const json = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
 const readJson = (f: string): Config => JSON.parse(readFileSync(f, "utf8"));
 const slash = (s: string) => s.split(path.sep).join("/");
@@ -133,7 +132,7 @@ function target(root: string, rel: string): string {
   if (!f.startsWith(root + path.sep)) throw new Error("Target outside project");
   let p = f;
   while (p !== root) {
-    if (existsSync(p) && lstatSync(p).isSymbolicLink())
+    if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink())
       throw new Error("Symlink target rejected: " + rel);
     p = path.dirname(p);
   }
@@ -151,13 +150,83 @@ function atomic(f: string, content: Uint8Array, mode = 0o644) {
     throw error;
   }
 }
+function ignoredDeliveryFiles(root: string, operations: Operation[]): string[] {
+  const paths = operations.filter(op => op.action === "write" && !op.path.startsWith(".lumine/local/") &&
+    (op.source || op.path === ".gitattributes" || op.path === ".lumine/project.json" ||
+    op.path === ".lumine/root.json" || op.path === ".lumine/managed.json" || isAdapterEntry(op.path))).map(op => op.path);
+  try {
+    return execFileSync("git", ["check-ignore", "-z", "--stdin"], { cwd: root, input: paths.join("\0") + "\0",
+      encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).split("\0").filter(Boolean);
+  } catch (error) {
+    if ((error as {status?: number}).status === 1) return [];
+    throw error;
+  }
+}
+function isAdapterEntry(rel: string) {
+  return Object.values(ROOT_ADAPTER_ENTRIES).some(entry => entry?.target === rel) ||
+    rel === ".lumine/adapters/deepseek-harness/hooks.json";
+}
+// A reviewed merge may retain unrelated settings, but must keep each selected handler.
+function includesConfiguration(actual: unknown, expected: unknown): boolean {
+  if (Array.isArray(expected)) return Array.isArray(actual) &&
+    expected.every(item => actual.some(candidate => includesConfiguration(candidate, item)));
+  if (!expected || typeof expected !== "object") return actual === expected;
+  return !!actual && typeof actual === "object" && Object.entries(expected).every(([key, value]) =>
+    key === "args" ? JSON.stringify((actual as Config)[key]) === JSON.stringify(value) :
+      includesConfiguration((actual as Config)[key], value));
+}
+// Validate the packaged inputs before planning retirements, then recheck the installed layout.
+function checkAdapterFiles(root: string, adapters: string[], packaged = false) {
+  if (!adapters.length) return;
+  const runtime = path.join(root, packaged ? "assets/harness" : ".lumine");
+  const capabilities = readJson(path.join(runtime, "adapter-capabilities.json")).products;
+  for (const product of adapters) {
+    if (!isHarnessProduct(product)) throw new Error("Unknown adapter");
+    const entry = ROOT_ADAPTER_ENTRIES[product];
+    const file = entry ? path.join(root, packaged ? "assets/" + entry.asset : entry.target)
+      : path.join(runtime, "adapters", product, "bundle/package.json");
+    if (!capabilities?.[product] || !completeEntry(root, runtime, product, file, capabilities[product], packaged))
+      throw new Error("Incomplete selected adapter entry: " + product);
+  }
+}
+const QODER_LOCAL = ".qoder/settings.local.json";
+function checkDelivery(p: Proposal) {
+  if (!p.reader) return;
+  const bundle = readerBundle(p.targetRoot, READER_ROOT, p.reader.manifestHash);
+  for (const op of p.operations) {
+    if (op.source || op.action !== "write" || !isAdapterEntry(op.path)) continue;
+    const selected = p.project.selectedAdapters.find((name: string) =>
+      isHarnessProduct(name) && ROOT_ADAPTER_ENTRIES[name]?.target === op.path);
+    if (!isHarnessProduct(selected)) continue;
+    const entry = ROOT_ADAPTER_ENTRIES[selected]!;
+    const asset = path.join(SKILL_ROOT, "assets", entry.asset);
+    if (!entry.target.endsWith(".json") || !includesConfiguration(readJson(target(p.targetRoot, op.path)), readJson(asset)))
+      throw new Error("Incomplete selected adapter entry: " + op.path);
+  }
+  checkAdapterFiles(p.targetRoot, p.project.selectedAdapters);
+  if (!p.inspect.hasGit) return;
+  if (p.project.selectedAdapters.includes("qoder") &&
+      !git(p.targetRoot, ["check-ignore", "--no-index", "--", QODER_LOCAL]))
+    throw new Error("Restore .gitignore protection before finalization: " + QODER_LOCAL);
+  const ignored = ignoredDeliveryFiles(p.targetRoot, p.operations);
+  if (ignored.length) throw new Error("Git ignores required project files: " + ignored.join(", "));
+  const paths = [...bundle.files.keys()].map(name => READER_ROOT + "/" + name);
+  const attrs = execFileSync("git", ["check-attr", "-z", "--stdin", "text", "eol", "filter", "ident", "working-tree-encoding"],
+    { cwd: p.targetRoot, input: paths.concat(".lumine/cli").join("\0") + "\0", encoding: "utf8" }).split("\0");
+  for (let i = 0; i + 2 < attrs.length; i += 3) {
+    const [rel, attr, value] = attrs.slice(i, i + 3);
+    if (rel === ".lumine/cli" ? attr === "eol" && value !== "lf" :
+        attr !== "eol" && value !== "unset" && !(attr !== "text" && value === "unspecified"))
+      throw new Error("Unsafe Git attribute for " + rel + ": " + attr + "=" + value);
+  }
+}
 function git(root: string, args: string[]): string {
   try {
     return execFileSync("git", args, {
       cwd: root,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    }).replace(/\r?\n$/, "");
   } catch {
     return "";
   }
@@ -192,6 +261,7 @@ function workspacePatterns(root: string, names: Set<string>, workspaces?: unknow
 
 export function inspectTarget(input: string) {
   const root = realpathSync(path.resolve(input));
+  const gitRoot = git(root, ["rev-parse", "--show-toplevel"]);
   const childRepositories: string[] = [];
   const workspacePackages: string[] = [];
   const manifests: { path: string; scriptKeys?: string[] }[] = [];
@@ -283,7 +353,7 @@ export function inspectTarget(input: string) {
     skippedDirectories: skippedDirectories.sort(),
     manifests,
     infrastructure: infrastructure.sort(),
-    hasGit: git(root, ["rev-parse", "--show-toplevel"]) === root,
+    hasGit: matchesGitRoot(root, gitRoot),
     gitStatus: git(root, ["status", "--porcelain=v1", "-uall"]),
     topology: childRepositories.length ? "workspace-with-child-repos" : isMonorepo ? "monorepo" : "unknown-traditional",
     signals: {
@@ -312,7 +382,7 @@ function localized(relative: string, locale: Locale): string {
   if (locale === "en" && existsSync(local)) return local;
   return path.join(SKILL_ROOT, "assets", relative);
 }
-function sourceMap(locale: Locale, adapters: string[], bundleReader = false): Map<string, string> {
+function sourceMap(locale: Locale, adapters: string[], reader: ReturnType<typeof readerBundle> | undefined): Map<string, string> {
   const map = new Map<string, string>();
   const add = (
     dir: string,
@@ -342,9 +412,7 @@ function sourceMap(locale: Locale, adapters: string[], bundleReader = false): Ma
       (!rel.startsWith("adapters/") || rel === "adapters/hook-bootstrap.mjs" || adapters.includes(rel.split("/")[1]))
     );
   });
-  if (bundleReader) {
-    add(path.join(SKILL_ROOT, "assets/wiki-reader"), ".lumine/wiki-reader");
-  }
+  if (reader) for (const rel of reader.files.keys()) map.set(READER_ROOT + "/" + rel, path.join(reader.dir, rel));
   // Require both files in the selected language. A missing translation must fail the proposal.
   const assets = path.join(SKILL_ROOT, locale === "en" ? "assets/locales/en" : "assets");
   for (const file of ["writing.md", "ui-copy.md"]) {
@@ -490,6 +558,7 @@ export function createProposal(
         : [...new Set(options.adapters.split(",").filter(Boolean))];
   if (!Array.isArray(adapters) || adapters.some((x: string) => !isHarnessProduct(x)))
     throw new Error("Unknown adapter");
+  checkAdapterFiles(SKILL_ROOT, adapters, true);
   const proposalId = randomUUID();
   // Discovery alone must not register a child repository or expand its watch scope.
   let project: Config = convertLegacyProject(current, []);
@@ -520,6 +589,17 @@ export function createProposal(
   project.wiki.root ??= parsed.wiki.root;
   project.design = parsed.design;
   const previous = installedManaged ? (installedManaged.files ?? {}) : legacy.managed;
+  const unchanged = (rel: string, before: string) => {
+    const meta = previous[rel];
+    if (!meta?.hash || meta.source !== "lumine-harness") return false;
+    if (meta.hash === before) return true;
+    // Git can check out v4.4 text with CRLF. Never normalize the reader, binary data or CAS inputs.
+    if (rel.startsWith(READER_ROOT + "/")) return false;
+    const bytes = readFileSync(target(root, rel));
+    if (bytes.includes(0) || !bytes.includes("\r\n")) return false;
+    const text = bytes.toString("utf8");
+    return Buffer.from(text).equals(bytes) && hash(Buffer.from(text.replace(/\r\n/g, "\n"))) === meta.hash;
+  };
   const operations: Operation[] = [];
   const warnings: string[] = [];
   if (inspect.skippedDirectories.length) warnings.push(locale === "zh-CN"
@@ -548,7 +628,7 @@ export function createProposal(
     let action: Operation["action"] = "write";
     // A matching template alone does not grant ownership of a project-maintained index.
     if (before && !force && (before !== after || rel.startsWith("docs/"))) {
-      if (previous[rel]?.hash === before) action = "write";
+      if (unchanged(rel, before)) action = "write";
       else if (
         rel.startsWith("docs/") ||
         rel === ".gitignore" ||
@@ -570,11 +650,11 @@ export function createProposal(
       sourceHash: source ? (fingerprint(source) ?? undefined) : undefined,
     });
   };
-  // Write new chunks and styles before switching reader.js so readers never observe half-installed assets.
-  const readerEntry = ".lumine/wiki-reader/reader.js";
-  const distributionFiles = [...sourceMap(locale, adapters, Boolean(options.bundleReader))].sort((a, b) =>
-    Number(a[0] === readerEntry) - Number(b[0] === readerEntry),
-  );
+  // --bundle-reader remains a compatible spelling of the default.
+  const reader = options.sourceSelfUse ? undefined : readerBundle(SKILL_ROOT, "assets/wiki-reader");
+  const order = (key: string) => key === READER_ROOT + "/manifest.json" ? 3 :
+    key === READER_ROOT + "/index.html" ? 2 : key === READER_ROOT + "/reader.js" ? 1 : 0;
+  const distributionFiles = [...sourceMap(locale, adapters, reader)].sort(([a], [b]) => order(a) - order(b));
   const wikiRoot = path.resolve(root, project.wiki.root);
   for (const [rel, f] of distributionFiles) {
     if (options.sourceSelfUse && (rel.startsWith(".agents/skills/") || rel.startsWith(".lumine/"))) continue;
@@ -592,10 +672,12 @@ export function createProposal(
   if (options.sourceSelfUse) add(".lumine/cli", Buffer.from('#!/usr/bin/env bash\nset -euo pipefail\nLUMINE_SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"\nexec "$LUMINE_SOURCE_ROOT/skills/lumine-harness/assets/harness/cli" "$@"\n'), undefined, 0o755, true);
   for (const [rel, content] of Object.entries(overrides)) {
     if (rel !== slash(path.relative(root, target(root, rel)))) throw new Error("Non-canonical override path: " + rel);
+    if (rel === READER_SOURCE || rel.startsWith(READER_ROOT + "/")) throw new Error("Use the distribution reader unchanged: " + rel);
     checkManifestContent(rel, content);
     if (
       [
         ".gitignore",
+        ".gitattributes",
         ".lumine/project.json",
         ".lumine/root.json",
         ".lumine/managed.json",
@@ -605,8 +687,10 @@ export function createProposal(
     const i = operations.findIndex((o) => o.path === rel);
     const body = Buffer.from(content, "base64");
     const source = i >= 0 && operations[i].after === hash(body) ? operations[i].source : undefined;
+    if (i >= 0 && rel.startsWith(".lumine/adapters/") && !source)
+      throw new Error("Keep the selected adapter runtime intact: " + rel);
     if (i >= 0) operations.splice(i, 1);
-    add(rel, body, source, rel === READER_SOURCE ? 0o600 : 0o644, true);
+    add(rel, body, source, 0o644, true);
   }
   const ignoreFile = target(root, ".gitignore");
   const ignore = overrides[".gitignore"] !== undefined
@@ -614,9 +698,53 @@ export function createProposal(
     : existsSync(ignoreFile) ? readFileSync(ignoreFile, "utf8") : "";
   const newline = ignore.includes("\r\n") ? "\r\n" : "\n";
   const missing = missingProtections(ignore);
+  if (adapters.includes("qoder")) {
+    if (!ignore.split(/\r?\n/).includes("/" + QODER_LOCAL) || !ignoreRules().add(ignore).ignores(QODER_LOCAL))
+      missing.push("/" + QODER_LOCAL);
+    if (inspect.hasGit && git(root, ["ls-files", "--", QODER_LOCAL]))
+      warnings.push(QODER_LOCAL + (locale === "zh-CN" ? " 已被 Git 跟踪，请核对个人配置，升级不会修改它。" :
+        " is already tracked. Review the personal settings separately. The upgrade will leave them untouched."));
+  }
   const updated = !missing.length ? ignore
     : ignore + (ignore && !ignore.endsWith("\n") ? newline : "") + missing.join(newline) + newline;
   add(".gitignore", Buffer.from(updated), undefined, 0o644, true);
+  if (reader) {
+    const attrs = target(root, ".gitattributes");
+    const existing = overrides[".gitattributes"] !== undefined
+      ? Buffer.from(overrides[".gitattributes"], "base64").toString()
+      : existsSync(attrs) ? readFileSync(attrs, "utf8") : "";
+    const rules = [
+      "/.lumine/wiki-reader/** -text -filter -ident -working-tree-encoding -whitespace linguist-generated=true",
+      "/.lumine/cli text eol=lf",
+      "/.lumine/.gitignore text eol=lf",
+      ...operations.filter(op => !!op.source && op.action === "write" && ["AGENTS.md", "docs/README.md", "docs/plans/README.md"].includes(op.path))
+        .map(op => "/" + op.path + " text eol=lf"),
+      "/.lumine/root.json text eol=lf",
+      "/.lumine/project.json text eol=lf",
+      "/.lumine/managed.json text eol=lf",
+      "/.lumine/adapter-capabilities.json text eol=lf",
+      "/.lumine/*.mjs text eol=lf",
+      "/.lumine/vendor/*.mjs text eol=lf",
+      "/.lumine/THIRD-PARTY-LICENSES.txt text eol=lf",
+      ...["core", "adapters", "wiki", "writing-guides"].map(dir => "/.lumine/" + dir + "/** text eol=lf"),
+      ...["plan", "design", "run", "knowledge"].map(name => "/.agents/skills/lumine-" + name + "/** text eol=lf"),
+      ...adapters.flatMap((name: string) => {
+        const entry = isHarnessProduct(name) ? ROOT_ADAPTER_ENTRIES[name] : undefined;
+        return entry ? ["/" + entry.target + " text eol=lf"] : [];
+      }),
+    ].filter(rule => !existing.split(/\r?\n/).includes(rule));
+    const ending = existing.includes("\r\n") ? "\r\n" : "\n";
+    const result = !rules.length ? existing : existing + (existing && !existing.endsWith("\n") ? ending : "") + rules.join(ending) + ending;
+    add(".gitattributes", Buffer.from(result), undefined, 0o644, true);
+    if (!inspect.hasGit) warnings.push(locale === "zh-CN"
+      ? "请从当前根目录交付 .lumine、项目入口和 Skill。子仓检出不会携带父目录资源。"
+      : "Distribute .lumine, project entries and Skills from this root. Child checkouts do not include parent files.");
+    else {
+      const ignored = ignoredDeliveryFiles(root, operations);
+      if (ignored.length) warnings.push((locale === "zh-CN" ? "Git 忽略了交付文件。请仅为必要文件调整规则后再收尾 " :
+        "Git ignores required files. Review narrow exceptions before finalization ") + ignored.join(", "));
+    }
+  }
   add(
     ".lumine/project.json",
     Buffer.from(json(project)),
@@ -629,7 +757,7 @@ export function createProposal(
     schemaVersion: 2,
     kind: "lumine-root",
     projectId: oldMarker.projectId ?? randomUUID(),
-    distributionVersion: "4.4.1",
+    distributionVersion: "4.5.0",
     instructions: "AGENTS.md",
     skills: ".agents/skills",
     ...(options.sourceSelfUse ? { runtime: "skills/lumine-harness/assets/harness" } : {}),
@@ -637,24 +765,7 @@ export function createProposal(
     migrationStatus: "applied",
   };
   add(".lumine/root.json", Buffer.from(json(marker)), undefined, 0o644, true);
-  // The local pointer uses the same signed write, backup and rollback as the runtime.
-  // It is never installer-owned in managed.json. Bundled assets take precedence.
-  const readerDir = path.join(SKILL_ROOT, "assets/wiki-reader");
-  const readerIndex = path.join(readerDir, "index.html");
-  if (!options.bundleReader && overrides[READER_SOURCE] === undefined) {
-    if (existsSync(readerIndex)) {
-      const currentHint = target(root, READER_SOURCE);
-      let hint = json({ readerDir, updatedAt: new Date().toISOString() });
-      if (existsSync(currentHint) && lstatSync(currentHint).isFile()) {
-        const previousHint = readFileSync(currentHint, "utf8");
-        try { if (JSON.parse(previousHint)?.readerDir === readerDir) hint = previousHint; }
-        catch { /* Back up the exact previous bytes before replacing an unreadable hint. */ }
-      }
-      add(READER_SOURCE, Buffer.from(hint), readerIndex, 0o600, true);
-    } else warnings.push(locale === "zh-CN"
-      ? "未找到共享阅读器资源。保留本机来源，请核对实际加载位置。"
-      : "Shared reader assets are missing. Keeping the local source. Verify the assets actually loaded.");
-  }
+  // The previous per-machine pointer is intentionally left untouched for rollback.
   for (const [rel, body] of convertLegacySessions(root)) {
     if (!existsSync(target(root, rel))) add(rel, Buffer.from(body));
   }
@@ -687,6 +798,11 @@ export function createProposal(
       after: null,
     });
   }
+  const oldPlugin = ".opencode/plugins/harness.mjs";
+  if (previous[oldPlugin]?.source === "lumine-harness" && !operations.some(op => op.path === oldPlugin)) {
+    const before = fingerprint(target(root, oldPlugin));
+    if (before) operations.push({ path: oldPlugin, action: unchanged(oldPlugin, before) ? "delete" : "conflict", before, after: null });
+  }
   for (const [adapter, entry] of Object.entries(ROOT_ADAPTER_ENTRIES)) {
     if (!entry) continue;
     const rel = entry.target;
@@ -697,7 +813,7 @@ export function createProposal(
     if (!wasSelected && meta?.source !== "lumine-harness") continue;
     const before = fingerprint(target(root, rel));
     if (!before) continue;
-    const ownedAndUnchanged = meta?.source === "lumine-harness" && meta.hash === before;
+    const ownedAndUnchanged = unchanged(rel, before);
     operations.push({ path: rel, action: ownedAndUnchanged ? "delete" : "conflict", before, after: null });
     if (!ownedAndUnchanged) warnings.push(locale === "zh-CN"
       ? `取消选择 ${adapter} 时保留 ${rel}：文件已修改或缺少安装器所有权记录。请通过已审阅的提案覆盖指定最终内容，仅移除 Lumine 入口并保留其他设置。`
@@ -707,6 +823,7 @@ export function createProposal(
     if (
       operations.some((o) => o.path === rel) ||
       !rel.startsWith(".lumine/") ||
+      (rel.startsWith(READER_ROOT + "/") && meta?.source !== "lumine-harness") ||
       rel.startsWith(".lumine/wiki-state/") ||
       rel === ".lumine/wiki.lock.json" ||
       rel === ".lumine/wiki-navigation.json" ||
@@ -717,7 +834,7 @@ export function createProposal(
     )
       continue;
     const before = fingerprint(target(root, rel));
-    if (before && meta.hash === before)
+    if (before && unchanged(rel, before))
       operations.push({ path: rel, action: "delete", before, after: null });
   }
   for (const rel of legacyRetirementConflicts(
@@ -791,14 +908,9 @@ export function createProposal(
     }
   }
   const mode = options.mode ?? (legacy.exists ? "migrate" : "adopt");
-  const previousAdapters = Array.isArray(current.selectedAdapters) ? [...current.selectedAdapters].sort() : [];
-  const nextAdapters = [...project.selectedAdapters].sort();
-  const sameAdapters = previousAdapters.length === nextAdapters.length && previousAdapters.every((item, idx) => item === nextAdapters[idx]);
-  const adapterEntryTargets = new Set(Object.values(ROOT_ADAPTER_ENTRIES).filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)).map((entry) => entry.target));
-  adapterEntryTargets.add(".lumine/adapters/deepseek-harness/hooks.json");
-  const adapterEntriesUnchanged = operations.every((op) => !adapterEntryTargets.has(op.path) || (op.action === "write" && op.before === op.after));
-  const routineUpgradeWithoutAdapterChange = mode === "upgrade" && !legacy.exists && !Object.keys(transition.bridges).length && sameAdapters && adapterEntriesUnchanged;
-  const requiresHostVerification = project.selectedAdapters.length > 0 && !routineUpgradeWithoutAdapterChange;
+  const routine = mode === "upgrade" && !!installed && oldMarker.migrationStatus === "complete" && knowledgeMode === "preserve" && !legacy.exists &&
+    !Object.keys(transition.bridges).length;
+  const requiresHostVerification = project.selectedAdapters.length > 0 && !routine;
   const p: Proposal = {
     schemaVersion: 2,
     legacy: transition,
@@ -811,6 +923,7 @@ export function createProposal(
     inspect,
     operations,
     requiresHostVerification,
+    ...(reader ? { reader: { directory: READER_ROOT, files: reader.files.size, bytes: reader.size, manifestHash: reader.hash } } : {}),
     knowledgeMode,
     integrity: "",
     warnings: [
@@ -1020,13 +1133,6 @@ function applyVerifiedProposal(p: Proposal, options: { failAfter?: number; failA
   }
   verifyKnowledgeInputs(p, true);
   pruneRetiredSkillDirectories(p.targetRoot);
-  // Remove empty retired .lumine/wiki-reader subdirectories after externalizing reader assets.
-  try {
-    const readerTarget = target(p.targetRoot, ".lumine/wiki-reader");
-    if (existsSync(readerTarget) && files(readerTarget).length === 0) {
-      rmSync(readerTarget, { recursive: true, force: true });
-    }
-  } catch { /* non-fatal */ }
   const needsHostVerification = p.requiresHostVerification ?? p.project.selectedAdapters.length > 0;
   journal.appliedAt ??= new Date().toISOString();
   journal.status = needsHostVerification
@@ -1117,25 +1223,33 @@ export function finalizeProposal(proposalFile: string, evidenceFile?: string) {
 }
 function finalizeVerifiedProposal(p: Proposal, evidenceFile?: string) {
   verifyRetainedReaderAssets(p);
-  verifyKnowledgeInputs(p, true);
   const dir = recoveryDir(p),
     jf = path.join(dir, "journal.json"),
     j = readJson(jf) as Journal;
   if (!["applied", "awaiting_host_verification", "finalizing", "complete"].includes(j.status))
     throw new Error("Migration application is incomplete; resume the proposal before finalization.");
+  verifyKnowledgeInputs(p, true);
   if (j.status === "complete")
     return { status: "complete", proposalId: p.proposalId };
   const ignore = target(p.targetRoot, ".gitignore");
-  const missing = missingProtections(existsSync(ignore) ? readFileSync(ignore, "utf8") : "", false);
+  const ignoreBody = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+  const missing = missingProtections(ignoreBody, false);
+  if (p.reader && p.project.selectedAdapters.includes("qoder") && !ignoreRules().add(ignoreBody).ignores(QODER_LOCAL))
+    missing.push(QODER_LOCAL);
   if (missing.length) throw new Error("Restore .gitignore protection before finalization: " + missing.join(", "));
   const needsHostVerification = p.requiresHostVerification ?? p.project.selectedAdapters.length > 0;
-  if (needsHostVerification || (p.project.selectedAdapters.length > 0 && evidenceFile)) {
+  checkDelivery(p);
+  if (needsHostVerification || evidenceFile) {
     if (!evidenceFile)
       throw new Error("Real host evidence is required for selected adapters");
     const evidence = readJson(evidenceFile);
-    for (const adapter of p.project.selectedAdapters) {
+    const optional = p.reader && !needsHostVerification;
+    if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) throw new Error("Invalid host evidence");
+    if (p.reader && Object.keys(evidence).some(key => !p.project.selectedAdapters.includes(key)))
+      throw new Error("Host evidence is not for a selected adapter");
+    for (const adapter of optional ? Object.keys(evidence) : p.project.selectedAdapters) {
       const e = evidence[adapter];
-      if (!e?.sessionId || !e?.observedAt || !e?.artifact)
+      if (typeof e?.sessionId !== "string" || !e.sessionId.trim() || e.sessionId === "unknown" || typeof e.observedAt !== "string" || typeof e.artifact !== "string" || !e.artifact)
         throw new Error("Missing host evidence: " + adapter);
       const observedAt = Date.parse(e.observedAt);
       const appliedAt = Date.parse(j.appliedAt ?? "");
@@ -1145,6 +1259,15 @@ function finalizeVerifiedProposal(p: Proposal, evidenceFile?: string) {
       const artifact = target(p.targetRoot, e.artifact);
       if (!existsSync(artifact)) throw new Error("Host evidence file missing");
       const payload = readJson(artifact);
+      if (p.reader && isHarnessProduct(adapter) && artifact === observationFilePath(p.targetRoot, adapter)) {
+        const result = verifyRuntimeEvidence(p.targetRoot, adapter);
+        if (result.status !== "runtime_observed" || !payload.events.some((event: Config) =>
+          event.sessionIdHash === hash(e.sessionId) && Date.parse(event.at) === observedAt &&
+          Date.now() - observedAt <= 7 * 86400000))
+          throw new Error("Host observation does not match project/session/time");
+        continue;
+      }
+      if (p.reader) throw new Error("Use the project observation file for " + adapter);
       if (
         payload.product !== adapter ||
         payload.sessionId !== e.sessionId ||
@@ -1160,6 +1283,7 @@ function finalizeVerifiedProposal(p: Proposal, evidenceFile?: string) {
       op.action === "preserve" ||
       (!op.source &&
         ![".lumine/project.json", ".lumine/root.json", ".lumine/managed.json", ".lumine/cli", READER_SOURCE].includes(op.path) &&
+        !(p.reader && (isAdapterEntry(op.path) || op.path === ".gitattributes" || op.path.startsWith(".lumine/adapters/"))) &&
         !p.legacy?.bridges[op.path])
     )
       continue;

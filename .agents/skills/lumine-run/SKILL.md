@@ -3,6 +3,8 @@ name: lumine-run
 description: 按确认的 specs/ 和 tasks/ 或明确授权的范围实施、修复和验证。负责交付前的 UI 审查、代码审查、分层验收和人工签收记录。用 ./.lumine/cli verify 和 wiki lens 核对结果与知识影响。仅请求审查或诊断时只读。
 ---
 
+
+按根 `AGENTS.md` 的“首次使用 Lumine”核对本次会话的宿主适配，已核对则复用结果，不打断任务。
 # lumine-run：实施、诊断与分层验收
 
 编写或审阅验收记录、排障报告或知识文档时，读 `writing-guides/writing.md`。编写、修改或审阅界面文案时，读 `writing-guides/ui-copy.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。

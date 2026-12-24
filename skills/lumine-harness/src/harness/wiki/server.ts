@@ -1,10 +1,11 @@
+import { canonicalizeRoot, projectReader } from './reader-assets.ts';
 import { documentRepoId, findSourceRef } from './references.ts';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
 import { findPlanPackage, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
-import { containedPath, readerDocumentPath, hash, isExcluded, readSource, resolveWikiReaderDir, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
+import { containedPath, readerDocumentPath, hash, isExcluded, readSource, slash, sourcePath, walkFiles, wikiConfig } from './files.ts';
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from './engine.ts';
 import { readerBlueprint } from './blueprint.ts';
 import { analyzeChangeLens } from './change-lens.ts';
@@ -18,7 +19,7 @@ import { readExplainer, explainerFonts, wrapHtmlFragment } from './explainers.ts
 import { offlineDownload } from './offline-download.ts';
 import { contextKnowledge, impactKnowledge } from './context.ts';
 
-const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml' };
 function json(response: ServerResponse, status: number, body: unknown): void { response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); response.end(JSON.stringify(body)); }
 
 interface SearchCursor { version: 1; fingerprint: string; offset: number }
@@ -34,14 +35,18 @@ function decodeSearchCursor(value: string): SearchCursor {
 }
 
 export async function serveWiki(root: string, options: { port?: number; assetsRoot?: string } = {}): Promise<{ server: Server; url: string; close: () => Promise<void> }> {
-  const assets = options.assetsRoot ?? process.env.LUMINE_WIKI_ASSETS_ROOT ?? resolveWikiReaderDir(root, import.meta.url), config = wikiConfig(root), project = loadProjectConfig(root);
+  const bundle = options.assetsRoot ? undefined : projectReader(root);
+  const assets = options.assetsRoot ?? bundle!.dir, config = wikiConfig(root), project = loadProjectConfig(root);
   const markerFile = containedPath(root, '.lumine/root.json', false);
   const marker = existsSync(markerFile) ? JSON.parse(readFileSync(markerFile, 'utf8')) as { projectId?: unknown } : {};
   const projectId = typeof marker.projectId === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(marker.projectId) ? marker.projectId : null;
-  const canonicalRoot = (() => { try { return realpathSync(path.resolve(root)); } catch { return path.resolve(root); } })();
+  const canonicalRoot = canonicalizeRoot(root);
   const rootHash = hash(canonicalRoot).slice(0, 16);
-  const fonts = explainerFonts(assets);
-  const offlineExport = () => lstatSync(path.join(assets, 'reader-offline.js'), { throwIfNoEntry: false })?.isFile() ?? false;
+  const fonts = explainerFonts(assets, bundle?.read);
+  const offlineExport = () => {
+    try { return lstatSync(path.join(assets, 'reader-offline.js'), { throwIfNoEntry: false })?.isFile() ?? false; }
+    catch { return false; } // A damaged directory must not disable status or stop.
+  };
   let exporting = false;
   let origin = '';
 
@@ -72,7 +77,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         if (exporting) { json(response, 409, { code: 'OFFLINE_EXPORT_BUSY' }); return; }
         exporting = true;
         try {
-          const { filename, bytes } = await offlineDownload(root, assets, project.displayName ?? projectId ?? 'lumine');
+          const { filename, bytes } = await offlineDownload(root, options.assetsRoot, project.displayName ?? projectId ?? 'lumine');
           response.writeHead(200, {
             'content-type': 'application/zip',
             'content-disposition': `attachment; filename="lumine-offline.zip"; filename*=UTF-8''${encodeURIComponent(filename)}`,
@@ -160,7 +165,7 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': presentation.csp, 'cache-control': 'no-cache' });
         response.end(request.method === 'HEAD' ? undefined : presentation.html); return;
       }
-      if (url.pathname === '/api/config') { json(response, 200, { locale: config.locale, projectId, rootHash, offlineExport: offlineExport(), displayName: project.displayName ?? null, repositories: config.repositories.map((repo) => ({ id: repo.id })), maxCards: config.maxCards }); return; }
+      if (url.pathname === '/api/config') { json(response, 200, { locale: config.locale, projectId, rootHash, pid: process.pid, readerRevision: bundle?.revision, offlineExport: offlineExport(), displayName: project.displayName ?? null, repositories: config.repositories.map((repo) => ({ id: repo.id })), maxCards: config.maxCards }); return; }
       if (url.pathname === '/api/catalog') {
         const primary = inspectKnowledge(root, ['wiki', 'spec', 'plan'], { includeHistoricalWiki: true });
         json(response, 200, { issues: primary.issues, documents: primary.documents.map(({ markdown: _markdown, body: _body, diagrams, sections, ...document }) => ({ ...document, sections: sections.map(({ body: _sectionBody, ...section }) => section), diagrams: diagrams.map(({ code: _code, ...diagram }) => diagram) })) }); return;
@@ -344,11 +349,10 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
       if (url.pathname.startsWith('/api/')) { json(response, 404, { code: 'ENDPOINT_NOT_FOUND' }); return; }
       const raw = decodeURIComponent(url.pathname), relative = raw === '/' ? 'index.html' : raw.slice(1);
       if (!relative || relative.split('/').some((segment) => segment === '..' || segment.startsWith('.')) || !MIME[path.extname(relative)]) throw new Error('ASSET_NOT_ALLOWED');
-      const file = containedPath(assets, relative);
-      if (!statSync(file).isFile()) throw new Error('ASSET_NOT_FOUND');
-      if (path.extname(file) === '.woff2') response.setHeader('vary', 'Origin');
-      response.writeHead(200, { 'content-type': MIME[path.extname(file)], 'cache-control': 'no-cache' });
-      if (request.method === 'HEAD') response.end(); else response.end(readFileSync(file));
+      const body = bundle ? bundle.read(relative) : readFileSync(containedPath(assets, relative));
+      if (path.extname(relative) === '.woff2') response.setHeader('vary', 'Origin');
+      response.writeHead(200, { 'content-type': MIME[path.extname(relative)], 'cache-control': 'no-cache' });
+      if (request.method === 'HEAD') response.end(); else response.end(body);
     } catch (error) {
       const code = error instanceof Error ? error.message : 'REQUEST_FAILED';
       const safe = /^[A-Z0-9_:-]+$/.test(code) ? code : 'REQUEST_FAILED';

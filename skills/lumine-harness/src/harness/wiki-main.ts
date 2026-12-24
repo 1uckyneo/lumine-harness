@@ -164,7 +164,10 @@ async function runWikiCommand(argv: string[]): Promise<void> {
         const orphanNote = result.orphansCleaned
           ? (zh ? `，已清理 ${result.orphansCleaned} 个同项目残留进程` : `, cleaned ${result.orphansCleaned} same-project orphan(s)`)
           : '';
-        const statusText = result.running
+        const statusText = result.status === 'unresponsive'
+          ? (zh ? '阅读器进程仍在运行，但服务没有正常响应。请检查运行日志或重启阅读器。' :
+            'The reader process is running but the service is unresponsive. Check its log or restart the reader.')
+          : result.running
           ? (zh
               ? `Lumine 阅读器已运行：${result.url} (PID ${result.pid}${result.portShifted ? `，已避让端口冲突` : ''}${result.reused ? '，复用已有实例' : ''}${orphanNote})`
               : `Lumine Reader running: ${result.url} (PID ${result.pid}${result.portShifted ? ', shifted past busy port' : ''}${result.reused ? ', reused' : ''}${orphanNote})`)

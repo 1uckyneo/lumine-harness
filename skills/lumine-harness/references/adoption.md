@@ -18,6 +18,8 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 
 更新全局 Skill 后，已有项目仍需单独升级。使用 `upgrade --plan <target-root> --locale zh-CN --output <proposal.json>` 生成提案，核对并确认后再用 `upgrade --apply --proposal <proposal.json>` 应用。路径含空格时加引号，执行前替换命令中的占位符。
 
+在 Git 仓库核对 `.lumine/wiki-reader/`、`.lumine/managed.json`、`.gitattributes` 与所选入口均可跟踪，检查忽略规则、换行和过滤器。检查实际待提交文件及总大小，在干净检出中运行阅读器。仅提交清单列出的阅读器文件，不提交缓存、日志、个人设置或恢复材料。保留旧 `reader-source.json`，新运行时忽略它与 `LUMINE_READER_DIR`，`--bundle-reader` 仅作兼容。合并根 `AGENTS.md` 时保留“首次使用 Lumine”短指引。`--adapters` 传完整选择，单独授权后才能修改个人配置。
+
 [Open Artifacts](https://open-artifacts.ai/zh/) 可选。团队共享设计时，建议将文件放到 `docs/plans/<方案名称>/design/open-artifacts/<名称>/`。可用 `--open-artifact-dir <目录>` 指定已有的父目录，升级时省略该参数会保留原设置。用户询问兼容性时，查阅官网最新说明，核对当前宿主。未经授权不安装外部插件。
 
 <!-- LH-ADOPT-03 -->
@@ -49,4 +51,4 @@ node scripts/harness-manager.mjs adopt --proposal <proposal.json>
 项目只需一份与当前语言对应的通用指南。核对正文、摘要、章节链接、来源和阅读器入口，保留有效的本地规则。项目用法留在已有专题，指南和导航不追加定制案例。日常任务按需读取对应 Skill 和项目规范，无需把整篇教程列为每个阶段的必读资料。
 
 <!-- LH-ADOPT-05 -->
-完成后按 [检查与证据](runtime-checks.md) 运行 `./.lumine/cli verify`、`./.lumine/cli wiki audit` 与 `./.lumine/cli adapter check current` 验证分发、根解析和实际宿主状态，并从根 `AGENTS.md` 出发做冷启动验证：核对代表性任务能否准确路由到适用工程规范和四个日常 Skill（及可选 `dev-servers`），确认 **Lumine 阅读器**（`./.lumine/cli wiki reader start`）导航、离线 Mermaid 图解与源码抽屉正常。分别报告安装完成、自动化检查、运行/实机验证、知识覆盖、未验证项与下一步；迁移 `complete` 不表示内容齐备或人类验收完成。需要并行时读 [协作](worker-coordination.md)。
+完成后按 [检查与证据](runtime-checks.md) 运行 `./.lumine/cli verify`、`./.lumine/cli wiki audit` 与 `./.lumine/cli adapter check current` 核对分发、根解析与运行记录。`current` 可能指向旧会话，当前宿主以本次会话的明确身份为准，实际行为须另行验证。从根 `AGENTS.md` 出发做冷启动验证：核对代表性任务能否准确路由到适用工程规范和四个日常 Skill（及可选 `dev-servers`），确认 **Lumine 阅读器**（`./.lumine/cli wiki reader start`）导航、离线 Mermaid 图解与源码抽屉正常。分别报告安装完成、自动化检查、运行/实机验证、知识覆盖、未验证项与下一步；迁移 `complete` 不表示内容齐备或人类验收完成。需要并行时读 [协作](worker-coordination.md)。

@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { appendVerificationEvent, observationFilePath } from "../core/verification.ts";
 import { getSessionStatePath } from "../core/work-status.ts";
 import { discoverSharedSkills } from "../core/skill-catalog.ts";
 import { loadProjectConfig, resolveDesignConfig } from "../core/project-config.ts";
@@ -392,14 +393,14 @@ test("proposal integrity rejects locale tampering", () => {
 test("reader upgrade deletes obsolete managed chunks, keeps rollback reversible, and omits unchanged file content", () => {
   const f = fixture();
   try {
-    // Default adopt omits .lumine/wiki-reader and records shared reader source in .lumine/local/reader-source.json
+    // A clean checkout carries the entire reader without a local pointer.
     const defaultProposal = createProposal(f.root, { locale: "en" });
-    assert.equal(defaultProposal.operations.some((op) => op.path.startsWith(".lumine/wiki-reader/")), false);
+    assert.equal(defaultProposal.operations.some((op) => op.path.startsWith(".lumine/wiki-reader/")), true);
     assert.equal(defaultProposal.operations.some((op) => op.path.startsWith("docs/templates/")), false);
     applyProposal(f.save(defaultProposal));
-    assert.equal(existsSync(path.join(f.root, ".lumine/local/reader-source.json")), true);
+    assert.equal(existsSync(path.join(f.root, ".lumine/local/reader-source.json")), false);
 
-    // Explicit --bundle-reader installs .lumine/wiki-reader assets in safe order and supports rollback
+    // Old flags remain accepted. Omitting the flag on the next upgrade keeps the bundle.
     applyProposal(f.save(createProposal(f.root, { locale: "en", mode: "upgrade", bundleReader: true })));
     const oldChunk = ".lumine/wiki-reader/chunks/reader-older-only.js";
     const oldContent = "export const olderReaderChunk = true;\n";
@@ -416,7 +417,7 @@ test("reader upgrade deletes obsolete managed chunks, keeps rollback reversible,
     managed.files[oldNotice] = { hash: noticeHash, source: "lumine-harness" };
     writeFileSync(managedPath, JSON.stringify(managed));
 
-    const proposal = createProposal(f.root, { locale: "en", mode: "upgrade", bundleReader: true });
+    const proposal = createProposal(f.root, { locale: "en", mode: "upgrade" });
     assert.equal(proposal.operations.find((op) => op.path === oldChunk)?.action, "delete");
     assert.equal(proposal.operations.find((op) => op.path === oldNotice)?.action, "delete");
     // Unchanged files omit base64 content payload to keep proposals compact.
@@ -448,6 +449,13 @@ test("routine upgrade with unchanged adapters finalizes smoothly and pruneMigrat
     const adoptFile = f.save(adoptProposal);
     assert.equal(applyProposal(adoptFile).status, "awaiting_host_verification");
     assert.throws(() => finalizeProposal(adoptFile), /Real host evidence is required/);
+    assert.equal(createProposal(f.root, { mode: "upgrade" }).requiresHostVerification, true);
+    const sessionId = "fixture-only";
+    const event = appendVerificationEvent(f.root, { product: "codex", sessionId, cwd: f.root, event: "session_start" });
+    const receipt = path.join(f.root, "fixture-receipt.json");
+    const artifact = path.relative(f.root, observationFilePath(f.root, "codex")).split(path.sep).join("/");
+    writeFileSync(receipt, JSON.stringify({ codex: { sessionId, observedAt: event.at, artifact } }));
+    assert.equal(finalizeProposal(adoptFile, receipt).status, "complete");
     // 2. Routine upgrade without adapter changes allows smooth finalize without new host evidence
     const upgradeProposal = createProposal(f.root, { locale: "en", adapters: "codex", mode: "upgrade" });
     assert.equal(upgradeProposal.requiresHostVerification, false);
@@ -670,7 +678,7 @@ const ROOT_ADAPTER_FIXTURES = {
   antigravity: ".agents/hooks.json",
   trae: ".trae/hooks.json",
   qoder: ".qoder/settings.json",
-  opencode: ".opencode/plugins/harness.mjs",
+  opencode: ".opencode/plugins/harness.js",
 };
 
 test("deselecting managed adapters removes only unchanged installer-owned entry files and is reversible", () => {
@@ -1047,53 +1055,29 @@ test("runtime-only previews and application both reject retiring files under a c
   } finally { f.clean(); }
 });
 
-test("a failed local reader hint switch never completes and its original bytes are restored after resume", (t) => {
+test("interrupted delivery resumes, keeps old hints private and rolls back without losing subsequent edits", () => {
   const f = fixture();
-  const env = process.env.LUMINE_READER_DIR;
-  delete process.env.LUMINE_READER_DIR;
-  const rel = ".lumine/local/reader-source.json";
-  const hint = path.join(f.root, rel);
-  const older = path.join(f.root, "old-reader");
-  const original = JSON.stringify({ readerDir: older, original: true });
   try {
-    const initial = f.save(createProposal(f.root));
-    applyProposal(initial);
-    finalizeProposal(initial);
-    mkdirSync(older);
-    writeFileSync(path.join(older, "index.html"), "Previous reader");
-    writeFileSync(hint, original);
-    const proposal = createProposal(f.root, { mode: "upgrade" });
+    const pointer = path.join(f.root, ".lumine/local/reader-source.json");
+    mkdirSync(path.dirname(pointer), { recursive: true });
+    writeFileSync(pointer, "local pointer");
+    const proposal = createProposal(f.root);
     const file = f.save(proposal);
-    const op = proposal.operations.find((item) => item.path === rel)!;
-    assert.equal(op.action, "write");
-    assert.equal(op.mode, 0o600);
-    const rename = fs.renameSync;
-    const fault = t.mock.method(fs, "renameSync", (from: string, to: string) => {
-      if (to === path.join(proposal.targetRoot, rel)) throw new Error("Write denied for reader-source.json");
-      rename(from, to);
-    });
-    syncBuiltinESMExports();
-    try {
-      assert.throws(() => applyProposal(file), /Write denied for reader-source.json/);
-    } finally {
-      fault.mock.restore();
-      syncBuiltinESMExports();
-    }
+    const manifest = ".lumine/wiki-reader/manifest.json";
+    const n = proposal.operations.findIndex(op => op.path === manifest);
+    assert.ok(n > proposal.operations.findIndex(op => op.path === ".lumine/wiki-reader/index.html"));
+    assert.throws(() => applyProposal(file, { failAfterWrite: n }), /Injected/);
+    assert.equal(existsSync(path.join(f.root, manifest)), false);
     assert.throws(() => finalizeProposal(file), /incomplete/);
-    assert.equal(fs.readdirSync(path.dirname(hint)).some((name) => name.startsWith("reader-source.json.lumine-")), false);
-    assert.equal(readFileSync(hint, "utf8"), original);
-    assert.equal(resolveWikiReaderDir(f.root), older);
     assert.equal(applyProposal(file).status, "applied");
-    assert.equal(resolveWikiReaderDir(f.root), path.dirname(op.source!));
-    assert.equal(JSON.parse(readFileSync(path.join(f.root, ".lumine/managed.json"), "utf8")).files[rel], undefined);
+    assert.equal(resolveWikiReaderDir(f.root), path.join(f.root, ".lumine/wiki-reader"));
     assert.equal(finalizeProposal(file).status, "complete");
-    assert.deepEqual(rollbackProposal(file).conflicts, []);
-    assert.equal(readFileSync(hint, "utf8"), original);
-    assert.equal(resolveWikiReaderDir(f.root), older);
-  } finally {
-    if (env !== undefined) process.env.LUMINE_READER_DIR = env;
-    f.clean();
-  }
+    const edited = ".lumine/wiki-reader/styles.css";
+    writeFileSync(path.join(f.root, edited), "user edit");
+    assert.ok(rollbackProposal(file).conflicts.includes(edited));
+    assert.equal(readFileSync(path.join(f.root, edited), "utf8"), "user edit");
+    assert.equal(readFileSync(pointer, "utf8"), "local pointer");
+  } finally { f.clean(); }
 });
 
 test("a reviewed first-adoption config supplies explicit scope and commands without promoting sibling repositories", () => {
@@ -1125,4 +1109,127 @@ test("a later negation cannot expose the migration journal after a reviewed igno
     applyProposal(f.save(p));
     assert.ok(!inspectTarget(f.root).missingGitignorePatterns.includes(".lumine-migrations/"));
   } finally { f.clean(); }
+});
+
+test("upgrade checks project entries and accepts only matching observations for a subset of hosts", () => {
+  const f = fixture();
+  try {
+    const base = f.save(createProposal(f.root, { adapters: "none" }));
+    applyProposal(base);
+    finalizeProposal(base);
+    const p = createProposal(f.root, { mode: "upgrade", adapters: "qoder,opencode" });
+    assert.equal(p.requiresHostVerification, false);
+    const file = f.save(p);
+    assert.equal(applyProposal(file).status, "applied");
+    const root = p.targetRoot;
+    const entry = path.join(root, ".qoder/settings.json");
+    const actual = readFileSync(entry);
+    writeFileSync(entry, "{}");
+    assert.throws(() => finalizeProposal(file), /Incomplete selected adapter entry: qoder/);
+    writeFileSync(entry, actual);
+    const sessionId = "fixture-session";
+    const event = appendVerificationEvent(root, { product: "qoder", sessionId, cwd: root, event: "session_start" });
+    const e = { sessionId, observedAt: event.at, artifact: ".lumine/local/runtime/observations/qoder.json" };
+    const receipt = path.join(root, "fixture-receipt.json");
+    for (const bad of [{ codex: e }, { qoder: { ...e, sessionId: "other" } }, { opencode: e },
+      { qoder: { ...e, observedAt: new Date(Date.parse(e.observedAt) + 1000).toISOString() } }]) {
+      writeFileSync(receipt, JSON.stringify(bad));
+      assert.throws(() => finalizeProposal(file, receipt), /selected adapter|observation/);
+    }
+    writeFileSync(receipt, JSON.stringify({ qoder: e }));
+    assert.equal(finalizeProposal(file, receipt).status, "complete");
+  } finally { f.clean(); }
+});
+
+test("merging settings preserves command arguments in order and cannot replace an adapter implementation", () => {
+  const f = fixture();
+  try {
+    const base = f.save(createProposal(f.root, { adapters: "none" }));
+    applyProposal(base);
+    finalizeProposal(base);
+    const plan = (rel: string, body: string) => createProposal(f.root, { mode: "upgrade", adapters: "qoder",
+      overrides: { [rel]: Buffer.from(body).toString("base64") } });
+    assert.throws(() => plan(".lumine/adapters/qoder/hooks/stop.mjs", ""), /runtime intact/);
+    const rel = ".qoder/settings.json";
+    const config = JSON.parse(readFileSync(path.join(resolveSkillPackageRoot(import.meta.url)!, "assets/qoder/settings.json"), "utf8"));
+    const merged = JSON.stringify({ ...config, projectPreference: "keep" });
+    config.hooks.Stop[0].hooks[0].args.reverse();
+    const broken = f.save(plan(rel, JSON.stringify(config)));
+    applyProposal(broken);
+    assert.throws(() => finalizeProposal(broken), /Incomplete selected adapter/);
+    rollbackProposal(broken);
+    const ok = f.save(plan(rel, merged));
+    applyProposal(ok);
+    assert.equal(finalizeProposal(ok).status, "complete");
+    assert.equal(readFileSync(path.join(f.root, rel), "utf8"), merged);
+  } finally { f.clean(); }
+});
+
+test("OpenCode migration only retires an unchanged owned plugin and rollback restores it", () => {
+  const f = fixture();
+  try {
+    const initial = f.save(createProposal(f.root, { adapters: "none" }));
+    applyProposal(initial);
+    finalizeProposal(initial);
+    const rel = ".opencode/plugins/harness.mjs";
+    const old = path.join(f.root, rel);
+    mkdirSync(path.dirname(old), { recursive: true });
+    const managedPath = path.join(f.root, ".lumine/managed.json");
+    const managed = JSON.parse(readFileSync(managedPath, "utf8"));
+    managed.files[rel] = { hash: createHash("sha256").update("original").digest("hex"), source: "lumine-harness" };
+    writeFileSync(managedPath, JSON.stringify(managed));
+    const plan = () => createProposal(f.root, { mode: "upgrade", adapters: "opencode" });
+    writeFileSync(old, "custom");
+    assert.equal(plan().operations.find(o => o.path === rel)?.action, "conflict");
+    writeFileSync(old, "original");
+    const file = f.save(plan());
+    applyProposal(file);
+    assert.equal(existsSync(old), false);
+    assert.equal(existsSync(old.replace(/\.mjs$/, ".js")), true);
+    assert.equal(rollbackProposal(file).status, "rolled_back");
+    assert.equal(readFileSync(old, "utf8"), "original");
+    assert.equal(existsSync(old.replace(/\.mjs$/, ".js")), false);
+  } finally { f.clean(); }
+});
+
+test("only installer-owned text can match across checkouts; unrelated user files survive", t => {
+  const f = fixture();
+  t.after(f.clean);
+  const base = f.save(createProposal(f.root, { adapters: "none" }));
+  applyProposal(base);
+  finalizeProposal(base);
+  const metaFile = path.join(f.root, ".lumine/managed.json");
+  const meta = JSON.parse(readFileSync(metaFile, "utf8"));
+  const text = ".agents/skills/lumine-plan/SKILL.md";
+  const file = path.join(f.root, text);
+  writeFileSync(file, readFileSync(file, "utf8").replace(/\r?\n/g, "\r\n"));
+  const custom = [".lumine/wiki-reader/styles.css", ".qoder/settings.json", ".lumine/adapters/trae/hooks/stop.main.mjs"];
+  for (const rel of custom) {
+    mkdirSync(path.dirname(path.join(f.root, rel)), {recursive:true});
+    writeFileSync(path.join(f.root, rel), "custom");
+    meta.files[rel] = {source:"user",hash:createHash("sha256").update("custom").digest("hex")};
+  }
+  writeFileSync(metaFile,JSON.stringify(meta));
+  const p = createProposal(f.root,{mode:"upgrade",adapters:"qoder"});
+  const action = (rel: string) => p.operations.find(op => op.path === rel)?.action;
+  assert.equal(action(text),"write");
+  assert.deepEqual(custom.map(action),["conflict","conflict",undefined]);
+});
+
+test("Qoder local settings stay protected if a broad project ignore is removed", t => {
+  const f = fixture();
+  t.after(f.clean);
+  const base = f.save(createProposal(f.root,{adapters:"none"}));
+  applyProposal(base);
+  finalizeProposal(base);
+  const ignore = path.join(f.root,".gitignore");
+  fs.appendFileSync(ignore,"/.qoder/\n");
+  const file = f.save(createProposal(f.root,{mode:"upgrade",adapters:"qoder"}));
+  applyProposal(file);
+  const body = readFileSync(ignore,"utf8").replace("/.qoder/\n","");
+  assert.ok(body.includes("/.qoder/settings.local.json"));
+  writeFileSync(ignore,body.replace("/.qoder/settings.local.json",""));
+  assert.throws(() => finalizeProposal(file), /settings.local.json/);
+  writeFileSync(ignore,body);
+  assert.equal(finalizeProposal(file).status,"complete");
 });

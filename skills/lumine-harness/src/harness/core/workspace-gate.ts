@@ -117,7 +117,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
           return decision("reject_completion", {
             shouldDeliver: autoDeliver,
             cause: "completion_check",
-            message: `Repo Wiki edits have ${wiki.issues.length} validation issue(s):\n${preview}\nFix them or run \`./.lumine/cli wiki sync\` and \`./.lumine/cli verify\`.`,
+            message: `Repo Wiki edits have ${wiki.issues.length} validation issue(s):\n${preview}\nFix them and verify reviewed pages. Run \`./.lumine/cli wiki sync\` and \`./.lumine/cli verify\` (Windows: node .lumine/wiki.mjs sync and node .lumine/core/workflow-cli.mjs verify).`,
           });
         }
       } catch { /* non-blocking if wiki uninitialized */ }
@@ -149,7 +149,7 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
     return decision("reject_completion", {
       shouldDeliver: autoDeliver,
       cause: "completion_check",
-      message: custom.output || "Run `./.lumine/cli verify` to verify your code changes before finishing.",
+      message: custom.output || "Run `./.lumine/cli verify` (Windows: node .lumine/core/workflow-cli.mjs verify) to verify your code changes before finishing.",
     });
   }
 
@@ -189,6 +189,6 @@ export function evaluateWorkspaceStopGate(input: RuntimeHookInput, options: Stop
   return decision("reject_completion", {
     shouldDeliver: autoDeliver,
     cause: "completion_check",
-    message: `Detected ${state.changedCodeFiles.length} modified code file(s) without a matching verification receipt. Run \`./.lumine/cli verify\` to check project health, Wiki links, UI taste, and configured verification commands before finishing.${impactHint}`,
+    message: `Detected ${state.changedCodeFiles.length} modified code file(s) without a matching verification receipt. Run \`./.lumine/cli verify\` (Windows: node .lumine/core/workflow-cli.mjs verify) to check project health, Wiki links, UI taste, and configured verification commands before finishing.${impactHint}`,
   });
 }

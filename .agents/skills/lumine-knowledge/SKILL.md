@@ -3,11 +3,15 @@ name: lumine-knowledge
 description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视（wiki lens）与质量审计（wiki audit）。按明确请求启动、停止、重启、查看或离线导出 Lumine 阅读器。业务产品的“知识库”等通用说法不触发阅读器操作。
 ---
 
+
+按根 `AGENTS.md` 的“首次使用 Lumine”核对本次会话的宿主适配，已核对则复用结果，不打断任务。
 # lumine-knowledge：RepoWiki 与 Lumine 阅读器
 
 编写或审阅 RepoWiki 文章、指南和技术报告时，读 `writing-guides/writing.md`。撰写导航和状态标签时另读 `writing-guides/ui-copy.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。
 
 ## 何时操作阅读器
+
+在项目根先看 `.lumine/root.json` 与服务状态。Windows 运行 `node .lumine/wiki.mjs reader start`，其余 Wiki 命令同样用 `node .lumine/wiki.mjs` 代替 `./.lumine/cli wiki`。自定义 `runtime` 时用该目录下的入口。匹配的实例可复用，核对返回的地址、项目和页面再交付。资源缺失或不符时，列出相对路径并核对当前提交和本地修改。已跟踪的文件可从相同版本恢复，缺交的请维护者补齐。没有 Git 证据就说明未知。旧项目优先升级，也可先读 `docs/repowiki/`。启动请求不授权安装全局包、覆盖文件或修改宿主配置。
 
 
 - **启动 / 停止 / 重启 / 查看阅读器**：仅当用户显式指明 **`Lumine 阅读器`**、**`卢米安阅读器`**、**`Lumine 项目阅读器`**、**`Lumine 项目知识阅读器`**、**`RepoWiki 阅读器`** 或 **`Lumine Reader`** 时，调用受控生命周期命令 `./.lumine/cli wiki reader <start|stop|restart|status>`。

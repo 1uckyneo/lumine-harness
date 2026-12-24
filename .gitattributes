@@ -1,7 +1,11 @@
 # Keep the managed SHA-256 of the source repository's root marker stable on checkout.
 /.lumine/root.json text eol=lf
 # Preserve generated bundles, license text and captured validation bytes.
-skills/lumine-harness/assets/wiki-reader/** linguist-generated=true -whitespace
+/skills/lumine-harness/assets/** text eol=lf
+skills/lumine-harness/assets/wiki-reader/** -text -filter -ident -working-tree-encoding linguist-generated=true -whitespace
+/.agents/hooks.json text eol=lf
+/.codex/hooks.json text eol=lf
+/skills/lumine-harness/scripts/*.mjs text eol=lf
 plugins/lumine-harness/skills/lumine-harness/assets/wiki-reader/** linguist-generated=true -whitespace
 docs/validation/**/*.log -whitespace
 # The compact stylesheet is distributed verbatim; keep validated source bytes.

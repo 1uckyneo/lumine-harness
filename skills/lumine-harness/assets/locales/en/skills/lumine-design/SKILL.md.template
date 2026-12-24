@@ -3,6 +3,8 @@ name: lumine-design
 description: Create or revise a site-wide design system, one or more screens, or an interactive prototype. Use the user’s chosen tools, such as Open Artifacts, offline HTML or the existing frontend. Record agreed behavior in specs/.
 ---
 
+
+Follow “First use of Lumine” in the root `AGENTS.md` for the session host check. Reuse the result without interrupting work.
 # lumine-design: Create and review designs
 
 For design notes and review decisions, read `writing-guides/writing.md`. When writing, changing or reviewing UI text, read `writing-guides/ui-copy.md` for wording only. Both paths start at the project-relative `runtime` directory in `.lumine/root.json`, which defaults to `.lumine`.

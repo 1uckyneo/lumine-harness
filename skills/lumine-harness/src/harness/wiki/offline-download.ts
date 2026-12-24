@@ -52,7 +52,7 @@ async function zipSite(site: string, folder: string): Promise<Buffer> {
   return Buffer.concat([...body, ...directory, end]);
 }
 
-export async function offlineDownload(root: string, assetsRoot: string, label: string) {
+export async function offlineDownload(root: string, assetsRoot: string | undefined, label: string) {
   const slug = Array.from(label.normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu, '-')).slice(0, 48).join('').replace(/^-+|-+$/g, '');
   const folder = `${slug || 'lumine'}-offline`;
   const temporary = mkdtempSync(path.join(os.tmpdir(), 'lumine-offline-'));

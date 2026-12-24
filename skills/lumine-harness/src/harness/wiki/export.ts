@@ -1,13 +1,14 @@
+import { projectReader } from './reader-assets.ts';
 import { documentRepoId, findSourceRef } from './references.ts';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadProjectConfig, resolveProjectPath } from '../core/project-config.ts';
 import { parseFrontmatter, readPlanView, readLatestVerifySummary } from '../core/plans-manager.ts';
-import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from './engine.ts';
+import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedDocuments, relatedKnowledge } from './engine.ts';
 import { readerBlueprint } from './blueprint.ts';
 import { analyzeChangeLens } from './change-lens.ts';
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from './explainers.ts';
-import { hash, inside, readerDocumentPath, isExcluded, readSource, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from './files.ts';
+import { hash, inside, readerDocumentPath, isExcluded, readSource, slash, walkFiles, warmSourcePaths, wikiConfig, type SourceIgnoreCache } from './files.ts';
 import { highlightCode, sourceLanguage } from './highlight.ts';
 import { marked } from '../vendor/marked.ts';
 import { deterministicSourceId, parseDocument, parseSourceSpecifier, readDocumentAliases, visitViewSources } from './documents.ts';
@@ -97,7 +98,17 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
   if (resolvedOut === resolvedRoot || inside(path.join(resolvedRoot, '.git'), resolvedOut) || inside(path.join(resolvedRoot, '.lumine'), resolvedOut)) {
     throw new Error('PATH_OUTSIDE_ROOT');
   }
-  const assets = options.assetsRoot ?? resolveWikiReaderDir(root, import.meta.url);
+  const bundle = options.assetsRoot ? undefined : projectReader(root);
+  const assets = options.assetsRoot ?? bundle!.dir;
+  const copyResources = (out: string, include: (name: string) => boolean) => {
+    if (!bundle) return copyTree(assets, out, include);
+    for (const name of bundle.files.keys()) {
+      if (!include(name.split('/')[0])) continue;
+      const destination = path.join(out, name);
+      mkdirSync(path.dirname(destination), { recursive: true });
+      writeFileSync(destination, bundle.read(name));
+    }
+  };
   if (inside(assets, resolvedOut)) throw new Error('PATH_OUTSIDE_ROOT');
   if (options.offline) {
     if (existsSync(resolvedOut)) throw new Error('EXPORT_OUT_EXISTS');
@@ -143,7 +154,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
       writeFileSync(dst, html, 'utf8');
     }
   };
-  const rawIndex = readFileSync(path.join(assets, 'index.html'), 'utf8');
+  const rawIndex = bundle ? bundle.read('index.html').toString('utf8') : readFileSync(path.join(assets, 'index.html'), 'utf8');
   let index = buildStaticHtml(rawIndex, config.locale);
   if (offline) {
     // Reserve a fresh directory. Never prune an existing Downloads folder.
@@ -152,7 +163,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     const target = path.join(resolvedOut, 'assets');
     const resources = new Set(['fonts', 'styles.css', 'reader.css', 'reader-offline.js', 'brand.svg',
       'favicon-16.svg', 'favicon-32.svg', 'reader.js.LEGAL.txt', 'THIRD-PARTY-LICENSES.txt']);
-    copyTree(assets, target, name => resources.has(name));
+    copyResources(target, name => resources.has(name));
     index = index.replaceAll('href="./', 'href="./assets/')
       .replace('<script type="module" src="./reader.js"></script>',
         '<script defer src="./assets/content.js"></script>\n  <script defer src="./assets/reader-offline.js"></script>')
@@ -162,7 +173,7 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
       const target = path.join(resolvedOut, sub);
       if (existsSync(target)) rmSync(target, { recursive: true, force: true });
     }
-    copyTree(assets, resolvedOut, name => !['index.html', 'manifest.json', 'reader-offline.js'].includes(name));
+    copyResources(resolvedOut, name => !['index.html', 'manifest.json', 'reader-offline.js'].includes(name));
   }
 
   const documentFiles: Record<string, string> = {};
@@ -180,8 +191,8 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
 
   const directSourceFiles: Record<string, string> = {};
   const sourceIndex: { repoId: string; path: string; symbol?: string; startLine: number; endLine: number; payload: string }[] = [];
-  const saveSource = async (source: SourceRef, srcRel: string, docId: string, observedAt: string | null, lockedDoc?: typeof lock.documents[string]) => {
-    const excerpt = readSource(root, config, source);
+  const saveSource = async (ignoreCache: SourceIgnoreCache, source: SourceRef, srcRel: string, docId: string, observedAt: string | null, lockedDoc?: typeof lock.documents[string]) => {
+    const excerpt = readSource(root, config, source, ignoreCache);
     const repository = config.repositories.find((item) => item.id === source.repoId);
     const sourceRelative = repository ? slash(path.join(repository.path, source.path)) : source.path;
     const completeMarkdown = /\.md$/i.test(source.path) && excerpt.startLine === 1 && excerpt.endLine === excerpt.totalLines;
@@ -212,13 +223,16 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
     [...pkg.specDocs, pkg.designOverview, ...pkg.taskDocs, ...pkg.validationDocs])].filter(doc => doc !== undefined);
   if (includeSources) {
     for (const doc of planDocs) {
-      for (const source of planSources(doc.markdown, defaultRepoId)) {
+      const refs = planSources(doc.markdown, defaultRepoId);
+      const ignoreCache: SourceIgnoreCache = new Map();
+      warmSourcePaths(root, config, refs, ignoreCache);
+      for (const source of refs) {
         const anchor = source.symbol ?? (source.startLine ? `L${source.startLine}${source.endLine ? '-L' + source.endLine : ''}` : '');
         const key = JSON.stringify([source.repoId, source.path, anchor]);
         if (directSourceFiles[key]) continue;
         const rel = `data/sources/plan-${hash(key).slice(0, 24)}.json`;
         try {
-          await saveSource(source, rel, doc.path, null);
+          await saveSource(ignoreCache, source, rel, doc.path, null);
           directSourceFiles[key] = rel;
         } catch { /* Same exclusions and missing-file behavior as Wiki sources. */ }
       }
@@ -232,7 +246,10 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
 
     let related: { id: string; relations: unknown[]; placement?: unknown } = { id: doc.id, relations: [] };
     if (doc.collection !== 'validation') {
-      try { related = relatedKnowledge(root, doc.id); } catch { /* optional */ }
+      // The live relation index excludes historical articles, even when the export includes them.
+      try {
+        related = includeHistory ? relatedKnowledge(root, doc.id) : relatedDocuments(doc, allDocs, aliases);
+      } catch { /* optional */ }
     }
 
     const sourceFiles: Record<string, string> = {};
@@ -283,10 +300,13 @@ export async function exportWikiSite(root: string, outDir: string, options: Wiki
         }
       }
 
+      // Batch Git decisions per article only. readSource still checks containment for every file.
+      const ignoreCache: SourceIgnoreCache = new Map();
+      warmSourcePaths(root, config, requests.map(req => req.source), ignoreCache);
       for (const req of requests) {
         try {
           const srcRel = `data/sources/${docHash}-${hash(req.key).slice(0, 16)}.json`;
-          await saveSource(req.source, srcRel, doc.id, doc.checkedAt, lockedDoc);
+          await saveSource(ignoreCache, req.source, srcRel, doc.id, doc.checkedAt, lockedDoc);
           sourceFiles[req.key] = srcRel;
         } catch {
           // Excluded, gitignored, or missing sources are never leaked into static exports.

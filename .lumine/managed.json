@@ -2,11 +2,11 @@
   "schemaVersion": 2,
   "files": {
     ".codex/hooks.json": {
-      "hash": "5aee743f393b2c2daf2c4762557111028cc3298e2136948eeb11adb1e70575e4",
+      "hash": "cbcad654bc75f211c525d1510825ef194c08271d9c1051928ec7753c140a2a46",
       "source": "lumine-harness"
     },
     ".agents/hooks.json": {
-      "hash": "008dfc79a4ae6045bf9f17270661f940d613f6760fa446aa55aea8032bb660df",
+      "hash": "1ad60786b57246ce5542c56d8e016739f7481a45d4e0eef967b0813576fd57f4",
       "source": "lumine-harness"
     },
     ".lumine/project.json": {
@@ -14,7 +14,7 @@
       "source": "lumine-harness"
     },
     ".lumine/root.json": {
-      "hash": "e43aebb6dccea0377dd7a85d807861c7987d6632280d4396a63b74cb44428512",
+      "hash": "a39954585450e907a5fd1cea8b8b19685e42032fcaca7840839294cad5dc84f5",
       "source": "lumine-harness"
     }
   }

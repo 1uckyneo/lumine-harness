@@ -22,7 +22,10 @@ const diagnostics: Record<string, [string, string]> = {
   OPTION_VALUE_REQUIRED: ['选项缺少参数。请查看 wiki --help。', 'An option needs a value. See wiki --help.'],
   QUERY_BUDGET_INVALID: ['检索条数和文本预算必须为正整数。', 'Card count and text budget must be positive integers.'],
   WIKI_WRITE_LOCKED: ['另一项维护操作仍持有锁。请核实进程后再处理本地写锁。', 'A maintenance operation still holds the lock. Inspect its process before handling the local write lock.'],
-  WIKI_READER_ASSETS_MISSING: ['Lumine 阅读器资源不完整，请重新安装正式分发包。', 'Lumine Reader assets are incomplete. Reinstall the distribution package.'],
+  WIKI_READER_ASSETS_MISSING: ['缺少阅读器文件。先核对当前提交和本地修改，再从同一版本恢复。提交中也没有时，请维护者升级或补交文件。', 'Missing reader file. Check local edits and restore from the same revision. Ask the maintainer to upgrade or commit missing files.'],
+  WIKI_READER_ASSETS_INVALID: ['阅读器文件与项目不匹配或路径不安全。请保护本地修改，核对清单并恢复同一版本的文件。', 'Reader file mismatch or unsafe path. Preserve local edits, check the manifest and restore the matching revision.'],
+  READER_OWNERSHIP_UNKNOWN: ['无法确认原阅读器进程归属。已保留运行记录，请先核对原服务或恢复进程查询权限。', 'Cannot confirm ownership of the previous reader. Its state was kept. Check the service or restore process query access.'],
+  READER_STOP_FAILED: ['未能停止原阅读器。请检查进程和本机权限。', 'Could not stop the previous reader. Check process permissions.'],
   READER_ACTION_INVALID: ['请选择 start、stop、restart 或 status。', 'Choose start, stop, restart, or status.'],
   READER_PORT_CONFLICT: ['目标端口被非当前项目进程占用，请改用其他 --port 或由系统自动避让。', 'Port is occupied by another process; choose another --port.'],
   REPOSITORY_NOT_REGISTERED: ['来源仓库未登记，请核实项目配置。', 'The source repository is not registered. Check project configuration.'],
@@ -44,6 +47,12 @@ export function wikiDiagnostic(error: unknown, locale: Locale): { code: string; 
   const code = raw.match(/^[A-Z][A-Z0-9_]+(?=:|$)/)?.[0] ?? (error && typeof error === 'object' && 'code' in error ? String(error.code) : 'WIKI_FAILED');
   const message = (diagnostics[code] ?? diagnostics.WIKI_FAILED)[locale === 'zh-CN' ? 0 : 1];
   const candidates = code.includes('AMBIGUOUS') ? raw.slice(raw.indexOf(':') + 1).split(',').map((value) => value.trim()).filter((value) => /^[\p{L}\p{N}_.:-]+$/u.test(value)) : [];
+  if (code === 'WIKI_READER_ASSETS_MISSING' || code === 'WIKI_READER_ASSETS_INVALID') {
+    const file = raw.slice(code.length + 1);
+    if (/^(?:\.lumine|skills\/lumine-harness\/assets)\/[\w./-]+$/.test(file) && !file.includes('..')) {
+      return { code, message: file + ' — ' + message };
+    }
+  }
   return { code, message, ...(candidates.length ? { candidates } : {}) };
 }
 export function wikiStatus(value: string, locale: Locale): string {

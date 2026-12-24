@@ -146,9 +146,21 @@ function buildSharedSkillCatalog(root, options = {}) {
 		zh ? "使用前完整读取短入口 SKILL.md，再按任务需要读取参考。Skill 选择不构成实施授权。" : "Read the canonical SKILL.md before use; load references as needed. Skill selection does not grant implementation permission."
 	].join("\n");
 }
+function toolFailed(raw) {
+	return [
+		raw,
+		raw.tool_response,
+		raw.toolResponse,
+		raw.output
+	].some((value) => {
+		if (typeof value === "string") return /^\s*(?:error\b|failed\b|permission denied\b|拒绝访问|读取失败)/i.test(value);
+		const result = asRecord(value);
+		return !!(result.is_error || result.isError || result.error || result.success === false || result.ok === false || /^(?:failed|error|denied|cancelled)$/i.test(String(result.status ?? "")));
+	});
+}
 function sharedSkillReadFromTool(root, raw = {}) {
 	const tool = String(raw.tool_name ?? raw.toolName ?? raw.name ?? "");
-	if (!/read|open|view/i.test(tool)) return null;
+	if (toolFailed(raw) || !/read|open|view/i.test(tool)) return null;
 	const input = asRecord(raw.tool_input ?? raw.toolInput ?? raw.input);
 	const candidate = input.file_path ?? input.filePath ?? input.path ?? input.target ?? "";
 	if (!candidate) return null;
@@ -163,11 +175,21 @@ function sharedSkillLoadedFromTool(root, raw = {}) {
 	if (!/^skill$/i.test(tool)) return null;
 	const input = asRecord(raw.tool_input ?? raw.toolInput ?? raw.input);
 	const explicit = input.skill ?? input.skill_name ?? input.skillName ?? input.name ?? "";
-	if (explicit) return getSharedSkill(root, explicit);
 	const response = raw.tool_response ?? raw.toolResponse ?? raw.output ?? "";
-	const text = typeof response === "string" ? response : JSON.stringify(response);
-	return discoverSharedSkills(root).slice().sort((left, right) => right.name.length - left.name.length).find((skill) => new RegExp(`(?:^|[^a-z0-9-])${skill.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9-])`, "i").test(text)) ?? null;
+	const result = asRecord(response);
+	if (toolFailed(raw)) return null;
+	const origin = result.file_path ?? result.filePath ?? result.path ?? result.source;
+	const cwd = String(raw.cwd ?? raw.working_directory ?? raw.workingDirectory ?? root);
+	const skills = discoverSharedSkills(root).filter((skill) => !explicit || explicit === skill.name);
+	if (typeof origin === "string" && origin) {
+		const file = path.resolve(cwd, origin);
+		if (!existsSync(file)) return null;
+		return skills.find((skill) => realpathSync.native(skill.file) === realpathSync.native(file)) ?? null;
+	}
+	const source = typeof response === "string" ? /^\s*Source:\s*([^\r\n]+?)\s*$/im.exec(response)?.[1] : null;
+	if (!source || !path.isAbsolute(source) || !existsSync(source)) return null;
+	return skills.find((skill) => realpathSync.native(skill.file) === realpathSync.native(source)) ?? null;
 }
 
 //#endregion
-export { buildSharedSkillCatalog, discoverSharedSkills, getSharedSkill, inspectSharedSkillCatalog, searchSharedSkills, sharedSkillLoadedFromTool, sharedSkillReadFromTool };
+export { buildSharedSkillCatalog, discoverSharedSkills, getSharedSkill, inspectSharedSkillCatalog, searchSharedSkills, sharedSkillLoadedFromTool, sharedSkillReadFromTool, toolFailed };

@@ -3,6 +3,8 @@ name: lumine-plan
 description: 根据对话、简短需求或已有初稿规划产品和技术方案。和用户反复审阅 specs/，按需衔接设计，再拆解 tasks/，在 docs/plans/ 记录验收标准和开工范围。
 ---
 
+
+按根 `AGENTS.md` 的“首次使用 Lumine”核对本次会话的宿主适配，已核对则复用结果，不打断任务。
 # lumine-plan：编写规格与实施计划
 
 编写或审阅规格、任务和验收标准时，读 `writing-guides/writing.md`。路径相对于项目根目录下 `.lumine/root.json` 指定的 `runtime` 目录，未指定时用 `.lumine`。

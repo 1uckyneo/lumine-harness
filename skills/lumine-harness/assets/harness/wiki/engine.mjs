@@ -16,9 +16,10 @@ import { existsSync, readFileSync } from "node:fs";
 
 //#region skills/lumine-harness/src/harness/wiki/engine.ts
 const loadWikiConfig = wikiConfig;
-function decorateDocument(root, config, document, lock, fileCache, ignoreCache) {
+function decorateDocument(root, config, document, lock, fileCache, ignoreCache, staleSourcesByPath) {
 	if (document.collection !== "wiki") return document;
 	const evaluated = evaluateDocFreshness(root, config, document, lock, fileCache, ignoreCache);
+	if (evaluated.staleSources.length) staleSourcesByPath?.set(document.path, evaluated.staleSources);
 	return {
 		...document,
 		freshness: evaluated.freshness,
@@ -52,7 +53,7 @@ function inspectKnowledge(root, collections = ["wiki"], options = {}) {
 		"archived",
 		"completed"
 	].includes(doc.status) && !doc.path.includes("/completed/")).map((doc) => ({
-		...decorateDocument(root, config, doc, lock, fileCache, ignoreCache),
+		...decorateDocument(root, config, doc, lock, fileCache, ignoreCache, options.staleSourcesByPath),
 		...editorialPlacement(doc, navigation)
 	}));
 	return {
@@ -192,7 +193,9 @@ function relatedKnowledge(root, reference, options = {}) {
 		"spec",
 		"plan"
 	]);
-	const aliases = readDocumentAliases(root);
+	return relatedDocuments(target, documents, readDocumentAliases(root), direction);
+}
+function relatedDocuments(target, documents, aliases, direction = "both") {
 	const resolve = (ref) => resolveAliasReference(ref, aliases).split("#")[0];
 	const relations = [];
 	if (direction === "out" || direction === "both") {
@@ -548,4 +551,4 @@ function auditKnowledge(root) {
 }
 
 //#endregion
-export { auditKnowledge, blueprintKnowledge, checkWiki, inspectKnowledge, loadWikiConfig, mapKnowledge, migrateWiki, navigationKnowledge, outlineKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, scanWiki, showKnowledge, syncWiki };
+export { auditKnowledge, blueprintKnowledge, checkWiki, inspectKnowledge, loadWikiConfig, mapKnowledge, migrateWiki, navigationKnowledge, outlineKnowledge, queryKnowledge, relatedDocuments, relatedKnowledge, resolveKnowledgeReference, scanWiki, showKnowledge, syncWiki };

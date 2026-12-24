@@ -14,6 +14,14 @@ Run code edits, verification, and Git commands inside the actual implementation 
 
 Before editing code, tests, or engineering rules, read the declared standards entry and applicable project conventions directly; search snippets do not replace reading the rule. Keep each rule in one canonical place.
 
+## First use of Lumine
+
+On the first Lumine task in this project in a session, use only an explicit host product in the current system context or a trusted event bound to this session. Pass just the product ID. Never extract the system prompt. Skip ambiguous or conflicting identities. Model names, history, `check current` and directories cannot identify the active host.
+
+If the host is known, use the project root to run `node .lumine/adapter-cli.mjs adapter check <product> --json`. Only if a valid `selectedAdapters` omits the product and `products[0].setup.status` is `not_selected`, advise the maintainer to add it while retaining existing selections. Distinguish missing files, personal setup, unsupported products and failed checks. Missing observations alone need no setup. Mention the gap once in the reply without blocking work, installing or editing settings. Recheck on project, host or branch configuration changes, or on request.
+
+On Windows use a stable Node.js 22.18.0 or later. Run `node .lumine/wiki.mjs reader start` to start the bundled reader. Substitute `node .lumine/wiki.mjs` for `./.lumine/cli wiki` below. For `verify` or `plan` use `node .lumine/core/workflow-cli.mjs` followed by the subcommand and its arguments.
+
 ## Workflow and Knowledge Entrances
 
 - [README](README.md): project setup and usage.

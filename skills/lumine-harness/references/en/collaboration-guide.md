@@ -94,6 +94,10 @@ project/
 
 Ask the agent to “Start Lumine Reader” and open the local URL it returns. Or run `./.lumine/cli wiki reader start` at the project root.
 
+**Just cloned a project?** Adoption and upgrades from v4.5.0 include the reader, scripts and offline fonts in `.lumine/wiki-reader/`. Commit that directory with the project. To read, use stable Node.js 22.18.0 or later. No global Skill, host hook, application dependencies or online installation are required. On Windows run `node .lumine/wiki.mjs reader start` from the project root. Substitute `reader status`, `reader restart`, `reader stop`, `serve` or `export --offline --out "new folder"` for `reader start` as needed. If `.lumine/root.json` specifies a custom `runtime` path, use `wiki.mjs` in that directory. Full project checks still require the project's toolchain.
+
+If files are missing or mismatched, compare the checkout with the current commit and preserve local edits. Ask the maintainer to commit missing files or upgrade older projects that use external assets. You can read `docs/repowiki/` directly in the meantime. Starting the reader never installs a global Skill or edits personal settings. If the agent flags a missing host adapter, the maintainer can add it while keeping existing selections. Reading still works.
+
 | Question | Where to look |
 | --- | --- |
 | How does this work today? | Search **RepoWiki** for the feature. Follow the architecture diagram and source links to the implementation. If there's no article, ask the agent to trace the code and show its evidence. |

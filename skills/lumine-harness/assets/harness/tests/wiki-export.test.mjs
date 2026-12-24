@@ -61,6 +61,7 @@ test("wiki export builds a standalone static HTML site with pre-highlighted symb
 		writeFileSync(path.join(root, "docs/repo-wiki/服务架构.md"), `---
 id: service-arch
 title: 服务架构
+relations: [storage]
 summary: 演示静态导出与代码定位。
 type: architecture
 status: current
@@ -104,6 +105,18 @@ text: Fallback text.
 }
 -->
 `);
+		writeFileSync(path.join(root, "docs/repo-wiki/storage.md"), [
+			"---",
+			"id: storage",
+			"title: 存储说明",
+			"summary: 说明来源。",
+			"type: architecture",
+			"status: current",
+			"---",
+			"# 存储说明",
+			"",
+			"[实现](source://src/service.ts#runExportTarget)"
+		].join("\n"));
 		assert.equal(syncWiki(root, ["service-arch"]).synced.length, 1);
 		mkdirSync(path.join(root, "docs/plans/demo/specs"), { recursive: true });
 		writeFileSync(path.join(root, "docs/plans/README.md"), "## Plan Index\n- [Demo](./demo/)\n\n[Reference](../references/private.md)");
@@ -162,7 +175,7 @@ text: Fallback text.
 		writeFileSync(path.join(root, "docs/references/private.md"), "super-secret-value");
 		writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: { "@internal/example": "^1.0.0" } }));
 		const exported = await exportWikiSite(root, out, { assetsRoot: assets });
-		assert.equal(exported.documents, 1);
+		assert.equal(exported.documents, 2);
 		assert.ok(exported.sources >= 1);
 		assert.equal(exported.explainers, 1);
 		const html = readFileSync(path.join(out, "index.html"), "utf8");
@@ -180,6 +193,11 @@ text: Fallback text.
 		assert.ok(!JSON.stringify(bootstrap.blueprint).includes("@internal/example"));
 		assert.ok(bootstrap.documentFiles["service-arch"]);
 		const docPayload = JSON.parse(readFileSync(path.join(out, bootstrap.documentFiles["service-arch"]), "utf8"));
+		const storage = JSON.parse(readFileSync(path.join(out, bootstrap.documentFiles.storage), "utf8"));
+		assert.equal(docPayload.related.relations[0].target, "storage");
+		assert.equal(docPayload.related.relations[0].direction, "out");
+		assert.equal(storage.related.relations[0].target, "service-arch");
+		assert.equal(storage.related.relations[0].direction, "in");
 		const symSourcePath = docPayload.sourceFiles["svc-code#runExportTarget"] ?? docPayload.sourceFiles["svc-code"];
 		assert.ok(symSourcePath);
 		const srcPayload = JSON.parse(readFileSync(path.join(out, symSourcePath), "utf8"));
@@ -188,8 +206,8 @@ text: Fallback text.
 		assert.match(srcPayload.text, /return "ok"/);
 		assert.ok(srcPayload.highlighted?.tokens?.length);
 		const searchIndex = JSON.parse(readFileSync(path.join(out, "data/search-index.json"), "utf8"));
-		assert.equal(searchIndex.length, 1);
-		assert.match(searchIndex[0].text, /runExportTarget/);
+		assert.equal(searchIndex.length, 2);
+		assert.ok(searchIndex.some((item) => item.text.includes("runExportTarget")));
 		const allExportedText = readFileSync(path.join(out, "data/bootstrap.json"), "utf8") + readFileSync(path.join(out, "data/search-index.json"), "utf8");
 		assert.doesNotMatch(allExportedText, /super-secret-value/);
 		assert.equal(existsSync(path.join(out, ".env")), false);

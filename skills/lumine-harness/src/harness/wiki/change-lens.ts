@@ -4,7 +4,6 @@ import path from 'node:path';
 import { inspectKnowledge } from './engine.ts';
 import { inferDocumentPillars, moduleKeyFor } from './blueprint.ts';
 import { isExcluded, locateSourceSymbol, repositoryRoot, wikiConfig } from './files.ts';
-import { evaluateDocFreshness, readWikiLock } from './lockfile.ts';
 import type { ChangeLensDocEntry, ChangeLensDriftDoc, ChangeLensReport, ChangeLensSymbolEntry, ChangeLensUncoveredModule, WikiConfig } from './types.ts';
 
 const CODE_EXT = /\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|go|py|rs|java|kt|kts|cs)$/i;
@@ -142,8 +141,9 @@ function collectRepoChanges(
 
 export function analyzeChangeLens(root: string, options: { range?: string } = {}): ChangeLensReport {
   const config: WikiConfig = wikiConfig(root);
-  const { documents } = inspectKnowledge(root, ['wiki']);
-  const lock = readWikiLock(root);
+  // Reuse the batched source checks so drift and attribution share one snapshot.
+  const staleSourcesByPath = new Map<string, string[]>();
+  const { documents } = inspectKnowledge(root, ['wiki'], { staleSourcesByPath });
 
   const allChanged: ChangeLensReport['changedFiles'] = [];
   const unavailableRepositories: string[] = [];
@@ -303,18 +303,16 @@ export function analyzeChangeLens(root: string, options: { range?: string } = {}
   affectedDocuments.sort((a, b) => b.matchedFiles.length - a.matchedFiles.length);
 
   // Global lockfile drift detection (catches hand-written pushes across any number of commits even when working tree is clean)
-  const fileCache = new Map<string, { text: string; fileHash: string } | null>();
   const baselineDriftDocs: ChangeLensDriftDoc[] = [];
   for (const doc of documents) {
     if (doc.freshness !== 'stale' && doc.freshness !== 'missing-source') continue;
-    const evaluation = evaluateDocFreshness(root, config, doc, lock, fileCache);
     baselineDriftDocs.push({
       id: doc.id,
       title: doc.title,
       path: doc.path,
       pillars: doc.pillars?.length ? doc.pillars : inferDocumentPillars(doc).strong,
       freshness: doc.freshness,
-      staleSources: evaluation.staleSources,
+      staleSources: staleSourcesByPath.get(doc.path) ?? [],
     });
   }
 

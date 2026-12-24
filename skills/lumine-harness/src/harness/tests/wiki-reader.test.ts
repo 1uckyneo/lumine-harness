@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { projectReader } from '../wiki/reader-assets.ts';
+import { exportWikiSite } from '../wiki/export.ts';
 import { serveWiki } from '../wiki/server.ts';
 import { manageWikiReader } from '../wiki/reader-daemon.ts';
 import { parseSections } from '../wiki/sections.ts';
@@ -51,6 +54,18 @@ function fixture() {
   writeFileSync(path.join(root, '.lumine/wiki-state/coverage.json'), JSON.stringify({ schemaVersion: 1, topics: coverage.topics }));
   writeFileSync(path.join(root, 'reader/index.html'), '<html>Reader</html>');
   writeFileSync(path.join(root, 'src/session.ts'), 'export const start = true;\nexport const renew = false;\nexport const end = true;\n');
+  const files: Record<string, string> = {};
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  for (const name of ['reader.js', 'index.html', 'reader-offline.js', 'reader.css', 'styles.css', 'brand.svg',
+    'favicon-16.svg', 'favicon-32.svg', 'THIRD-PARTY-LICENSES.txt', 'chunks/mermaid.core-a.js', 'fonts/a.woff2']) {
+    const file = path.join(root, '.lumine/wiki-reader', name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, name);
+    files[name] = hash(name);
+  }
+  const manifest = JSON.stringify({ schemaVersion: 1, files });
+  writeFileSync(path.join(root, '.lumine/wiki-reader/manifest.json'), manifest);
+  writeFileSync(path.join(root, '.lumine/managed.json'), JSON.stringify({ files: { '.lumine/wiki-reader/manifest.json': { hash: hash(manifest) } } }));
   const markdown = `---
 id: session
 title: Session mechanism
@@ -233,7 +248,7 @@ test('manageWikiReader supports start, reuse, status, port-conflict shift, resta
     assert.equal(initial.running, false);
 
     // Passing the busy port must automatically shift to a free port without disturbing the blocker server
-    const started = await manageWikiReader(data.root, 'start', { port: busyPort, assetsRoot: data.assetsRoot });
+    const started = await manageWikiReader(data.root, 'start', { port: busyPort });
     assert.equal(started.running, true);
     assert.equal(started.status, 'started');
     assert.equal(started.portShifted, true);
@@ -241,7 +256,7 @@ test('manageWikiReader supports start, reuse, status, port-conflict shift, resta
     assert.ok(started.pid && started.url);
 
     // Idempotent second start reuses the running process
-    const reused = await manageWikiReader(data.root, 'start', { assetsRoot: data.assetsRoot });
+    const reused = await manageWikiReader(data.root, 'start');
     assert.equal(reused.running, true);
     assert.equal(reused.reused, true);
     assert.equal(reused.pid, started.pid);
@@ -250,7 +265,7 @@ test('manageWikiReader supports start, reuse, status, port-conflict shift, resta
     assert.equal(status.running, true);
     assert.equal(status.pid, started.pid);
 
-    const restarted = await manageWikiReader(data.root, 'restart', { assetsRoot: data.assetsRoot });
+    const restarted = await manageWikiReader(data.root, 'restart');
     assert.equal(restarted.running, true);
     assert.equal(restarted.status, 'restarted');
     assert.notEqual(restarted.pid, started.pid);
@@ -275,8 +290,8 @@ test('manageWikiReader cleans unregistered same-project orphans and isolates sib
     try { process.kill(pid, 0); return true; } catch { return false; }
   };
   try {
-    const startedA = await manageWikiReader(projA.root, 'start', { port: 0, assetsRoot: projA.assetsRoot });
-    const startedB = await manageWikiReader(projB.root, 'start', { port: 0, assetsRoot: projB.assetsRoot });
+    const startedA = await manageWikiReader(projA.root, 'start', { port: 0 });
+    const startedB = await manageWikiReader(projB.root, 'start', { port: 0 });
     assert.ok(startedA.pid && startedA.port && startedA.url);
     assert.ok(startedB.pid && startedB.port && startedB.url);
     assert.notEqual(startedA.port, startedB.port);
@@ -289,12 +304,10 @@ test('manageWikiReader cleans unregistered same-project orphans and isolates sib
     assert.notEqual(cfgA.rootHash, cfgB.rootHash);
     assert.equal(JSON.stringify(cfgA).includes(projA.root), false);
 
-    // Delete projA's state file to simulate an unregistered orphan process for projA
-    rmSync(path.join(projA.root, '.lumine/local/wiki/reader-server.json'), { force: true });
-
-    // On POSIX (where ps scan is available), status/start/restart must discover and reclaim the unregistered orphan
+    // POSIX can recover orphan processes without saved state.
     if (process.platform !== 'win32') {
-      const reusedA = await manageWikiReader(projA.root, 'start', { assetsRoot: projA.assetsRoot });
+      rmSync(path.join(projA.root, '.lumine/local/wiki/reader-server.json'), { force: true });
+      const reusedA = await manageWikiReader(projA.root, 'start');
       assert.equal(reusedA.running, true);
       assert.equal(reusedA.reused, true);
       assert.equal(reusedA.pid, startedA.pid);
@@ -302,7 +315,7 @@ test('manageWikiReader cleans unregistered same-project orphans and isolates sib
 
       // Remove state again and restart: orphan PID must be killed and its exact port reclaimed
       rmSync(path.join(projA.root, '.lumine/local/wiki/reader-server.json'), { force: true });
-      const restartedA = await manageWikiReader(projA.root, 'restart', { assetsRoot: projA.assetsRoot });
+      const restartedA = await manageWikiReader(projA.root, 'restart');
       assert.equal(restartedA.running, true);
       assert.equal(restartedA.status, 'restarted');
       assert.notEqual(restartedA.pid, startedA.pid);
@@ -323,5 +336,88 @@ test('manageWikiReader cleans unregistered same-project orphans and isolates sib
     await manageWikiReader(projB.root, 'stop').catch(() => {});
     projA.close();
     projB.close();
+  }
+});
+
+test('manifest covers chunk, font, shell and offline entries, with no fallback or unlisted files', async (t) => {
+  const data = fixture();
+  t.after(data.close);
+  const dir = path.join(data.root, '.lumine/wiki-reader');
+  const old = process.env.LUMINE_READER_DIR;
+  t.after(() => { if (old === undefined) delete process.env.LUMINE_READER_DIR; else process.env.LUMINE_READER_DIR = old; });
+  process.env.LUMINE_READER_DIR = data.assetsRoot;
+  mkdirSync(path.join(data.root, '.lumine/local'), { recursive: true });
+  writeFileSync(path.join(data.root, '.lumine/local/reader-source.json'), JSON.stringify({ path: data.assetsRoot }));
+  for (const name of ['index.html', 'reader.js', 'chunks/mermaid.core-a.js', 'reader-offline.js', 'fonts/a.woff2', 'manifest.json']) {
+    const file = path.join(dir, name);
+    renameSync(file, file + '.backup');
+    const missing = (e: Error) => e.message === 'WIKI_READER_ASSETS_MISSING:.lumine/wiki-reader/' + name;
+    assert.throws(() => projectReader(data.root), missing);
+    await assert.rejects(serveWiki(data.root, { port: 0 }), missing);
+    await assert.rejects(exportWikiSite(data.root, path.join(data.root, 'site'), { offline: true }), missing);
+    writeFileSync(file, 'previous release');
+    assert.throws(() => projectReader(data.root), /WIKI_READER_ASSETS_INVALID/);
+    renameSync(file + '.backup', file);
+  }
+  const extra = 'chunks/unlisted.js';
+  writeFileSync(path.join(dir, extra), 'never copy');
+  const server = await serveWiki(data.root, { port: 0 });
+  try {
+    assert.equal((await fetch(new URL(extra, server.url))).status, 404);
+    const output = path.join(data.root, 'site');
+    await exportWikiSite(data.root, output);
+    assert.equal(existsSync(path.join(output, extra)), false);
+    assert.equal(readFileSync(path.join(output, 'reader.js'), 'utf8'), 'reader.js');
+    rmSync(path.join(dir, 'reader.js'));
+    symlinkSync(path.join(dir, 'styles.css'), path.join(dir, 'reader.js'));
+    assert.throws(() => projectReader(data.root), /WIKI_READER_ASSETS_INVALID/);
+    assert.notEqual((await fetch(new URL('reader.js', server.url))).status, 200);
+  } finally { await server.close(); }
+});
+
+test('reader start rejects a stale daemon, preserves the old process on broken delivery and can still stop', async () => {
+  const data = fixture();
+  try {
+    const first = await manageWikiReader(data.root, 'start', { port: 0 });
+    const asset = path.join(data.root, '.lumine/wiki-reader/reader-offline.js');
+    renameSync(asset, asset + '.backup');
+    for (const action of ['start', 'restart'] as const)
+      await assert.rejects(manageWikiReader(data.root, action), /WIKI_READER_ASSETS_MISSING.*reader-offline.js/);
+    assert.equal((await manageWikiReader(data.root, 'status')).pid, first.pid);
+    renameSync(asset + '.backup', asset);
+    const config = path.join(data.root, '.lumine/project.json');
+    writeFileSync(config, JSON.stringify({ ...JSON.parse(readFileSync(config, 'utf8')), displayName: 'New title' }));
+    const second = await manageWikiReader(data.root, 'start');
+    assert.notEqual(second.pid, first.pid);
+    assert.equal((await (await fetch(second.url + '/api/config')).json()).displayName, 'New title');
+    const directory = path.dirname(asset);
+    renameSync(directory, directory + '.moved');
+    writeFileSync(directory, 'not a directory');
+    assert.equal((await manageWikiReader(data.root, 'status')).pid, second.pid);
+    const stopped = await manageWikiReader(data.root, 'stop');
+    assert.equal(stopped.status, 'stopped');
+    assert.deepEqual(stopped.stoppedPids, [second.pid]);
+  } finally {
+    await manageWikiReader(data.root, 'stop').catch(() => {});
+    data.close();
+  }
+});
+
+test('a live unverifiable PID is never reported as stopped or silently replaced', async () => {
+  const data = fixture();
+  const key = process.platform === 'win32' ? 'SystemRoot' : 'PATH';
+  const saved = process.env[key];
+  const state = path.join(data.root, '.lumine/local/wiki/reader-server.json');
+  try {
+    mkdirSync(path.dirname(state), {recursive: true});
+    writeFileSync(state, JSON.stringify({schemaVersion: 1, pid: process.pid, port: 1, url: 'http://127.0.0.1:1', root: data.root}));
+    process.env[key] = data.root;
+    for (const action of ['status', 'stop', 'start', 'restart'] as const) {
+      await assert.rejects(manageWikiReader(data.root, action), /READER_OWNERSHIP_UNKNOWN/);
+      assert.equal(JSON.parse(readFileSync(state, 'utf8')).pid, process.pid);
+    }
+  } finally {
+    if (saved === undefined) delete process.env[key]; else process.env[key] = saved;
+    data.close();
   }
 });

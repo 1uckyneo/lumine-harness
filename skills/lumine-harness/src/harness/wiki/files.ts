@@ -4,12 +4,24 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSyn
 import path from 'node:path';
 import ignore, { type Ignore } from 'ignore';
 import { loadProjectConfig } from '../core/project-config.ts';
-import { globalSkillAssetRoots, resolveHarnessRuntimeRoot } from '../core/runtime-layout.ts';
+import { projectReader } from './reader-assets.ts';
 import type { SourceRef, SourceSnapshot, WatchScope, WikiConfig } from './types.ts';
 
 export const hash = (value: string | Buffer): string => createHash('sha256').update(value).digest('hex');
 export const slash = (value: string): string => value.split(path.sep).join('/');
 export const readJson = <T>(file: string, fallback: T): T => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as T : fallback;
+// Windows' temp path may use an 8.3 alias while Git reports its long name.
+export function matchesGitRoot(root: string, output: string): boolean {
+  const top = output.replace(/\r?\n$/, '');
+  if (!top || !path.isAbsolute(top)) return false;
+  if (path.resolve(top) === root) return true;
+  if (process.platform !== 'win32') return false;
+  try {
+    return realpathSync.native(top) === realpathSync.native(root);
+  } catch {
+    return false;
+  }
+}
 export function atomicWrite(file: string, content: string): void {
   mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${randomUUID()}.tmp`;
@@ -107,7 +119,7 @@ class SourceIgnoreRules {
     if (!this.gitRootVerified) {
       const tree = spawnSync('git', ['rev-parse', '--show-toplevel'], options);
       // A broken nested .git directory must not fall back to the parent's ignore rules.
-      if (tree.error || tree.status !== 0 || path.resolve(tree.stdout.replace(/\r?\n$/, '')) !== this.gitRoot) throw new Error('SOURCE_GIT_IGNORE_FAILED');
+      if (tree.error || tree.status !== 0 || !matchesGitRoot(this.gitRoot, tree.stdout)) throw new Error('SOURCE_GIT_IGNORE_FAILED');
       this.gitRootVerified = true;
     }
 
@@ -214,7 +226,10 @@ export function warmSourcePaths(
       // Individual sourcePath calls still report the exact validation error.
     }
   }
-  for (const [rules, paths] of byRules) rules.check(paths);
+  for (const [rules, paths] of byRules) {
+    try { rules.check(paths); }
+    catch { /* A batch is optional. Each uncached path still has to pass its own ignore check. */ }
+  }
 }
 export interface SymbolLocation { startLine: number; endLine: number; symbolLine: number; symbolHash: string }
 function sliceSymbolHash(lines: string[], startIndex: number, endIndex: number): string {
@@ -396,8 +411,8 @@ export function locateSourceSymbol(content: string, filePath: string, symbol: st
   return { startLine: start + 1, endLine: Math.max(start + 1, end + 1), symbolLine: matchIndex + 1, symbolHash: sliceSymbolHash(lines, start, Math.max(start, end)) };
 }
 
-export function readSource(root: string, config: WikiConfig, source: SourceRef): { text: string; fingerprint: string; startLine: number; endLine: number; totalLines: number; resolvedSymbol?: string; resolvedSymbolLine?: number; symbolMissing?: boolean } {
-  const file = sourcePath(root, config, source.repoId, source.path);
+export function readSource(root: string, config: WikiConfig, source: SourceRef, ignoreCache?: SourceIgnoreCache): { text: string; fingerprint: string; startLine: number; endLine: number; totalLines: number; resolvedSymbol?: string; resolvedSymbolLine?: number; symbolMissing?: boolean } {
+  const file = sourcePath(root, config, source.repoId, source.path, ignoreCache);
   if (!statSync(file).isFile() || statSync(file).size > 2_000_000) throw new Error('SOURCE_TOO_LARGE_OR_NOT_FILE');
   const full = readFileSync(file, 'utf8');
   if (full.includes('\0')) throw new Error('SOURCE_NOT_TEXT');
@@ -587,31 +602,6 @@ export function withWikiLock<T>(root: string, callback: () => T): T {
   try { return callback(); } finally { closeSync(descriptor); unlinkSync(file); }
 }
 
-/** Resolves the static HTML workbench assets directory, supporting externalized Skill/Plugin sharing so business repos stay <1 MB. */
 export function resolveWikiReaderDir(root: string, runtimeUrl?: string): string {
-  const candidates: string[] = [path.join(root, '.lumine/wiki-reader')];
-  if (process.env.LUMINE_READER_DIR?.trim()) candidates.push(path.resolve(process.env.LUMINE_READER_DIR.trim()));
-  try {
-    const hintPath = path.join(root, '.lumine/local/reader-source.json');
-    if (existsSync(hintPath)) {
-      const hint = JSON.parse(readFileSync(hintPath, 'utf8')) as { readerDir?: unknown; path?: unknown };
-      const hintDir = typeof hint.readerDir === 'string' && hint.readerDir.trim()
-        ? hint.readerDir.trim()
-        : typeof hint.path === 'string' && hint.path.trim()
-          ? hint.path.trim()
-          : '';
-      if (hintDir) candidates.push(path.resolve(hintDir));
-    }
-  } catch { /* ignore unreadable local hint */ }
-  if (runtimeUrl) {
-    try {
-      const runtime = resolveHarnessRuntimeRoot(runtimeUrl);
-      candidates.push(path.join(runtime, 'wiki-reader'), path.join(runtime, '..', 'wiki-reader'));
-    } catch { /* ignore */ }
-  }
-  for (const assets of globalSkillAssetRoots()) candidates.push(path.join(assets, 'wiki-reader'));
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, 'index.html'))) return dir;
-  }
-  throw new Error('WIKI_READER_ASSETS_MISSING');
+  return projectReader(root, runtimeUrl).dir;
 }

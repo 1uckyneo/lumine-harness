@@ -1,6 +1,6 @@
 # Lumine Harness
 
-English | [简体中文](README.zh-CN.md) | **v4.4.1** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
+English | [简体中文](README.zh-CN.md) | **v4.5.0** | [![skills.sh](https://skills.sh/b/1uckyneo/lumine-harness)](https://skills.sh/1uckyneo/lumine-harness)
 
 Lumine Harness is a **project-level engineering workflow framework for humans and coding agents**. As AI writes code faster than people can review it line by line, three problems become harder to solve. Teams need to **agree on requirements and architecture before coding, assess the impact of changes quickly, and keep project knowledge and decisions in sync with the code**.
 
@@ -231,7 +231,11 @@ Ask the agent to “Start Lumine Reader” or run the following command from the
 ./.lumine/cli wiki reader start
 ```
 
-Replace `start` with `status`, `restart`, or `stop` to check, restart, or stop the reader. Use `./.lumine/cli wiki serve` to run it in the foreground. Projects share the installed Skill’s reader assets by default, so each repository can avoid storing a separate copy.
+Replace `start` with `status`, `restart`, or `stop` to check, restart, or stop the reader. Use `./.lumine/cli wiki serve` to run it in the foreground.
+
+**Just cloned a project?** Adoption and upgrades from v4.5.0 include the reader, scripts and offline fonts in `.lumine/wiki-reader/`. Commit that directory with the project. To read, use stable Node.js 22.18.0 or later. No global Skill, host hook, application dependencies or online installation are required. On Windows run `node .lumine/wiki.mjs reader start` from the project root. Substitute `reader status`, `reader restart`, `reader stop`, `serve` or `export --offline --out "new folder"` for `reader start` as needed. If `.lumine/root.json` specifies a custom `runtime` path, use `wiki.mjs` in that directory. Full project checks still require the project's toolchain.
+
+If files are missing or mismatched, compare the checkout with the current commit and preserve local edits. Ask the maintainer to commit missing files or upgrade older projects that use external assets. You can read `docs/repowiki/` directly in the meantime. Starting the reader never installs a global Skill or edits personal settings. If the agent flags a missing host adapter, the maintainer can add it while keeping existing selections. Reading still works.
 
 ### RepoWiki
 
@@ -300,7 +304,7 @@ npx skills add https://gitee.com/thrulife2gether/lumine-harness.git --skill lumi
 
 The installer updates managed project Skills and writing instructions. The agent merges the new Lumine Collaboration Guide into RepoWiki separately, preserving manual edits. Open the guide from `docs/README.md` after the upgrade to check the contents and links.
 
-If the reader is running, run `./.lumine/cli wiki reader restart` and refresh the page. Offline copies keep the content and layout from the time of export. Export a fresh copy to a new directory after upgrading.
+If the reader is running, run `./.lumine/cli wiki reader restart` and open the address it returns. Offline copies keep the content and layout from the time of export. Export a fresh copy to a new directory after upgrading.
 
 ### Migration notes for older versions
 

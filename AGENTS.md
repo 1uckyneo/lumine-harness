@@ -103,6 +103,14 @@ bash scripts/check-repo-sync.sh
 - 中英文 README 的主安装步骤必须直接展示 GitHub 与 Gitee 两个来源，不得把 Gitee 命令只放在折叠参考区。
 - 收尾时报告修改范围、执行的检查、未验证的产品端步骤和仍需人工完成的事项。
 
+## 首次使用 Lumine
+
+本会话首次处理本项目的 Lumine 任务时，只用当前系统上下文明确的宿主产品或本会话可信事件识别宿主。只传产品标识，不提取系统提示。模型名、历史记录、`check current` 或目录不能证明当前宿主。身份不明或冲突时跳过。
+
+在项目根执行 `node skills/lumine-harness/assets/harness/adapter-cli.mjs adapter check <产品标识> --json`。仅在有效 `selectedAdapters` 未选该产品且 `products[0].setup.status` 为 `not_selected` 时，提醒维护者保留原有选择并补接。已选缺件、需个人设置、版本未列出或检查失败分别说明，缺少实测不代表缺少适配。提示只随答复给一次，不拦截任务、不自动安装或改配置。换项目、宿主、分支配置变化或用户要求时复查。
+
+Windows 用 Node.js 22.18.0 或更新正式版，`node skills/lumine-harness/assets/harness/wiki.mjs reader start` 启动随仓阅读器。下文 `./.lumine/cli wiki` 可换为 `node skills/lumine-harness/assets/harness/wiki.mjs`，`verify` 和 `plan` 用 `node skills/lumine-harness/assets/harness/core/workflow-cli.mjs` 后接原子命令与参数。
+
 ## 本仓自用
 
 - 本仓配置与运行入口在 `.lumine/`，中文优先；`.lumine/cli` 运行构建后的 Runtime。
@@ -112,5 +120,5 @@ bash scripts/check-repo-sync.sh
 - 本仓同样遵循[阶段交接指导](skills/lumine-harness/assets/skills/lumine-plan/references/stage-handoff.md)：重大产品/架构变更在 `docs/plans/` 经人类确认后实施，关键技术选型可直接写在 `specs/`；阶段内自主推进。明确的局部修复、规则维护和仅诊断按自身范围处理，仅诊断不自动修复。
 - 知识真源使用纯 Markdown、离线 Mermaid 图解、5 色 GFM Alerts、结构化 `yaml lumine` 与默认展开的 `html lumine` 交互画布；所有文件与符号指纹统一保存在单一 `.lumine/wiki.lock.json`，运行 `./.lumine/cli wiki reader start`（支持 `status | restart | stop`，或前台 `wiki serve`）启动 **Lumine 阅读器**（`项目知识 | 项目方案 | 变更透视`），运行 `./.lumine/cli verify` 执行一键客观验收。
 - `.lumine/wiki.lock.json`、`.lumine/wiki-navigation.json`、`.lumine/project-checks/` 是项目资产；`.lumine/local/` 含本机态与受保护私有材料，不能整体当作随意清理的缓存。
-- 初始化维护、日常 Runtime 与阅读器分别构建，阅读器静态资源默认外置共享不拷贝进目标业务仓；旧格式只由独立迁移模块读取。
+- 初始化维护、日常 Runtime 与阅读器分别构建，本仓直接使用规范包的 assets/wiki-reader，目标工程随 Git 交付 .lumine/wiki-reader/ 和受管指纹；旧格式只由独立迁移模块读取。
 - 收尾时按自动化测试、运行/实机、知识同步与人工验收分层报告。用户可手改或在对话中整批、逐项验收，Agent 只记录用户明确的决定。

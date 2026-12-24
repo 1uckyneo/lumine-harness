@@ -2,7 +2,8 @@
 // Source: skills/lumine-harness/src/harness/wiki/export.ts
 import { loadProjectConfig, resolveProjectPath } from "../core/project-config.mjs";
 import { marked } from "../vendor/marked.mjs";
-import { hash, inside, isExcluded, readSource, readerDocumentPath, resolveWikiReaderDir, slash, walkFiles, wikiConfig } from "./files.mjs";
+import { projectReader } from "./reader-assets.mjs";
+import { hash, inside, isExcluded, readSource, readerDocumentPath, slash, walkFiles, warmSourcePaths, wikiConfig } from "./files.mjs";
 import { lumineFenceKind, parseViewBlock, viewFences, viewMarkdownText } from "./view-blocks.mjs";
 import { parseFrontmatter, readLatestVerifySummary, readPlanView } from "../core/plans-manager.mjs";
 import { documentRepoId, findSourceRef, parseSourceSpecifier } from "./references.mjs";
@@ -10,7 +11,7 @@ import { deterministicSourceId, parseDocument, readDocumentAliases, visitViewSou
 import { lockSourceKey, readWikiLock } from "./lockfile.mjs";
 import { EXPLAINER_CSP, readExplainer, wrapHtmlFragment } from "./explainers.mjs";
 import { readerBlueprint } from "./blueprint.mjs";
-import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedKnowledge } from "./engine.mjs";
+import { auditKnowledge, inspectKnowledge, mapKnowledge, relatedDocuments, relatedKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
 import path from "node:path";
@@ -80,7 +81,17 @@ async function exportWikiSite(root, outDir, options = {}) {
 	if (resolvedOut === resolvedRoot || inside(path.join(resolvedRoot, ".git"), resolvedOut) || inside(path.join(resolvedRoot, ".lumine"), resolvedOut)) {
 		throw new Error("PATH_OUTSIDE_ROOT");
 	}
-	const assets = options.assetsRoot ?? resolveWikiReaderDir(root, import.meta.url);
+	const bundle = options.assetsRoot ? undefined : projectReader(root);
+	const assets = options.assetsRoot ?? bundle.dir;
+	const copyResources = (out, include) => {
+		if (!bundle) return copyTree(assets, out, include);
+		for (const name of bundle.files.keys()) {
+			if (!include(name.split("/")[0])) continue;
+			const destination = path.join(out, name);
+			mkdirSync(path.dirname(destination), { recursive: true });
+			writeFileSync(destination, bundle.read(name));
+		}
+	};
 	if (inside(assets, resolvedOut)) throw new Error("PATH_OUTSIDE_ROOT");
 	if (options.offline) {
 		if (existsSync(resolvedOut)) throw new Error("EXPORT_OUT_EXISTS");
@@ -127,7 +138,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 			writeFileSync(dst, html, "utf8");
 		}
 	};
-	const rawIndex = readFileSync(path.join(assets, "index.html"), "utf8");
+	const rawIndex = bundle ? bundle.read("index.html").toString("utf8") : readFileSync(path.join(assets, "index.html"), "utf8");
 	let index = buildStaticHtml(rawIndex, config.locale);
 	if (offline) {
 		mkdirSync(path.dirname(resolvedOut), { recursive: true });
@@ -144,7 +155,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 			"reader.js.LEGAL.txt",
 			"THIRD-PARTY-LICENSES.txt"
 		]);
-		copyTree(assets, target, (name) => resources.has(name));
+		copyResources(target, (name) => resources.has(name));
 		index = index.replaceAll("href=\"./", "href=\"./assets/").replace("<script type=\"module\" src=\"./reader.js\"><\/script>", "<script defer src=\"./assets/content.js\"><\/script>\n  <script defer src=\"./assets/reader-offline.js\"><\/script>").replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; frame-src 'self' blob:; base-uri 'none'; form-action 'none'">`);
 	} else {
 		for (const sub of [
@@ -161,7 +172,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 				force: true
 			});
 		}
-		copyTree(assets, resolvedOut, (name) => ![
+		copyResources(resolvedOut, (name) => ![
 			"index.html",
 			"manifest.json",
 			"reader-offline.js"
@@ -175,8 +186,8 @@ async function exportWikiSite(root, outDir, options = {}) {
 	const defaultRepoId = config.repositories[0]?.id ?? "project";
 	const directSourceFiles = {};
 	const sourceIndex = [];
-	const saveSource = async (source, srcRel, docId, observedAt, lockedDoc) => {
-		const excerpt = readSource(root, config, source);
+	const saveSource = async (ignoreCache, source, srcRel, docId, observedAt, lockedDoc) => {
+		const excerpt = readSource(root, config, source, ignoreCache);
 		const repository = config.repositories.find((item) => item.id === source.repoId);
 		const sourceRelative = repository ? slash(path.join(repository.path, source.path)) : source.path;
 		const completeMarkdown = /\.md$/i.test(source.path) && excerpt.startLine === 1 && excerpt.endLine === excerpt.totalLines;
@@ -227,7 +238,10 @@ async function exportWikiSite(root, outDir, options = {}) {
 	])].filter((doc) => doc !== undefined);
 	if (includeSources) {
 		for (const doc of planDocs) {
-			for (const source of planSources(doc.markdown, defaultRepoId)) {
+			const refs = planSources(doc.markdown, defaultRepoId);
+			const ignoreCache = new Map();
+			warmSourcePaths(root, config, refs, ignoreCache);
+			for (const source of refs) {
 				const anchor = source.symbol ?? (source.startLine ? `L${source.startLine}${source.endLine ? "-L" + source.endLine : ""}` : "");
 				const key = JSON.stringify([
 					source.repoId,
@@ -237,7 +251,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 				if (directSourceFiles[key]) continue;
 				const rel = `data/sources/plan-${hash(key).slice(0, 24)}.json`;
 				try {
-					await saveSource(source, rel, doc.path, null);
+					await saveSource(ignoreCache, source, rel, doc.path, null);
 					directSourceFiles[key] = rel;
 				} catch {}
 			}
@@ -253,7 +267,7 @@ async function exportWikiSite(root, outDir, options = {}) {
 		};
 		if (doc.collection !== "validation") {
 			try {
-				related = relatedKnowledge(root, doc.id);
+				related = includeHistory ? relatedKnowledge(root, doc.id) : relatedDocuments(doc, allDocs, aliases);
 			} catch {}
 		}
 		const sourceFiles = {};
@@ -313,10 +327,12 @@ async function exportWikiSite(root, outDir, options = {}) {
 					});
 				}
 			}
+			const ignoreCache = new Map();
+			warmSourcePaths(root, config, requests.map((req) => req.source), ignoreCache);
 			for (const req of requests) {
 				try {
 					const srcRel = `data/sources/${docHash}-${hash(req.key).slice(0, 16)}.json`;
-					await saveSource(req.source, srcRel, doc.id, doc.checkedAt, lockedDoc);
+					await saveSource(ignoreCache, req.source, srcRel, doc.id, doc.checkedAt, lockedDoc);
 					sourceFiles[req.key] = srcRel;
 				} catch {}
 			}

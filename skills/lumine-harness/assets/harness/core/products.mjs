@@ -35,7 +35,7 @@ const ROOT_ADAPTER_ENTRIES = Object.freeze({
 		asset: "qoder/settings.json"
 	},
 	opencode: {
-		target: ".opencode/plugins/harness.mjs",
+		target: ".opencode/plugins/harness.js",
 		asset: "opencode/plugins/harness.mjs"
 	}
 });

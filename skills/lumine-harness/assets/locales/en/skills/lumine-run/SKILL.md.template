@@ -3,6 +3,8 @@ name: lumine-run
 description: Implement and verify approved specs/ and tasks/ or scoped fixes. Handle UI review, code review, layered verification and human sign-off records before delivery. Use ./.lumine/cli verify and wiki lens. Keep review-only and diagnostic requests read-only.
 ---
 
+
+Follow “First use of Lumine” in the root `AGENTS.md` for the session host check. Reuse the result without interrupting work.
 # lumine-run: Implementation, diagnosis and acceptance
 
 When writing or reviewing validation records, incident reports or knowledge pages, read `writing-guides/writing.md`. When writing, changing or reviewing UI copy, read `writing-guides/ui-copy.md`. Both paths start at the project-relative `runtime` directory in `.lumine/root.json`, which defaults to `.lumine`.

@@ -3,10 +3,12 @@ import path from "node:path";
 import { findHarnessRoot, isStartedAtHarnessRoot, projectRuntimeRoot } from "./core/root-resolver.ts";
 import { discoverSharedSkills, getSharedSkill, inspectSharedSkillCatalog, searchSharedSkills } from "./core/skill-catalog.ts";
 import { listCurrentSessionPointers, readCurrentSessionPointer } from "./core/work-status.ts";
-import { verifyRuntimeEvidence } from "./core/verification.ts";
+import { capabilityDefaults, verifyRuntimeEvidence } from "./core/verification.ts";
 import { commandLocale, type Locale } from "./core/messages.ts";
 import { observeRuntimeProcess, type RuntimeProcessObservation } from "./core/runtime-environment.ts";
 import { inspectNodeRuntime } from "./core/node-runtime.ts";
+import { completeEntry } from "./core/adapter-files.ts";
+import { parseProjectConfig } from "./core/project-config.ts";
 import { HARNESS_PRODUCTS, isHarnessProduct, ROOT_ADAPTER_ENTRIES } from "./core/products.ts";
 import type { RuntimeVerificationResult } from "./core/verification.ts";
 import type {
@@ -63,10 +65,6 @@ type EvidenceSummary = "not_tested" | "repository_checked" | "runtime_observed" 
 
 interface CapabilityManifest {
   products: Record<HarnessProduct, HarnessAdapterCapability>;
-}
-
-interface HarnessProjectConfig {
-  selectedAdapters?: string[];
 }
 
 interface AdapterOptions {
@@ -289,16 +287,10 @@ function capabilities(root: string): CapabilityManifest {
   return JSON.parse(readFileSync(path.join(projectRuntimeRoot(root), "adapter-capabilities.json"), "utf8")) as CapabilityManifest;
 }
 
-function projectConfig(root: string): HarnessProjectConfig | null {
-  const file = path.join(root, ".lumine", "project.json");
-  if (!existsSync(file)) return null;
-  try { return JSON.parse(readFileSync(file, "utf8")) as HarnessProjectConfig; } catch { return null; }
-}
-
 function selectedAdapters(root: string): HarnessProduct[] {
-  const selected = projectConfig(root)?.selectedAdapters;
-  if (Array.isArray(selected)) return selected.filter(isHarnessProduct);
-  return HARNESS_PRODUCTS.filter((product) => existsSync(entry(root, product)) && product !== "deepseek-harness");
+  const raw = JSON.parse(readFileSync(path.join(root, ".lumine/project.json"), "utf8"));
+  if (!Array.isArray(raw?.selectedAdapters)) throw new Error("Missing selectedAdapters in .lumine/project.json");
+  return parseProjectConfig(root, raw).selectedAdapters;
 }
 
 function entry(root: string, product: HarnessProduct): string {
@@ -360,7 +352,12 @@ function buildDoctorResult(product: string, options: AdapterOptions = {}): Docto
   if (!isHarnessProduct(product)) return { product, status: "error", messages: [`未知的 Agent：${product}`] };
   if (!root) return { product, status: "error", messages: ["请从包含 .lumine/root.json 的工程根目录运行检查。"] };
   const capability = capabilities(root).products[product];
-  if (!selectedAdapters(root).includes(product)) return {
+  let selection: HarnessProduct[];
+  try { selection = selectedAdapters(root); } catch { return {
+    product, root, capability, status: "error", setupActions: [],
+    messages: ["无法从 .lumine/project.json 确认所选 Adapter。请核对项目配置。"]
+  }; }
+  if (!selection.includes(product)) return {
     product,
     status: "not_selected",
     root,
@@ -378,6 +375,10 @@ function buildDoctorResult(product: string, options: AdapterOptions = {}): Docto
   if (!existsSync(entry(root, product))) {
     status = raiseDoctorStatus(status, "not_installed");
     messages.push("工程中缺少对应的 Adapter 入口，请重新检查采用或升级配置。");
+  }
+  if (status === "repository_ready" && !completeEntry(root, projectRuntimeRoot(root), product, entry(root, product), capability)) {
+    status = "error";
+    messages.push("项目 Adapter 入口或运行文件不完整。请核对已选适配器的配置和运行文件。");
   }
   const copies = forbidden(root);
   if (copies.length) {
@@ -405,7 +406,7 @@ function buildDoctorResult(product: string, options: AdapterOptions = {}): Docto
   if (product === "deepseek-harness" && status !== "not_installed" && status !== "error") {
     status = raiseDoctorStatus(status, "needs_manual_app_step");
     messages.push("需要把本工程提供的本地 profile bundle 安装到准备使用的 DeepSeek Harness profile。");
-    messages.push("当前仓库检查覆盖 @deepseek-ai/dsh 0.1.0-rc.7 与 @deepseek-ai/dsh-hooks-codex 0.1.0-rc.7；这不代表真实宿主已经验证通过。");
+    messages.push("当前仓库检查覆盖 @deepseek-ai/dsh 0.3.0-rc.5 与 @deepseek-ai/dsh-hooks-codex 0.3.0-rc.5；这不代表真实宿主已经验证通过。");
   }
   if (!messages.length) messages.push("工程侧 Adapter 配置已就绪；真实会话证据单独显示，不影响是否可以开始的判断。");
   const setupActions = status === "needs_manual_app_step"
@@ -536,8 +537,13 @@ function statusNextSteps(
 function productStatus(root: string, product: HarnessProduct, options: AdapterOptions = {}): ProductStatusResult {
   const capability = capabilities(root).products[product];
   const doctor = buildDoctorResult(product, { ...options, cwd: options.cwd ?? root });
-  const runtime = verifyRuntimeEvidence(root, product, options);
-  const mergedCapabilities = mergeCapabilities(capability.capabilities, runtime.capabilities);
+  // Unselected hosts have no active project entry. Past sessions and the package
+  // capability declarations cannot establish a current connection.
+  const unselected = doctor.status === "not_selected";
+  const runtime: RuntimeVerificationResult = unselected
+    ? { product, status: "not_tested", capabilities: capabilityDefaults(product), messages: [] }
+    : verifyRuntimeEvidence(root, product, options);
+  const mergedCapabilities = unselected ? {} : mergeCapabilities(capability.capabilities, runtime.capabilities);
   const setupActions = remainingSetupActions(doctor, runtime);
   const unsupportedHostRuntime = runtime.processRuntime?.support === "unsupported";
   const readiness = unsupportedHostRuntime ? "connection_error" : classifyReadiness(capability, doctor, setupActions);
@@ -548,7 +554,7 @@ function productStatus(root: string, product: HarnessProduct, options: AdapterOp
   return {
     product,
     readiness,
-    label: READINESS_LABELS[readiness],
+    label: unselected ? "当前工程未选择" : READINESS_LABELS[readiness],
     setup: {
       status: doctor.status,
       actions: setupActions,
@@ -578,7 +584,7 @@ function productStatus(root: string, product: HarnessProduct, options: AdapterOp
     capabilities: mergedCapabilities,
     capabilityGroups: capabilityGroups(mergedCapabilities),
     skillCatalog: doctor.skillCatalog ?? null,
-    nextSteps: unsupportedHostRuntime
+    nextSteps: unselected ? ["阅读器可直接使用。如需宿主联动，请维护者保留原有选择并补接此 Adapter。"] : unsupportedHostRuntime
       ? [inspectNodeRuntime(runtime.processRuntime!.version, adapterLocale(options)).remediation!]
       : statusNextSteps(readiness, product, setupActions)
   };
@@ -761,12 +767,17 @@ function prepareManualAdapter(product: HarnessProduct, options: AdapterOptions =
   const root = options.root ?? findHarnessRoot(options.cwd ?? process.cwd());
   if (!root) throw new Error("Harness root not found.");
   if (product === "deepseek-harness") {
+    if (!selectedAdapters(root).includes(product)) throw new Error("Adapter not selected: " + product);
     const bundle = path.join(projectRuntimeRoot(root), "adapters", "deepseek-harness", "bundle");
+    // pnpm runs in the profile directory. Use an absolute argument, quoted for PowerShell or POSIX.
+    const quoted = "'" + bundle.replaceAll("'", process.platform === "win32" ? "''" : "'\"'\"'") + "'";
+    if (buildDoctorResult(product, { ...options, root }).status !== "needs_manual_app_step")
+      throw new Error("Incomplete DeepSeek Harness adapter bundle");
     return {
       product,
       status: "needs_manual_app_step",
       path: bundle,
-      message: `单独授权修改用户 Profile 后执行：dsh plugin --profile <profile> add ${bundle}`
+      message: `单独授权后替换 PROFILE，在项目根目录执行（Windows 用 PowerShell）：dsh plugin --profile PROFILE add ${quoted}`
     };
   }
   throw new Error(`No manual installer contract for ${product}.`);
@@ -897,6 +908,7 @@ export function formatSkillResult(result: unknown): string {
 
 // Translate built-in guidance only. Machine codes, paths and unknown project prose remain verbatim.
 const ENGLISH_ADAPTER_TEXT: Record<string, string> = {
+  "项目 Adapter 入口或运行文件不完整。请核对已选适配器的配置和运行文件。": "Check the selected adapter configuration and runtime files. The project entry is incomplete.",
   "可以开始使用": "Ready to use",
   "完成一次设置后可用": "Ready after one-time setup",
   "可以试用": "Available for trial use",
@@ -924,15 +936,18 @@ const ENGLISH_ADAPTER_TEXT: Record<string, string> = {
   "仓库侧实现已经检查": "Repository implementation checked",
   "产品协议声明支持，当前安装版本尚未观察": "Declared by the product protocol; not observed in the installed version",
   "请从包含 .lumine/root.json 的工程根目录运行检查。": "Run this check from the project root containing .lumine/root.json.",
+  "当前工程未选择": "Not selected in this project",
+  "阅读器可直接使用。如需宿主联动，请维护者保留原有选择并补接此 Adapter。": "The reader works independently. For host integration, ask a maintainer to add this Adapter and keep the existing selection.",
+  "无法从 .lumine/project.json 确认所选 Adapter。请核对项目配置。": "Cannot determine the selected Adapters. Check .lumine/project.json.",
   "当前工程没有选择这个 Adapter。": "This Adapter is not selected in the current project.",
   "工程中缺少对应的 Adapter 入口，请重新检查采用或升级配置。": "The project is missing this Adapter entry. Review the adoption or upgrade configuration.",
   "没有可读取的公共 Skill，请先修复 .agents/skills。": "No readable shared Skills were found. Repair .agents/skills first.",
   "请在 Trae 中启用项目 AGENTS.md、共享 Skills 和项目 Hooks，然后重新打开会话。": "Enable project AGENTS.md, shared Skills and project Hooks in Trae, then open a new session.",
   "OpenCode 当前没有可在 Agent 停止前阻断的对等 Stop Gate；session.idle 只用于结束后审计，任务未完成时需要人发起下一轮。": "OpenCode has no equivalent blocking Stop Gate. session.idle supports post-stop auditing only; a person must start another turn if work remains.",
   "Hook 异常退出时默认允许停止。": "Hook errors fail open.",
-  "Qoder 的不同版本对 .agents/skills 兼容发现存在差异；Lumine Harness 的 Adapter 会定位对应 Skill 并要求 Agent 读取真实文件，关键阶段明确 Skill 名称会更稳定。": "Qoder versions vary in .agents/skills compatibility discovery. The Lumine Harness Adapter locates the matching Skill and requires reading the real file. Naming the Skill explicitly at important stages improves reliability.",
+  "优先核对 Qoder 当前入口能否发现并读取 .agents/skills。缺少原生发现时由 Adapter 定位对应 Skill 并要求 Agent 读取同一份文件，名称本身不能证明读取。": "Check native .agents/skills discovery in the current Qoder host first. As a fallback the Adapter locates the matching Skill and requires the Agent to read the same file. A name alone cannot confirm that read.",
   "需要把本工程提供的本地 profile bundle 安装到准备使用的 DeepSeek Harness profile。": "Install this project's local profile bundle into the DeepSeek Harness profile you intend to use.",
-  "当前仓库检查覆盖 @deepseek-ai/dsh 0.1.0-rc.7 与 @deepseek-ai/dsh-hooks-codex 0.1.0-rc.7；这不代表真实宿主已经验证通过。": "Repository checks cover @deepseek-ai/dsh 0.1.0-rc.7 and @deepseek-ai/dsh-hooks-codex 0.1.0-rc.7. This does not establish verification in a real host.",
+  "当前仓库检查覆盖 @deepseek-ai/dsh 0.3.0-rc.5 与 @deepseek-ai/dsh-hooks-codex 0.3.0-rc.5；这不代表真实宿主已经验证通过。": "Repository checks cover @deepseek-ai/dsh 0.3.0-rc.5 and @deepseek-ai/dsh-hooks-codex 0.3.0-rc.5. This does not establish verification in a real host.",
   "工程侧 Adapter 配置已就绪；真实会话证据单独显示，不影响是否可以开始的判断。": "Project Adapter configuration is ready. Real-session evidence is reported separately from readiness to start.",
   "从 Harness 根目录重新开启会话。": "Start a new session from the Harness root.",
   "从 Harness 根目录开启新会话。": "Start a new session from the Harness root.",
@@ -972,11 +987,12 @@ function adapterText(value: string, locale: Locale): string {
     [/^已发现 (\d+) 个可读取的公共 Skill；内容只来自 .agents\/skills。$/, (count) => `Found ${count} readable shared Skills, sourced only from .agents/skills.`],
     [/^已隔离 (\d+) 个无效 Skill，其余有效 Skill 不受影响。$/, (count) => `Isolated ${count} invalid Skills; other valid Skills remain available.`],
     [/^Qoder Adapter 会把明确的 Skill 或 Harness 阶段路由到 .agents\/skills 中的真实文件，并要求 Agent 读取；自然语言隐式发现(仍需在真实会话中确认|属于尽力支持)。$/, (mode) => `Qoder routes explicit Skills or Harness stages to real files in .agents/skills and requires the Agent to read them. Implicit natural-language discovery ${mode === "属于尽力支持" ? "is best effort" : "still needs confirmation in a real session"}.`],
+    [/^单独授权后替换 PROFILE，在项目根目录执行（Windows 用 PowerShell）：(.*)$/, (command) => "After separate authorization, replace PROFILE and run from the project root (PowerShell on Windows): " + command],
     [/^检查 (.*) 的启动目录和 Adapter 配置后重试。$/, (product) => `Check the startup directory and Adapter configuration for ${product}, then retry.`],
     [/^完成 (.*) 返回的一次性设置后，重新开启会话。$/, (product) => `Complete the one-time setup reported by ${product}, then start a new session.`],
     [/^发现 (\d+) 个仍然有效的会话指针，无法确定当前 Agent。$/, (count) => `Found ${count} active session pointers; the current Agent is ambiguous.`],
     [/^已汇总 (\d+) 个已选择的 Adapter。$/, (count) => `Summary of ${count} selected Adapters.`],
-    [/^([a-z-]+)：(可以开始使用|完成一次设置后可用|可以试用|需要排查)$/, (product, label) => `${product}: ${adapterText(label, locale)}`],
+    [/^([a-z-]+)：(可以开始使用|完成一次设置后可用|可以试用|需要排查|当前工程未选择)$/, (product, label) => `${product}: ${adapterText(label, locale)}`],
     [/^从 Harness 根目录运行 (.*)。$/, (command) => `From the Harness root, run ${command}.`],
     [/^单独授权修改用户 Profile 后执行：(.*)$/, (command) => `After obtaining authorization to modify the user profile, run: ${command}`]
   ];

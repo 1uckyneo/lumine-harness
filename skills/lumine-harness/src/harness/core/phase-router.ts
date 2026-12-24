@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { canonicalSkillsRoot } from "./root-resolver.ts";
 import { readSessionState, skillReadObservability, writeSessionState } from "./work-status.ts";
-import { discoverSharedSkills } from "./skill-catalog.ts";
+import { discoverSharedSkills, toolFailed } from "./skill-catalog.ts";
 import type {
   ExpectedSkill,
   NormalizedHarnessHookInput,
@@ -145,7 +145,7 @@ export function extractToolInput(raw: UnknownRecord = {}): UnknownRecord {
 
 export function toolReadsExpectedSkill(raw: UnknownRecord, expectedPath: string): boolean {
   const tool = extractToolName(raw);
-  if (!/read|open|view/i.test(tool)) return false;
+  if (toolFailed(raw) || !/read|open|view/i.test(tool)) return false;
   const input = extractToolInput(raw);
   const candidate = input.file_path ?? input.filePath ?? input.path ?? input.target ?? "";
   if (!candidate) return false;
@@ -156,15 +156,8 @@ export function toolReadsExpectedSkill(raw: UnknownRecord, expectedPath: string)
   return realpathSync.native(resolvedCandidate) === realpathSync.native(resolvedExpected);
 }
 
-export function toolLoadsExpectedSkill(raw: UnknownRecord, expectedSkill: string | null | undefined): boolean {
-  if (!expectedSkill || !/^skill$/i.test(extractToolName(raw))) return false;
-  const response = raw.tool_response ?? raw.toolResponse ?? raw.output ?? "";
-  const text = typeof response === "string" ? response : JSON.stringify(response);
-  return text.includes(expectedSkill);
-}
-
 export function isMutatingTool(raw: UnknownRecord = {}): boolean {
-  return /^(write|edit|multiedit|notebookedit|bash|shell|terminal|exec|applypatch|apply_patch|write_to_file|search_replace|run_in_terminal|str_replace_editor|run_code)$/i.test(
+  return /^(write|edit|multiedit|notebookedit|bash|shell|terminal|exec|applypatch|apply_patch|write_to_file|search_replace|searchreplace|runcommand|powershell|run_in_terminal|str_replace_editor|run_code)$/i.test(
     extractToolName(raw).replace(/\s+/g, "")
   );
 }

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { observeRuntimeProcess, recordedRuntimeProcess, type RuntimeProcessObservation } from "./runtime-environment.ts";
 import { resolveProjectPath } from "./project-config.ts";
@@ -33,7 +33,7 @@ const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export interface ObservationEvent {
   schemaVersion: 1;
   product: HarnessProduct;
-  event: HarnessHookInput["event"];
+  event: HarnessHookInput["event"] | "system_transform";
   sessionIdHash: string;
   cwd: string;
   at: string;
@@ -81,6 +81,10 @@ function safe(value: unknown): string {
   return String(value ?? "").replace(/[^a-z0-9_.-]+/gi, "_").slice(0, 120);
 }
 
+function physicalPath(file: string): string {
+  try { return realpathSync(file); } catch { return path.resolve(file); }
+}
+
 function sha256(value: unknown): string {
   return createHash("sha256").update(String(value)).digest("hex");
 }
@@ -101,7 +105,7 @@ function readObservationStore(file: string): ObservationStore | null {
 /** Passive host observation: records every real Hook execution without requiring manual probes. */
 export function appendVerificationEvent(
   root: string,
-  input: HarnessHookInput,
+  input: Omit<HarnessHookInput, "event"> & { event: ObservationEvent["event"] },
   details: AppendVerificationDetails = {}
 ): ObservationEvent {
   if (!input?.product || !input?.sessionId || input.sessionId === "unknown") {
@@ -110,11 +114,11 @@ export function appendVerificationEvent(
   const file = observationFilePath(root, input.product);
   mkdirSync(path.dirname(file), { recursive: true });
   const existing = readObservationStore(file);
-  const rootHash = sha256(path.resolve(root));
+  const rootHash = sha256(physicalPath(root));
   const events = existing && existing.product === input.product && existing.rootHash === rootHash
     ? [...existing.events]
     : [];
-  const relativeCwd = (path.relative(root, path.resolve(input.cwd)) || ".").split(path.sep).join("/");
+  const relativeCwd = (path.relative(physicalPath(root), physicalPath(input.cwd)) || ".").split(path.sep).join("/");
   const record: ObservationEvent = {
     schemaVersion: 1,
     product: input.product,
@@ -148,7 +152,7 @@ export function appendVerificationEvent(
   return record;
 }
 
-function capabilityDefaults(product: HarnessProduct): CapabilitySummary {
+export function capabilityDefaults(product: HarnessProduct): CapabilitySummary {
   return Object.fromEntries(ADAPTER_CAPABILITIES.map((capability) => {
     let result: CapabilityResult = "not_tested";
     if (["skill_read", "pre_mutation_gate"].includes(capability) && skillReadObservability(product) === "not_observable") result = "not_observable";
@@ -166,7 +170,7 @@ function summarizeCapabilities(product: HarnessProduct, events: ObservationEvent
     !(skillReadObservability(product) === "not_observable" && ["skill_read", "pre_mutation_gate"].includes(name))
   ));
 
-  if (events.some((event) => ["session_start", "prompt_submit"].includes(event.event))) observations.add("session_context");
+  if (events.some((event) => ["session_start", "system_transform", "prompt_submit"].includes(event.event))) observations.add("session_context");
   if (events.some((event) => event.skill?.source?.startsWith(".agents/skills/"))) {
     observations.add("skill_discovery");
     if (skillReadObservability(product) === "tool_events") observations.add("skill_read");
@@ -192,6 +196,7 @@ export function verifyRuntimeEvidence(
 ): RuntimeVerificationResult {
   const file = observationFilePath(root, product);
   const store = readObservationStore(file);
+  if (!store && existsSync(file)) return failedEvidence(product, "无法解析运行观察记录。");
   if (!store || !store.events.length) {
     return {
       product,
@@ -200,13 +205,19 @@ export function verifyRuntimeEvidence(
       messages: ["尚未观察到该宿主的真实 Hook 会话事件；从当前根目录启动一次真实会话后将自动记录。"]
     };
   }
-  if (store.product !== product || store.rootHash !== sha256(path.resolve(root))) {
+  if (store.product !== product || store.rootHash !== sha256(physicalPath(root))) {
     return failedEvidence(product, "运行观察记录属于其他 Agent 产品或其他 Harness 根目录。");
   }
-  if (store.events.some((event) => !event.sessionIdHash)) {
-    return failedEvidence(product, "观察记录中存在无法确认会话身份的事件。");
+  if (store.events.some((event) => !event || event.schemaVersion !== 1 || event.product !== product ||
+      !["session_start", "system_transform", "prompt_submit", "tool_before", "tool_after", "assistant_response", "stop"].includes(event.event) ||
+      (event.observations !== undefined && (!Array.isArray(event.observations) ||
+        event.observations.some(name => !ADAPTER_CAPABILITIES.includes(name)))) ||
+      (event.skill !== undefined && typeof event.skill?.source !== "string") ||
+      typeof event.cwd !== "string" || !event.cwd || typeof event.at !== "string" || !Number.isFinite(Date.parse(event.at)) ||
+      Date.parse(event.at) > Date.now() + 60_000 || !/^[a-f0-9]{64}$/.test(event.sessionIdHash))) {
+    return failedEvidence(product, "无法确认观察记录的产品、会话身份或时间。");
   }
-  if (store.events.some((event) => String(event.cwd).startsWith("..") || path.isAbsolute(event.cwd))) {
+  if (store.events.some((event) => event.cwd.split(/[\\/]/).includes("..") || path.isAbsolute(event.cwd) || path.win32.isAbsolute(event.cwd))) {
     return failedEvidence(product, "观察记录位于当前 Harness 根目录之外。");
   }
   const latestEvent = store.events.at(-1)!;
@@ -214,6 +225,7 @@ export function verifyRuntimeEvidence(
   if (Date.now() - Date.parse(latestEvent.at) > maxAgeMs) {
     return failedEvidence(product, "真实会话观察记录已过期，请在当前根目录重新触发一次会话。");
   }
+  const events = store.events.filter(event => Date.now() - Date.parse(event.at) <= maxAgeMs);
   const evidence = path.relative(root, file).replaceAll(path.sep, "/");
   return {
     product,
@@ -221,7 +233,7 @@ export function verifyRuntimeEvidence(
     verifiedAt: latestEvent.at,
     processRuntime: recordedRuntimeProcess(latestEvent.processRuntime) ?? undefined,
     evidence,
-    capabilities: summarizeCapabilities(product, store.events, evidence),
+    capabilities: summarizeCapabilities(product, events, evidence),
     messages: ["已记录 Hook 事件。自动续跑和会话隔离仍需独立的行为验证。"]
   };
 }

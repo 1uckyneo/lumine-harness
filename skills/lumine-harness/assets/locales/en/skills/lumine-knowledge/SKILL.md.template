@@ -3,6 +3,8 @@ name: lumine-knowledge
 description: Write and maintain RepoWiki (docs/repowiki/), review changes with wiki lens and audit documentation with wiki audit. Start, stop, restart, check or export Lumine Reader on explicit request. Generic terms such as “knowledge base” do not trigger reader actions.
 ---
 
+
+Follow “First use of Lumine” in the root `AGENTS.md` for the session host check. Reuse the result without interrupting work.
 # lumine-knowledge: RepoWiki and Lumine Reader
 
 When writing or reviewing RepoWiki articles, guides or technical reports, read `writing-guides/writing.md` under the project-relative `runtime` directory in `.lumine/root.json`. It defaults to `.lumine`.
@@ -10,6 +12,8 @@ When writing or reviewing RepoWiki articles, guides or technical reports, read `
 For navigation and status labels, check `writing-guides/ui-copy.md`. When tracing the stack, data and operating limits, follow the [authoring guidance](references/authoring-and-diagrams.md).
 
 ## When to operate Lumine Reader
+
+Check `.lumine/root.json` and service status from the project root. On Windows run `node .lumine/wiki.mjs reader start`. Substitute `node .lumine/wiki.mjs` for `./.lumine/cli wiki` elsewhere. Use the declared `runtime` directory for custom layouts. Reuse a matching instance and check the URL, project and page before handing it over. For missing or mismatched assets, report relative paths and compare the commit and local changes. Tracked files can be restored from that revision. Ask the maintainer to supply omitted files. State uncertainty without Git evidence. Prefer upgrading legacy projects or read `docs/repowiki/` directly. A start request does not authorize global installation, overwrites or host configuration changes.
 
 
 - **Reader lifecycle**: Only run `./.lumine/cli wiki reader <start|stop|restart|status>` when the user explicitly names **Lumine Reader**, **Lumine Project Reader**, or **RepoWiki Reader**.

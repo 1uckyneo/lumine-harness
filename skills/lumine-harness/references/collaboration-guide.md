@@ -94,6 +94,10 @@ flowchart TD
 
 对 Agent 说“启动 Lumine 阅读器”，打开它返回的本地地址。想自己操作，也可以在项目根目录运行 `./.lumine/cli wiki reader start`。
 
+**刚拉取项目？** 从 v4.5.0 起，接入或升级时会把阅读器、离线字体和脚本放进 `.lumine/wiki-reader/`，与项目一起提交。用 Node.js 22.18.0 或更新正式版即可阅读，无需全局 Skill、宿主 Hook、业务依赖或联网安装。Windows 在项目根运行 `node .lumine/wiki.mjs reader start`。把 `reader start` 换成 `reader status`、`reader restart`、`reader stop`、`serve` 或 `export --offline --out "新目录"` 即可执行相应操作。如果 `.lumine/root.json` 另有 `runtime` 路径，就用该目录下的 `wiki.mjs`。运行完整项目验证还需项目自己的工具链。
+
+如果提示文件缺失或版本不符，先对照当前提交和本地改动查明原因，保留本地工作。由维护者补交缺失文件或升级仍使用外置资源的旧项目。急用时可直读 `docs/repowiki/`。启动阅读器不会安装全局 Skill 或修改个人设置。若 Agent 提醒缺少宿主适配，请让维护者保留原有选择并补接，仍可直接阅读。
+
 | 想弄清楚的事 | 从哪里看 |
 | --- | --- |
 | 现在是怎么做的？ | 在「项目知识」里搜索功能名称，沿架构图和源码链接打开对应实现。没有相关文档时，让 Agent 直接查源码并指出依据。 |

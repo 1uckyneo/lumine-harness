@@ -1,9 +1,13 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { canonicalizeRoot, projectReader } from './reader-assets.ts';
+
+interface ReaderProbe { alive: boolean; matches: boolean; pid?: number; revision?: string; legacyRootHash?: string }
 
 export type WikiReaderAction = 'start' | 'stop' | 'restart' | 'status';
 
@@ -54,15 +58,6 @@ const MAX_PORT_SHIFT = 20;
 const LOCK_STALE_MS = 30_000;
 const LOCK_WAIT_MS = 12_000;
 
-function canonicalizeRoot(root: string): string {
-  const resolved = path.resolve(root);
-  try {
-    return realpathSync(resolved);
-  } catch {
-    return resolved;
-  }
-}
-
 function computeRootHash(root: string): string {
   return createHash('sha256').update(canonicalizeRoot(root)).digest('hex').slice(0, 16);
 }
@@ -89,7 +84,8 @@ function readState(root: string): WikiReaderState | null {
       || !Number.isInteger(parsed.pid)
       || parsed.pid <= 0
       || typeof parsed.port !== 'number'
-      || typeof parsed.url !== 'string'
+      || !Number.isInteger(parsed.port) || parsed.port < 1 || parsed.port > 65535
+      || parsed.url !== 'http://127.0.0.1:' + parsed.port
       || typeof parsed.root !== 'string'
     ) {
       return null;
@@ -186,7 +182,7 @@ async function withReaderLock<T>(root: string, fn: () => Promise<T>): Promise<T>
 }
 
 function parseServeCommand(cmd: string): { isWikiServe: boolean; rootArg?: string; port?: number } {
-  const isWikiServe = /\bwiki\.(?:mjs|ts)\b/.test(cmd) && /\bserve\b/.test(cmd);
+  const isWikiServe = /(?:^|[\\/])wiki\.(?:mjs|ts)["']?\s+serve(?:\s|$)/.test(cmd);
   if (!isWikiServe) return { isWikiServe: false };
   const rootMatch = /(?:^|\s)--root\s+(?:"([^"]+)"|'([^']+)'|(.+?))(?=\s+--|\s*$)/.exec(cmd);
   const rawRoot = rootMatch?.[1] ?? rootMatch?.[2] ?? rootMatch?.[3];
@@ -207,13 +203,19 @@ function rootsMatch(candidateRoot: string, resolvedRoot: string, canonicalRoot: 
 
 function checkProcessOwnership(pid: number, resolvedRoot: string, canonicalRoot: string): OwnershipCheck {
   if (!isProcessAlive(pid)) return 'foreign';
-  if (process.platform === 'win32') return 'unknown';
   try {
-    const cmd = execFileSync('ps', ['-p', String(pid), '-o', 'command='], {
+    // The previous HTTP protocol did not expose a PID. Query this PID only,
+    // without interpolating any user-controlled path into a shell command.
+    const cmd = process.platform === 'win32'
+      ? execFileSync(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), [
+          '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+          '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; (Get-CimInstance Win32_Process -Filter "ProcessId=' + pid + '" -ErrorAction Stop).CommandLine',
+        ], { windowsHide: true, encoding: 'utf8', timeout: 5000, stdio: ['ignore','pipe','ignore'] }).trim()
+      : execFileSync('ps', ['-p', String(pid), '-o', 'command='], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-    if (!cmd) return 'foreign';
+    if (!cmd) return 'unknown';
     const parsed = parseServeCommand(cmd);
     if (!parsed.isWikiServe) return 'foreign';
     if (!parsed.rootArg) return 'unknown';
@@ -257,21 +259,24 @@ async function probeReader(
   expectedRootHash: string,
   expectedProjectId: string | null,
   timeoutMs = 2500
-): Promise<{ alive: boolean; matches: boolean }> {
+): Promise<ReaderProbe> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(`${url}/api/config`, { signal: controller.signal, cache: 'no-store' });
+      const response = await fetch(`${url}/api/config`, { signal: controller.signal, cache: 'no-store', redirect: 'error' });
       if (!response.ok) return { alive: false, matches: false };
-      const data = await response.json() as { locale?: unknown; repositories?: unknown; projectId?: unknown; rootHash?: unknown };
+      const data = await response.json() as { locale?: unknown; repositories?: unknown; projectId?: unknown; rootHash?: unknown; pid?: unknown; readerRevision?: unknown };
       if (typeof data?.locale !== 'string' || !Array.isArray(data?.repositories)) {
         return { alive: false, matches: false };
       }
       const matches = typeof data.rootHash === 'string' && data.rootHash
         ? data.rootHash === expectedRootHash
         : (expectedProjectId === null || data.projectId === expectedProjectId);
-      return { alive: true, matches };
+      return { alive: true, matches,
+        legacyRootHash: data.pid === undefined && typeof data.rootHash === 'string' ? data.rootHash : undefined,
+        pid: typeof data.pid === 'number' && data.rootHash === expectedRootHash ? data.pid : undefined,
+        revision: typeof data.readerRevision === 'string' ? data.readerRevision : undefined };
     } finally {
       clearTimeout(timer);
     }
@@ -285,8 +290,8 @@ async function probeReaderWithRetry(
   expectedRootHash: string,
   expectedProjectId: string | null,
   attempts = 2
-): Promise<{ alive: boolean; matches: boolean }> {
-  let result = { alive: false, matches: false };
+): Promise<ReaderProbe> {
+  let result: ReaderProbe = { alive: false, matches: false };
   for (let i = 0; i < attempts; i++) {
     result = await probeReader(url, expectedRootHash, expectedProjectId);
     if (result.alive) return result;
@@ -407,11 +412,13 @@ async function collectOwnedCandidates(
         byPid.set(state.pid, { pid: state.pid, port: state.port, url: state.url, fromState: true });
       } else if (check === 'unknown') {
         const probe = await probeReader(state.url, rootHash, projectId);
-        if (probe.alive && probe.matches) {
+        if (probe.alive && probe.matches && probe.pid === state.pid) {
           stateOwnership = 'owned';
           byPid.set(state.pid, { pid: state.pid, port: state.port, url: state.url, fromState: true });
         } else {
-          stateOwnership = 'unknown';
+          // Preserve the only handle when a live process cannot be identified.
+          // Neither status nor stop may claim the service is down in this case.
+          throw new Error('READER_OWNERSHIP_UNKNOWN');
         }
       } else {
         stateOwnership = 'foreign';
@@ -440,12 +447,9 @@ async function stopOwnedUnlocked(
       removeState(resolvedRoot);
       return { action: 'stop', running: false, status: 'already-stopped', staleCleaned: true, root: resolvedRoot };
     }
-    const probe = await probeReader(state.url, rootHash, projectId);
-    if (!probe.alive || !probe.matches) {
-      removeState(resolvedRoot);
-      return { action: 'stop', running: false, status: 'pid-not-owned', staleCleaned: true, root: resolvedRoot };
-    }
-    return { action: 'stop', running: false, status: 'pid-not-owned', root: resolvedRoot };
+    if (stateOwnership === 'foreign') removeState(resolvedRoot);
+    return { action: 'stop', running: false, status: 'pid-not-owned', root: resolvedRoot,
+      ...(stateOwnership === 'foreign' ? { staleCleaned: true } : {}) };
   }
 
   const stoppedPids: number[] = [];
@@ -453,7 +457,7 @@ async function stopOwnedUnlocked(
   let orphansCleaned = 0;
 
   for (const proc of owned) {
-    await terminatePid(proc.pid, 5000);
+    if (!await terminatePid(proc.pid, 5000) && isProcessAlive(proc.pid)) throw new Error('READER_STOP_FAILED');
     stoppedPids.push(proc.pid);
     if (!proc.fromState) orphansCleaned += 1;
     if (proc.port) releasedPorts.add(proc.port);
@@ -483,7 +487,7 @@ async function startUnlocked(
   canonicalRoot: string,
   rootHash: string,
   projectId: string | null,
-  options: { port?: number; assetsRoot?: string }
+  options: { port?: number; revision: string }
 ): Promise<WikiReaderResult> {
   const requestedPort = options.port;
   const { state, stateOwnership, owned } = await collectOwnedCandidates(resolvedRoot, canonicalRoot, rootHash, projectId);
@@ -495,7 +499,7 @@ async function startUnlocked(
     for (const proc of owned) {
       if (!proc.url || !proc.port) continue;
       const probe = await probeReaderWithRetry(proc.url, rootHash, projectId, 2);
-      if (probe.alive && probe.matches) {
+      if (probe.alive && probe.matches && probe.pid === proc.pid && probe.revision === options.revision) {
         healthy = proc;
         break;
       }
@@ -505,7 +509,7 @@ async function startUnlocked(
       // Stop any extra redundant orphan processes for THIS same project.
       for (const proc of owned) {
         if (proc.pid === healthy.pid) continue;
-        await terminatePid(proc.pid, 5000);
+        if (!await terminatePid(proc.pid, 5000) && isProcessAlive(proc.pid)) throw new Error('READER_STOP_FAILED');
         orphansCleaned += 1;
       }
       const repairedState: WikiReaderState = {
@@ -541,11 +545,6 @@ async function startUnlocked(
     orphansCleaned += stopRes.orphansCleaned ?? 0;
   } else if (state && (stateOwnership === 'dead' || stateOwnership === 'foreign')) {
     removeState(resolvedRoot);
-  } else if (state && stateOwnership === 'unknown') {
-    const probe = await probeReader(state.url, rootHash, projectId);
-    if (!probe.alive || !probe.matches) {
-      removeState(resolvedRoot);
-    }
   }
 
   const desiredPort = requestedPort ?? DEFAULT_PORT;
@@ -563,16 +562,11 @@ async function startUnlocked(
     '--port',
     String(chosenPort),
   ];
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    ...(options.assetsRoot ? { LUMINE_WIKI_ASSETS_ROOT: options.assetsRoot } : {}),
-  };
-
   let childPid: number | undefined;
   try {
     const child = spawn(process.execPath, args, {
       cwd: resolvedRoot,
-      env,
+      windowsHide: true,
       detached: true,
       stdio: ['ignore', logFd, logFd],
     });
@@ -590,7 +584,7 @@ async function startUnlocked(
   while (Date.now() < deadline) {
     if (!isProcessAlive(childPid)) break;
     const probe = await probeReader(url, rootHash, projectId, 1500);
-    if (probe.alive && probe.matches) {
+    if (probe.alive && probe.matches && probe.pid === childPid && probe.revision === options.revision) {
       ready = true;
       break;
     }
@@ -637,7 +631,7 @@ async function startUnlocked(
 export async function manageWikiReader(
   root: string,
   action: WikiReaderAction,
-  options: { port?: number; assetsRoot?: string } = {}
+  options: { port?: number } = {}
 ): Promise<WikiReaderResult> {
   if (!['start', 'stop', 'restart', 'status'].includes(action)) {
     throw new Error('READER_ACTION_INVALID');
@@ -658,20 +652,17 @@ export async function manageWikiReader(
         removeState(resolvedRoot);
         return { action: 'status', running: false, status: 'stopped', staleCleaned: true, root: resolvedRoot };
       }
-      if (state && stateOwnership === 'unknown') {
-        const probe = await probeReader(state.url, rootHash, projectId);
-        if (!probe.alive || !probe.matches) {
-          removeState(resolvedRoot);
-          return { action: 'status', running: false, status: 'stopped', staleCleaned: true, root: resolvedRoot };
-        }
-      }
       return { action: 'status', running: false, status: 'stopped', root: resolvedRoot };
     }
 
     for (const proc of owned) {
       if (!proc.url || !proc.port) continue;
       const probe = await probeReaderWithRetry(proc.url, rootHash, projectId, 2);
-      if (probe.alive && probe.matches) {
+      // Windows v4.4 used the shell's path spelling, which may contain 8.3 aliases.
+      // Only use that hash for reporting status after the OS confirmed this PID and root.
+      const legacy = process.platform === 'win32' && proc.fromState && state?.pid === proc.pid &&
+        !!probe.legacyRootHash && state.rootHash === probe.legacyRootHash && rootsMatch(state.root, resolvedRoot, canonicalRoot);
+      if (probe.alive && (probe.matches || legacy)) {
         const activeState: WikiReaderState = {
           schemaVersion: 1,
           pid: proc.pid,
@@ -716,13 +707,15 @@ export async function manageWikiReader(
       return stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId);
     }
 
+    // Validate before reusing a daemon or stopping a working installation.
+    const { revision } = projectReader(resolvedRoot);
     if (action === 'restart') {
       const { state, owned } = await collectOwnedCandidates(resolvedRoot, canonicalRoot, rootHash, projectId);
       const targetPort = requestedPort ?? state?.port ?? owned[0]?.port ?? DEFAULT_PORT;
       const stopRes = await stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId);
       const started = await startUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId, {
         port: targetPort,
-        assetsRoot: options.assetsRoot,
+        revision,
       });
       return {
         ...started,
@@ -737,7 +730,7 @@ export async function manageWikiReader(
 
     return startUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId, {
       port: requestedPort,
-      assetsRoot: options.assetsRoot,
+      revision,
     });
   });
 }
