@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { projectReader } from '../wiki/reader-assets.ts';
+import { wikiDiagnostic } from '../wiki/messages.ts';
 import { exportWikiSite } from '../wiki/export.ts';
 import { serveWiki } from '../wiki/server.ts';
 import { manageWikiReader } from '../wiki/reader-daemon.ts';
@@ -233,6 +234,80 @@ sources:
     const escapeSource = await fetch(`${reader.url}/api/source?document=child-mechanism&id=escaped-source`);
     assert.notEqual(escapeSource.status, 200);
   } finally { await reader?.close(); data.close(); }
+});
+
+test('invalid reader ports and actual address contention have distinct diagnostics', async () => {
+  const data = fixture();
+  const blocker = net.createServer();
+  try {
+    for (const port of [-1, 65536, NaN, 1.1]) {
+      await assert.rejects(serveWiki(data.root, { port }), /READER_PORT_INVALID/);
+      await assert.rejects(manageWikiReader(data.root, 'start', { port }), /READER_PORT_INVALID/);
+    }
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+    const addr = blocker.address();
+    assert.ok(addr && typeof addr === 'object');
+    await assert.rejects(serveWiki(data.root, { port: addr.port }), /READER_PORT_CONFLICT/);
+    assert.ok(blocker.listening);
+  } finally { blocker.close(); data.close(); }
+});
+
+test('only confirmed address conflicts can advance to another port', async (t) => {
+  const data = fixture();
+  let code = '';
+  const listen = t.mock.method(net.Server.prototype, 'listen', function (this: net.Server) {
+    const error = Object.assign(new Error('bind'), { code });
+    if (code === 'ERR_ACCESS_DENIED') throw error;
+    queueMicrotask(() => this.emit('error', error));
+    return this;
+  });
+  try {
+    for (code of ['EPERM', 'EACCES', 'ERR_ACCESS_DENIED', 'EADDRNOTAVAIL', 'EMFILE']) {
+      const denied = ['EPERM', 'EACCES', 'ERR_ACCESS_DENIED'].includes(code);
+      const expected = denied ? 'READER_LISTEN_DENIED' : 'READER_LISTEN_FAILED';
+      for (const port of [4318, 0]) {
+        for (const act of [() => serveWiki(data.root, { port }), () => manageWikiReader(data.root, 'start', { port })]) {
+          const before = listen.mock.callCount();
+          await assert.rejects(act(), (error: Error) => {
+            assert.equal(error.message, expected);
+            for (const locale of ['zh-CN', 'en'] as const) {
+              const result = wikiDiagnostic(error, locale);
+              assert.equal(result.code, expected);
+              assert.ok(result.message.includes('127.0.0.1'));
+              if (denied) assert.match(result.message, locale === 'en' ? /Permission denied/ : /拒绝/);
+            }
+            return true;
+          });
+          assert.equal(listen.mock.callCount(), before + 1);
+        }
+      }
+    }
+    code = 'EADDRINUSE';
+    await assert.rejects(manageWikiReader(data.root, 'start', { port: 65534 }), /READER_PORT_CONFLICT/);
+    assert.equal((await manageWikiReader(data.root, 'status')).running, false);
+  } finally { listen.mock.restore(); data.close(); }
+});
+
+test('denied replacement leaves a working reader alive and still allows explicit stop', async (t) => {
+  const data = fixture();
+  try {
+    const first = await manageWikiReader(data.root, 'start', { port: 0 });
+    const listen = t.mock.method(net.Server.prototype, 'listen', function (this: net.Server) {
+      queueMicrotask(() => this.emit('error', Object.assign(new Error('bind'), { code: 'EPERM' })));
+      return this;
+    });
+    assert.equal((await manageWikiReader(data.root, 'start')).pid, first.pid);
+    await assert.rejects(manageWikiReader(data.root, 'restart'), /READER_LISTEN_DENIED/);
+    await assert.rejects(manageWikiReader(data.root, 'start', { port: first.port === 4318 ? 4319 : 4318 }), /READER_LISTEN_DENIED/);
+    assert.equal((await manageWikiReader(data.root, 'status')).pid, first.pid);
+    assert.equal((await (await fetch(first.url + '/api/config')).json()).pid, first.pid);
+    assert.equal((await manageWikiReader(data.root, 'stop')).status, 'stopped');
+    listen.mock.restore();
+  } finally {
+    t.mock.restoreAll();
+    await manageWikiReader(data.root, 'stop').catch(() => {});
+    data.close();
+  }
 });
 
 test('manageWikiReader supports start, reuse, status, port-conflict shift, restart, and safe stop', async () => {

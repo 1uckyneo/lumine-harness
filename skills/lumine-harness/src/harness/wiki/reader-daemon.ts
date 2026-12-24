@@ -1,11 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { canonicalizeRoot, projectReader } from './reader-assets.ts';
+import { listenOnLoopback, validateReaderPort } from './reader-listen.ts';
 
 interface ReaderProbe { alive: boolean; matches: boolean; pid?: number; revision?: string; legacyRootHash?: string }
 
@@ -321,24 +322,20 @@ async function terminatePid(pid: number, waitMs = 5000): Promise<boolean> {
   return !isProcessAlive(pid);
 }
 
-function probePortAvailable(port: number): Promise<number | null> {
-  return new Promise((resolve) => {
-    const srv = net.createServer();
-    srv.unref();
-    srv.once('error', () => resolve(null));
-    srv.listen(port, '127.0.0.1', () => {
-      const addr = srv.address();
-      const boundPort = addr && typeof addr !== 'string' ? addr.port : null;
-      srv.close(() => resolve(boundPort));
-    });
-  });
+async function probePortAvailable(port: number): Promise<number | null> {
+  const server = net.createServer().unref();
+  const bound = await listenOnLoopback(server, port);
+  if (bound !== null) await new Promise<void>((resolve) => server.close(() => resolve()));
+  return bound;
 }
 
 async function waitForPortRelease(port: number, waitMs = 2000): Promise<void> {
   if (!Number.isInteger(port) || port <= 0) return;
   const deadline = Date.now() + waitMs;
   while (Date.now() < deadline) {
-    if ((await probePortAvailable(port)) !== null) return;
+    // An explicit stop needs no permission to start a new listener.
+    try { if ((await probePortAvailable(port)) !== null) return; }
+    catch { return; }
     await delay(60);
   }
 }
@@ -435,7 +432,8 @@ async function stopOwnedUnlocked(
   resolvedRoot: string,
   canonicalRoot: string,
   rootHash: string,
-  projectId: string | null
+  projectId: string | null,
+  replacementPort?: number
 ): Promise<WikiReaderResult> {
   const { state, stateOwnership, owned } = await collectOwnedCandidates(resolvedRoot, canonicalRoot, rootHash, projectId);
 
@@ -450,6 +448,17 @@ async function stopOwnedUnlocked(
     if (stateOwnership === 'foreign') removeState(resolvedRoot);
     return { action: 'stop', running: false, status: 'pid-not-owned', root: resolvedRoot,
       ...(stateOwnership === 'foreign' ? { staleCleaned: true } : {}) };
+  }
+
+  // Never stop a working reader for a replacement we already know cannot bind.
+  // The old process normally holds its own port. In that case, also check
+  // whether this session can open a loopback listener at all.
+  if (replacementPort !== undefined) {
+    if (owned.some(proc => proc.port === replacementPort)) {
+      if (await probePortAvailable(replacementPort) === null) await pickPort(0);
+    } else {
+      await pickPort(replacementPort);
+    }
   }
 
   const stoppedPids: number[] = [];
@@ -480,6 +489,20 @@ async function stopOwnedUnlocked(
     stoppedPids,
     ...(orphansCleaned > 0 ? { orphansCleaned } : {}),
   };
+}
+
+// The worker can still lose the port after the probe or have a different policy.
+// Only forward known startup codes, never the contents of a project log.
+function failedStart(logFd: number): Error {
+  try {
+    const tail = Buffer.alloc(2048);
+    const offset = Math.max(0, fstatSync(logFd).size - tail.length);
+    const bytes = readSync(logFd, tail, 0, tail.length, offset);
+    const lastLine = tail.toString('utf8', 0, bytes).trimEnd().split('\n').at(-1);
+    const code = lastLine?.match(/^\[(READER_LISTEN_DENIED|READER_LISTEN_FAILED|READER_PORT_CONFLICT)\] /)?.[1];
+    if (code) return new Error(code);
+  } catch { /* A missing log should not obscure the startup failure. */ }
+  return new Error('READER_START_FAILED');
 }
 
 async function startUnlocked(
@@ -541,7 +564,7 @@ async function startUnlocked(
 
     // Owned process(es) exist but are unresponsive or on a different port:
     // MUST stop all of them cleanly BEFORE picking a new port (never orphan them!).
-    const stopRes = await stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId);
+    const stopRes = await stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId, requestedPort ?? DEFAULT_PORT);
     orphansCleaned += stopRes.orphansCleaned ?? 0;
   } else if (state && (stateOwnership === 'dead' || stateOwnership === 'foreign')) {
     removeState(resolvedRoot);
@@ -552,7 +575,7 @@ async function startUnlocked(
   const { script, needsTsx } = resolveWikiEntryScript();
   const logFile = path.join(resolvedRoot, LOG_REL);
   mkdirSync(path.dirname(logFile), { recursive: true });
-  const logFd = openSync(logFile, 'w');
+  const logFd = openSync(logFile, 'w+');
   const args = [
     ...(needsTsx ? ['--import', resolveTsxImport()] : []),
     script,
@@ -563,6 +586,7 @@ async function startUnlocked(
     String(chosenPort),
   ];
   let childPid: number | undefined;
+  const url = `http://127.0.0.1:${chosenPort}`;
   try {
     const child = spawn(process.execPath, args, {
       cwd: resolvedRoot,
@@ -572,29 +596,28 @@ async function startUnlocked(
     });
     childPid = child.pid;
     child.unref();
+
+    if (!childPid) throw failedStart(logFd);
+
+    const deadline = Date.now() + 10_000;
+    let ready = false;
+    while (Date.now() < deadline) {
+      if (!isProcessAlive(childPid)) break;
+      const probe = await probeReader(url, rootHash, projectId, 1500);
+      if (probe.alive && probe.matches && probe.pid === childPid && probe.revision === options.revision) {
+        ready = true;
+        break;
+      }
+      await delay(100);
+    }
+
+    if (!ready) {
+      // Unconditionally clean up the child we just spawned so failed starts never leak orphan ports.
+      await terminatePid(childPid, 2500);
+      throw failedStart(logFd);
+    }
   } finally {
     closeSync(logFd);
-  }
-
-  if (!childPid) throw new Error('READER_START_FAILED');
-
-  const url = `http://127.0.0.1:${chosenPort}`;
-  const deadline = Date.now() + 10_000;
-  let ready = false;
-  while (Date.now() < deadline) {
-    if (!isProcessAlive(childPid)) break;
-    const probe = await probeReader(url, rootHash, projectId, 1500);
-    if (probe.alive && probe.matches && probe.pid === childPid && probe.revision === options.revision) {
-      ready = true;
-      break;
-    }
-    await delay(100);
-  }
-
-  if (!ready) {
-    // Unconditionally clean up the child we just spawned so failed starts never leak orphan ports.
-    await terminatePid(childPid, 2500);
-    throw new Error('READER_START_FAILED');
   }
 
   const startedAt = new Date().toISOString();
@@ -641,9 +664,7 @@ export async function manageWikiReader(
   const rootHash = computeRootHash(resolvedRoot);
   const projectId = readProjectId(resolvedRoot);
   const requestedPort = options.port;
-  if (requestedPort !== undefined && (!Number.isInteger(requestedPort) || requestedPort < 0 || requestedPort > 65535)) {
-    throw new Error('READER_PORT_CONFLICT');
-  }
+  if (requestedPort !== undefined) validateReaderPort(requestedPort);
 
   if (action === 'status') {
     const { state, stateOwnership, owned } = await collectOwnedCandidates(resolvedRoot, canonicalRoot, rootHash, projectId);
@@ -712,7 +733,7 @@ export async function manageWikiReader(
     if (action === 'restart') {
       const { state, owned } = await collectOwnedCandidates(resolvedRoot, canonicalRoot, rootHash, projectId);
       const targetPort = requestedPort ?? state?.port ?? owned[0]?.port ?? DEFAULT_PORT;
-      const stopRes = await stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId);
+      const stopRes = await stopOwnedUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId, targetPort);
       const started = await startUnlocked(resolvedRoot, canonicalRoot, rootHash, projectId, {
         port: targetPort,
         revision,

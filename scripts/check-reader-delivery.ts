@@ -202,6 +202,39 @@ async function browserCheck(url: string, output?: string) {
   } finally { await browser.close(); }
 }
 
+// Exercise the shipped CLI on Windows and POSIX without changing machine policies.
+function checkListenDiagnostics(root: string, pid: number) {
+  const preload = path.join(tmp, 'restricted-listener.mjs');
+  writeFileSync(preload, `
+    import net from 'node:net';
+    if (!process.env.LUMINE_TEST_WORKER_ONLY || process.argv[2] === 'serve') {
+      if (process.env.LUMINE_TEST_WORKER_ONLY) {
+        console.error('[READER_PORT_CONFLICT] unrelated preflight warning');
+        console.error('w'.repeat(4096));
+      }
+      net.Server.prototype.listen = function () {
+        queueMicrotask(() => this.emit('error', Object.assign(new Error('restricted'), {code: process.env.LUMINE_TEST_BIND_ERROR})));
+        return this;
+      };
+    }
+  `);
+  for (const [args, code, expected] of [
+    [['serve','--port','0'], 'EACCES', 'READER_LISTEN_DENIED'],
+    [['reader','restart'], 'EPERM', 'READER_LISTEN_DENIED'],
+    [['reader','start','--port','1'], 'EADDRNOTAVAIL', 'READER_LISTEN_FAILED'],
+    [['serve','--port','65536'], 'EPERM', 'READER_PORT_INVALID'],
+  ] as const) {
+    const result = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, '.lumine/wiki.mjs', ...args, '--json'], {
+      cwd: root, env: { ...env, LUMINE_TEST_BIND_ERROR: code }, encoding: 'utf8', timeout: 30_000,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(JSON.parse(result.stderr).code, expected);
+  }
+  const status = () => JSON.parse(run(root, process.execPath, ['.lumine/wiki.mjs','reader','status','--json']));
+  assert.equal(status().pid, pid);
+  console.log('simulated listener rejection, invalid port and original PID checks passed');
+}
+
 async function lifecycle(root: string) {
   const wiki = (...args: string[]) => run(root, process.execPath, ['.lumine/wiki.mjs', ...args, '--json']);
   const reader = (op: string, ...args: string[]) => JSON.parse(wiki('reader', op, ...args));
@@ -219,6 +252,7 @@ async function lifecycle(root: string) {
     console.log('start with port conflict passed', first.pid);
     assert.equal(reader('start').pid, first.pid);
     assert.equal(reader('status').pid, first.pid);
+    checkListenDiagnostics(root, first.pid);
     if (windows) {
       const command = 'node .lumine/wiki.mjs reader status --json';
       for (const r of [run(root,'pwsh.exe',['-NoProfile','-Command',command]),run(root,'cmd.exe',['/d','/c',command],undefined,true)])
@@ -249,6 +283,16 @@ async function lifecycle(root: string) {
     }
     assert.equal(reader('status').running,false);
   }
+  // The port probe succeeds, but the newly launched worker cannot bind.
+  const preload = pathToFileURL(path.join(tmp, 'restricted-listener.mjs')).href;
+  const denied = spawnSync(process.execPath, ['.lumine/wiki.mjs','reader','start','--port','0','--json'], {
+    cwd: root, env: { ...env, NODE_OPTIONS: `--import=${preload}`, LUMINE_TEST_WORKER_ONLY: '1', LUMINE_TEST_BIND_ERROR: 'EACCES' },
+    encoding: 'utf8', timeout: 30_000,
+  });
+  assert.equal(denied.status, 1, denied.stderr);
+  assert.equal(JSON.parse(denied.stderr).code, 'READER_LISTEN_DENIED');
+  assert.equal(reader('status').running, false);
+  console.log('simulated worker-only listen denial passed');
   await browserCheck(pathToFileURL(path.join(folder,'index.html')).href);
   const foreground = spawn(process.execPath, ['.lumine/wiki.mjs','serve','--port',String(addr.port),'--json'], {cwd:root,env,stdio:['ignore','pipe','inherit']});
   try {

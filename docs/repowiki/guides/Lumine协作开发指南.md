@@ -169,6 +169,8 @@ flowchart TD
 
 **刚拉取项目？** 从 v4.5.0 起，接入或升级时会把阅读器、离线字体和脚本放进 `.lumine/wiki-reader/`，与项目一起提交。用 Node.js 22.18.0 或更新正式版即可阅读，无需全局 Skill、宿主 Hook、业务依赖或联网安装。Windows 在项目根运行 `node .lumine/wiki.mjs reader start`。把 `reader start` 换成 `reader status`、`reader restart`、`reader stop`、`serve` 或 `export --offline --out "新目录"` 即可执行相应操作。如果 `.lumine/root.json` 另有 `runtime` 路径，就用该目录下的 `wiki.mjs`。运行完整项目验证还需项目自己的工具链。
 
+若提示 `READER_LISTEN_DENIED`，请让 Agent 按当前工具的授权流程申请在 `127.0.0.1` 监听，或在有权限的本机终端重试原命令。遇到 `READER_PORT_CONFLICT` 时，可在启动命令后加 `--port 0`，让系统选择空闲端口。
+
 如果提示文件缺失或版本不符，先对照当前提交和本地改动查明原因，保留本地工作。由维护者补交缺失文件或升级仍使用外置资源的旧项目。急用时可直读 `docs/repowiki/`。启动阅读器不会安装全局 Skill 或修改个人设置。若 Agent 提醒缺少宿主适配，请让维护者保留原有选择并补接，仍可直接阅读。
 
 | 想弄清楚的事 | 从哪里看 |

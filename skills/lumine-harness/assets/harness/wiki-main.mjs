@@ -8,8 +8,8 @@ import { exportWikiSite } from "./wiki/export.mjs";
 import { contextKnowledge, impactKnowledge } from "./wiki/context.mjs";
 import { serveWiki } from "./wiki/server.mjs";
 import { renderKnowledgeMapMarkdown } from "./wiki/map-markdown.mjs";
-import { manageWikiReader } from "./wiki/reader-daemon.mjs";
 import { wikiDiagnostic, wikiStatus } from "./wiki/messages.mjs";
+import { manageWikiReader } from "./wiki/reader-daemon.mjs";
 
 //#region skills/lumine-harness/src/harness/wiki-main.ts
 async function runWikiCommand(argv) {

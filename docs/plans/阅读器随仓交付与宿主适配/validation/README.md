@@ -13,4 +13,4 @@
 | AC-003 | passed | unverified | passed | pending | 六项协议已检查。真实会话覆盖程度不同，详见宿主证据。 |
 | AC-004 | passed | passed | passed | pending | 无记录、部分记录和缺少已选入口三种情形分别验证。 |
 | AC-005 | passed | passed | passed | pending | Windows Server 2025 两个 Node 版本实测通用入口，未推断桌面端行为。 |
-| AC-006 | pending | pending | pending | pending | 此处记录发布前状态。双远端推送与正式下游检出须在发布后单独核验。 |
+| AC-006 | passed | passed | passed | pending | v4.5.0 双远端提交与标签一致，两个目标分支均完成迁移、独立检出与离线验证。后续补丁另记。 |

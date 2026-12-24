@@ -9,6 +9,11 @@
 - Add explicit ZCode and DeepSeek Harness Adapter contracts alongside Codex, Qoder, Trae, Kimi Code, Cursor, and OpenCode.
 - Keep `.agents/skills` and root `AGENTS.md` as the only shared Skill and instruction sources.
 
+## 4.5.1 - 2026-12-24
+
+- Distinguish denied loopback access, invalid ports, address conflicts and other listen failures in `wiki reader` and `wiki serve`. Automatic port selection retries only on address conflicts. The project Skill explains how to request local listening permission.
+- Check listening access before replacing a running reader. A denied preflight preserves the existing service. Reuse and explicit stop still work without opening a new service.
+
 ## 4.5.0 - 2026-12-24
 
 - Deliver the complete reader under `.lumine/wiki-reader/` on adoption and upgrade. The initial bundle contains 338 files (19,852,271 bytes). Commit these files with the project. A new checkout needs Node.js 22.18.0 or a newer stable release, with no global Skill, separate reader, or application dependency installation.

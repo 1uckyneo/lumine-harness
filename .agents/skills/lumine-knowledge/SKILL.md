@@ -13,6 +13,8 @@ description: 编写和维护 RepoWiki（docs/repowiki/），执行变更透视�
 
 在项目根先看 `.lumine/root.json` 与服务状态。Windows 运行 `node .lumine/wiki.mjs reader start`，其余 Wiki 命令同样用 `node .lumine/wiki.mjs` 代替 `./.lumine/cli wiki`。自定义 `runtime` 时用该目录下的入口。匹配的实例可复用，核对返回的地址、项目和页面再交付。资源缺失或不符时，列出相对路径并核对当前提交和本地修改。已跟踪的文件可从相同版本恢复，缺交的请维护者补齐。没有 Git 证据就说明未知。旧项目优先升级，也可先读 `docs/repowiki/`。启动请求不授权安装全局包、覆盖文件或修改宿主配置。
 
+遇到 `READER_LISTEN_DENIED`，按宿主授权流程申请在 `127.0.0.1` 监听并重试原命令。无法申请时，给出有权限的本机终端可执行的命令。不要把拒绝监听说成端口被占用，或反复换端口。只有 `READER_PORT_CONFLICT` 表示端口占用。
+
 
 - **启动 / 停止 / 重启 / 查看阅读器**：仅当用户显式指明 **`Lumine 阅读器`**、**`卢米安阅读器`**、**`Lumine 项目阅读器`**、**`Lumine 项目知识阅读器`**、**`RepoWiki 阅读器`** 或 **`Lumine Reader`** 时，调用受控生命周期命令 `./.lumine/cli wiki reader <start|stop|restart|status>`。
 - 用户说“**导出离线版 Lumine 阅读器**”或“**导出离线版 RepoWiki 阅读器**”（名称不区分大小写）时，直接运行 `./.lumine/cli wiki export --offline --out "<新目录>"`，无需启动服务。用户未指定位置时，在下载目录下用项目名命名文件夹，重名时追加序号。不要预建或覆盖目录。成功后核实并返回 `index.html` 链接，提醒用户双击打开，复制时保留整个文件夹。

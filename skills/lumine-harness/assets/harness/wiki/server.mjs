@@ -13,6 +13,7 @@ import { searchKnowledgePage } from "./search.mjs";
 import { readerBlueprint } from "./blueprint.mjs";
 import { auditKnowledge, inspectKnowledge, mapKnowledge, navigationKnowledge, queryKnowledge, relatedKnowledge, resolveKnowledgeReference, showKnowledge } from "./engine.mjs";
 import { analyzeChangeLens } from "./change-lens.mjs";
+import { listenOnLoopback } from "./reader-listen.mjs";
 import { highlightCode, sourceLanguage } from "./highlight.mjs";
 import { offlineDownload } from "./offline-download.mjs";
 import { contextKnowledge, impactKnowledge } from "./context.mjs";
@@ -624,18 +625,9 @@ async function serveWiki(root, options = {}) {
 			json(response, /NOT_FOUND|NOT_IN_DOCUMENT|NOT_REGISTERED/.test(safe) ? 404 : 400, { code: safe });
 		}
 	});
-	await new Promise((resolve, reject) => {
-		server.once("error", reject);
-		server.listen(options.port ?? 4318, "127.0.0.1", () => {
-			const address = server.address();
-			if (!address || typeof address === "string") {
-				reject(new Error("SERVER_ADDRESS_INVALID"));
-				return;
-			}
-			origin = `http://127.0.0.1:${address.port}`;
-			resolve();
-		});
-	});
+	const port = await listenOnLoopback(server, options.port ?? 4318);
+	if (port === null) throw new Error("READER_PORT_CONFLICT");
+	origin = `http://127.0.0.1:${port}`;
 	return {
 		server,
 		url: origin,

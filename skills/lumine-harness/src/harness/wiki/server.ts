@@ -1,4 +1,5 @@
 import { canonicalizeRoot, projectReader } from './reader-assets.ts';
+import { listenOnLoopback } from './reader-listen.ts';
 import { documentRepoId, findSourceRef } from './references.ts';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -359,6 +360,8 @@ export async function serveWiki(root: string, options: { port?: number; assetsRo
       json(response, /NOT_FOUND|NOT_IN_DOCUMENT|NOT_REGISTERED/.test(safe) ? 404 : 400, { code: safe });
     }
   });
-  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(options.port ?? 4318, '127.0.0.1', () => { const address = server.address(); if (!address || typeof address === 'string') { reject(new Error('SERVER_ADDRESS_INVALID')); return; } origin = `http://127.0.0.1:${address.port}`; resolve(); }); });
+  const port = await listenOnLoopback(server, options.port ?? 4318);
+  if (port === null) throw new Error('READER_PORT_CONFLICT');
+  origin = `http://127.0.0.1:${port}`;
   return { server, url: origin, close: () => new Promise<void>((resolve, reject) => { server.close((error) => error ? reject(error) : resolve()); server.closeIdleConnections?.(); }) };
 }
